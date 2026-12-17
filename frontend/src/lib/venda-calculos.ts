@@ -1,0 +1,46 @@
+/** Cálculos puros da tela de venda (sem React), para ficarem testáveis. */
+
+export interface ItemCalculo {
+  quantidade: number;
+  precoCobrado: number;
+  precoTabela: number | null;
+  custo: number | null;
+}
+
+const arredondar = (v: number): number => Math.round(v * 100) / 100;
+
+/** Variação do preço cobrado sobre a tabela: negativa = desconto, positiva = acréscimo. null sem tabela. */
+export function variacaoPreco(precoTabela: number | null, precoCobrado: number): number | null {
+  if (precoTabela === null || precoTabela <= 0) return null;
+  return (precoCobrado - precoTabela) / precoTabela;
+}
+
+/** O preço difere da tabela (em centavos)? Sem tabela cadastrada, o preço é sempre "livre" e exige motivo. */
+export function precoDifereDaTabela(precoTabela: number | null, precoCobrado: number): boolean {
+  if (precoTabela === null) return true;
+  return Math.round(precoTabela * 100) !== Math.round(precoCobrado * 100);
+}
+
+export function resumirCarrinho(itens: ItemCalculo[]): { total: number; lucro: number; itensSemCusto: number } {
+  let total = 0;
+  let lucro = 0;
+  let itensSemCusto = 0;
+  for (const i of itens) {
+    total += i.precoCobrado * i.quantidade;
+    if (i.custo === null) itensSemCusto += 1;
+    else lucro += (i.precoCobrado - i.custo) * i.quantidade;
+  }
+  return { total: arredondar(total), lucro: arredondar(lucro), itensSemCusto };
+}
+
+export function rotuloVariacao(v: number): string {
+  const pct = Math.abs(v * 100).toFixed(1).replace(".", ",");
+  return v < 0 ? `${pct}% de desconto` : `${pct}% acima da tabela`;
+}
+
+/** Data local no formato YYYY-MM-DD (o `toISOString` usaria UTC e viraria o dia à noite). */
+export function dataLocalISO(d: Date = new Date()): string {
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}

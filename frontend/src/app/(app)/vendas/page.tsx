@@ -1,0 +1,73 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { Plus } from "lucide-react";
+import { Botao, Campo, Cartao, Input, Selo } from "@/components/ui";
+import { useVendas } from "@/hooks/use-vendas";
+import { formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { dataLocalISO } from "@/lib/venda-calculos";
+
+export default function VendasPage() {
+  const hoje = dataLocalISO();
+  const [de, setDe] = useState(hoje);
+  const [ate, setAte] = useState(hoje);
+  const intervaloValido = de !== "" && ate !== "" && de <= ate;
+
+  const { data, isLoading, isError } = useVendas(intervaloValido ? { de, ate } : {});
+
+  // Canceladas aparecem na lista, mas não entram nos totais.
+  const totais = useMemo(() => {
+    const validas = (data ?? []).filter((v) => v.status === "CONCLUIDA");
+    return {
+      quantidade: validas.length,
+      faturamento: validas.reduce((s, v) => s + v.total, 0),
+      lucro: validas.reduce((s, v) => s + v.lucro, 0),
+    };
+  }, [data]);
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Vendas</h1>
+        <Link href="/vendas/nova"><Botao><Plus className="size-5" /> Nova venda</Botao></Link>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <Campo rotulo="De"><Input type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} /></Campo>
+        <Campo rotulo="Até"><Input type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} /></Campo>
+      </div>
+      {!intervaloValido ? <p className="text-sm font-medium text-red-600">Escolha um período válido (a data inicial não pode passar da final).</p> : null}
+
+      <div className="grid grid-cols-3 gap-2">
+        <Cartao className="p-3"><p className="text-xs text-neutral-500">Vendas</p><p className="text-xl font-extrabold">{totais.quantidade}</p></Cartao>
+        <Cartao className="p-3"><p className="text-xs text-neutral-500">Faturamento</p><p className="text-lg font-extrabold">{formatarMoeda(totais.faturamento)}</p></Cartao>
+        <Cartao className="p-3"><p className="text-xs text-neutral-500">Lucro</p><p className="text-lg font-extrabold text-emerald-700">{formatarMoeda(totais.lucro)}</p></Cartao>
+      </div>
+
+      {isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+      {isError ? <p className="text-red-600">Não foi possível carregar as vendas.</p> : null}
+      {data?.length === 0 ? <p className="py-8 text-center text-neutral-500">Nenhuma venda no período.</p> : null}
+
+      <ul className="grid gap-2 md:grid-cols-2">
+        {data?.map((v) => (
+          <li key={v.id}>
+            <Link href={`/vendas/${v.id}`}>
+              <Cartao className="flex min-h-20 items-center justify-between gap-3 active:bg-neutral-50">
+                <div className="min-w-0">
+                  <p className="font-semibold">Venda #{v.numero}{v.clienteNome ? ` · ${v.clienteNome}` : ""}</p>
+                  <p className="text-xs text-neutral-500">{formatarDataHora(v.criadoEm)} · {v.qtdItens} item(ns){v.usuarioNome ? ` · ${v.usuarioNome}` : ""}</p>
+                  {v.itensSemCusto > 0 ? <div className="mt-1"><Selo tom="alerta">Lucro incompleto (item sem custo)</Selo></div> : null}
+                </div>
+                <div className="shrink-0 text-right">
+                  <p className={v.status === "CANCELADA" ? "text-lg font-bold text-neutral-400 line-through" : "text-lg font-extrabold"}>{formatarMoeda(v.total)}</p>
+                  {v.status === "CANCELADA" ? <Selo tom="perigo">Cancelada</Selo> : null}
+                </div>
+              </Cartao>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
