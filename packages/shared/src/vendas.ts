@@ -17,7 +17,9 @@ export const vendaItemInputSchema = z.object({
 export type VendaItemInput = z.infer<typeof vendaItemInputSchema>;
 
 export const vendaInputSchema = z.object({
-  /** Nome livre por enquanto; vira vínculo com a tabela `cliente` na fase 5. */
+  /** Vínculo com a tabela `cliente` (fase 5). Quando presente, o servidor resolve o nome. */
+  clienteId: z.string().uuid().nullable().default(null),
+  /** Legado: nome livre, usado só quando não há `clienteId`. */
   clienteNome: z.string().trim().min(2).max(120).nullable().default(null),
   itens: z.array(vendaItemInputSchema).min(1).max(100),
 });
@@ -42,6 +44,7 @@ export const vendaSchema = z.object({
   id: z.string().uuid(),
   numero: z.number().int(),
   status: z.enum(STATUS_VENDA),
+  clienteId: z.string().uuid().nullable(),
   clienteNome: z.string().nullable(),
   usuarioNome: z.string().nullable(),
   criadoEm: z.string(),
@@ -63,6 +66,7 @@ export const vendaFiltroSchema = z.object({
   de: z.string().date().optional(),
   ate: z.string().date().optional(),
   status: z.enum(STATUS_VENDA).optional(),
+  clienteId: z.string().uuid().optional(),
 });
 export type VendaFiltro = z.infer<typeof vendaFiltroSchema>;
 
