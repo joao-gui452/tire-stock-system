@@ -10,6 +10,7 @@ interface LinhaVenda {
   id: string;
   numero: number;
   status: StatusVenda;
+  clienteId: string | null;
   clienteNome: string | null;
   usuarioNome: string | null;
   criadoEm: Date;
@@ -34,6 +35,7 @@ function paraVenda(v: LinhaVenda, itens: LinhaItem[]): Venda {
     id: v.id,
     numero: v.numero,
     status: v.status,
+    clienteId: v.clienteId,
     clienteNome: v.clienteNome,
     usuarioNome: v.usuarioNome,
     criadoEm: v.criadoEm.toISOString(),
@@ -45,9 +47,11 @@ function paraVenda(v: LinhaVenda, itens: LinhaItem[]): Venda {
 }
 
 const SELECT_VENDA = (tx: Tx | typeof sql) => tx`
-  SELECT v.id, v.numero, v.status, v.cliente_nome, u.nome AS usuario_nome, v.criado_em,
-         v.cancelada_em, v.motivo_cancelamento
-  FROM venda v LEFT JOIN usuario u ON u.id = v.usuario_id
+  SELECT v.id, v.numero, v.status, v.cliente_id, COALESCE(c.nome, v.cliente_nome) AS cliente_nome,
+         u.nome AS usuario_nome, v.criado_em, v.cancelada_em, v.motivo_cancelamento
+  FROM venda v
+  LEFT JOIN usuario u ON u.id = v.usuario_id
+  LEFT JOIN cliente c ON c.id = v.cliente_id
 `;
 
 export async function obterVenda(id: string, tx: Tx | typeof sql = sql): Promise<Venda> {
@@ -89,8 +93,18 @@ export async function criarVenda(input: VendaInput, usuarioId: string): Promise<
       return { ...i, precoTabela: p.precoTabela, custo: p.custo, motivoPreco: precisaMotivo ? i.motivoPreco : null };
     });
 
+    // Cliente vinculado: precisa existir e estar ativo. O nome exibido vem do cadastro (cliente_nome guarda
+    // só o snapshot do momento da venda, para o legado).
+    let clienteNome = input.clienteNome;
+    if (input.clienteId) {
+      const [c] = await tx<{ nome: string; ativo: boolean }[]>`SELECT nome, ativo FROM cliente WHERE id = ${input.clienteId} FOR SHARE`;
+      if (!c) throw new ErroNaoEncontrado("Cliente");
+      if (!c.ativo) throw new ErroRegraNegocio(`O cliente "${c.nome}" está inativo`);
+      clienteNome = c.nome;
+    }
+
     const [nova] = await tx<{ id: string; numero: number }[]>`
-      INSERT INTO venda (cliente_nome, usuario_id) VALUES (${input.clienteNome}, ${usuarioId})
+      INSERT INTO venda (cliente_id, cliente_nome, usuario_id) VALUES (${input.clienteId}, ${clienteNome}, ${usuarioId})
       RETURNING id, numero
     `;
     if (!nova) throw new Error("INSERT de venda não retornou linha");
@@ -116,19 +130,21 @@ export async function criarVenda(input: VendaInput, usuarioId: string): Promise<
 
 export async function listarVendas(f: VendaFiltro): Promise<VendaResumo[]> {
   const linhas = await sql<(LinhaVenda & { qtdItens: number; total: number; lucro: number; itensSemCusto: number })[]>`
-    SELECT v.id, v.numero, v.status, v.cliente_nome, u.nome AS usuario_nome, v.criado_em,
-           v.cancelada_em, v.motivo_cancelamento,
+    SELECT v.id, v.numero, v.status, v.cliente_id, COALESCE(c.nome, v.cliente_nome) AS cliente_nome,
+           u.nome AS usuario_nome, v.criado_em, v.cancelada_em, v.motivo_cancelamento,
            COUNT(i.id)::int AS qtd_itens,
            COALESCE(SUM(i.preco_cobrado * i.quantidade), 0) AS total,
            COALESCE(SUM((i.preco_cobrado - i.custo) * i.quantidade) FILTER (WHERE i.custo IS NOT NULL), 0) AS lucro,
            (COUNT(i.id) FILTER (WHERE i.custo IS NULL))::int AS itens_sem_custo
     FROM venda v
     LEFT JOIN usuario u ON u.id = v.usuario_id
+    LEFT JOIN cliente c ON c.id = v.cliente_id
     LEFT JOIN venda_item i ON i.venda_id = v.id
     WHERE (${f.status ?? null}::text IS NULL OR v.status = ${f.status ?? null})
+      AND (${f.clienteId ?? null}::uuid IS NULL OR v.cliente_id = ${f.clienteId ?? null})
       AND (${f.de ?? null}::date IS NULL OR (v.criado_em AT TIME ZONE ${env.APP_FUSO_HORARIO})::date >= ${f.de ?? null}::date)
       AND (${f.ate ?? null}::date IS NULL OR (v.criado_em AT TIME ZONE ${env.APP_FUSO_HORARIO})::date <= ${f.ate ?? null}::date)
-    GROUP BY v.id, u.nome
+    GROUP BY v.id, u.nome, c.nome
     ORDER BY v.criado_em DESC, v.numero DESC
     LIMIT 500
   `;
@@ -136,6 +152,7 @@ export async function listarVendas(f: VendaFiltro): Promise<VendaResumo[]> {
     id: l.id,
     numero: l.numero,
     status: l.status,
+    clienteId: l.clienteId,
     clienteNome: l.clienteNome,
     usuarioNome: l.usuarioNome,
     criadoEm: l.criadoEm.toISOString(),
