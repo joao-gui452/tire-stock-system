@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
-import { Home, LogOut, Package, ShoppingCart } from "lucide-react";
+import { Home, LogOut, Package, PackagePlus, ShoppingCart } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -11,6 +11,7 @@ import { useAuthStore } from "@/store/auth-store";
 const ITENS = [
   { href: "/", rotulo: "Início", Icone: Home },
   { href: "/vendas", rotulo: "Vendas", Icone: ShoppingCart },
+  { href: "/estoque/entrada", rotulo: "Entrada", Icone: PackagePlus },
   { href: "/produtos", rotulo: "Produtos", Icone: Package },
 ] as const;
 
@@ -57,7 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-[calc(var(--nav-h,4.25rem)+1.5rem)] md:p-8 md:pb-8">{children}</main>
 
       {/* Navegação inferior (celular) */}
-      <nav className="pb-seguro fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-neutral-200 bg-white md:hidden" style={{ ["--nav-h" as string]: "4.25rem" }}>
+      <nav className="pb-seguro fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-neutral-200 bg-white md:hidden" style={{ ["--nav-h" as string]: "4.25rem" }}>
         {ITENS.map(({ href, rotulo, Icone }) => (
           <Link key={href} href={href} className={cn("flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-medium", ativo(href) ? "text-marca" : "text-neutral-500")}>
             <Icone className="size-6" /> {rotulo}
