@@ -18,6 +18,14 @@ const envSchema = z.object({
   ANALISE_FOLGA_DIAS: z.coerce.number().int().min(0).max(120).default(7),
   ANALISE_PRAZO_PADRAO_DIAS: z.coerce.number().int().min(0).max(120).default(7),
 
+  // Assistente de IA. Sem ANTHROPIC_API_KEY o assistente fica inativo e o resto do sistema segue normal.
+  ANTHROPIC_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(20).optional()),
+  ANTHROPIC_MODELO_RAPIDO: z.string().min(1).default("claude-haiku-5-5"),
+  ANTHROPIC_MODELO_ANALISE: z.string().min(1).default("claude-sonnet-5-5"),
+  ASSISTENTE_LIMITE_DIARIO_USD: z.coerce.number().positive().max(1000).default(2),
+  ASSISTENTE_RATE_MAX: z.coerce.number().int().positive().default(20),
+  ASSISTENTE_RATE_WINDOW: z.string().default("1 minute"),
+
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")
