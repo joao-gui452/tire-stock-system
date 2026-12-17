@@ -28,7 +28,7 @@ function CartaoSugestao({ s }: { s: SugestaoCompra }) {
       </div>
       <p className="mt-2 text-sm text-neutral-700">{s.motivo}</p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Selo tom={s.saldo <= 0 ? "perigo" : "neutro"}>Saldo {s.saldo}</Selo>
+        <Selo tom={s.saldo <= 0 ? "perigo" : "neutro"}>Estoque {s.saldo}</Selo>
         {s.lucroPotencial !== null ? <Selo tom="ok">Lucro potencial {formatarMoeda(s.lucroPotencial)}</Selo> : <Selo tom="alerta">Sem custo/preço</Selo>}
       </div>
     </Cartao>

@@ -46,7 +46,7 @@ describe.skipIf(!temBanco)("assistente com banco real", () => {
     funcId = f!.id;
     produtoId = p!.id;
     produto2Id = p2!.id;
-    await sql`INSERT INTO movimento_estoque (produto_id, tipo, quantidade, motivo, usuario_id) VALUES (${produtoId}, 'INVENTARIO', 10, 'Saldo inicial', ${donoId})`;
+    await sql`INSERT INTO movimento_estoque (produto_id, tipo, quantidade, motivo, usuario_id) VALUES (${produtoId}, 'INVENTARIO', 10, 'Estoque inicial', ${donoId})`;
   });
 
   afterAll(async () => {
@@ -57,7 +57,7 @@ describe.skipIf(!temBanco)("assistente com banco real", () => {
     const antesMov = (await sql`SELECT count(*)::int AS n FROM movimento_estoque`)[0]!.n as number;
     const p = await svc.criarProposta({ tipo: "AJUSTAR_ESTOQUE", produtoId, quantidade: -3, motivo: "Quebraram 3 no depósito" }, func(), null);
     expect(p.status).toBe("PENDENTE");
-    expect(p.resumo).toContain("Saldo 10 → 7");
+    expect(p.resumo).toContain("Estoque 10 → 7");
     expect(await saldo(produtoId)).toBe(10);
     expect((await sql`SELECT count(*)::int AS n FROM movimento_estoque`)[0]!.n).toBe(antesMov);
   });

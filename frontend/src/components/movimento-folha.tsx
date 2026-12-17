@@ -54,7 +54,7 @@ export function MovimentoFolha({ produto, aberta, onFechar }: { produto: Produto
   return (
     <Folha aberta={aberta} titulo={`Movimentar: ${produto.nome}`} onFechar={onFechar}>
       <form onSubmit={handleSubmit(enviar)} className="space-y-4">
-        <p className="text-sm text-neutral-500">Saldo atual: <b className="text-neutral-900">{produto.saldo}</b></p>
+        <p className="text-sm text-neutral-500">Estoque atual: <b className="text-neutral-900">{produto.saldo}</b></p>
         <Campo rotulo="Tipo"><Select {...register("opcao")}>{OPCOES.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}</Select></Campo>
         <Campo rotulo="Quantidade"><Input type="number" inputMode="numeric" min="1" step="1" {...register("quantidade", { valueAsNumber: true })} /></Campo>
         {opcao === "COMPRA" ? (

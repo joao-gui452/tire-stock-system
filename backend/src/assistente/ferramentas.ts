@@ -45,11 +45,11 @@ const buscarProdutos: Ferramenta = {
   definicao: {
     name: "buscar_produtos",
     description:
-      "Busca produtos do cadastro com saldo de estoque e preço de tabela. Use para achar o id de um produto antes de propor qualquer ação, ou para responder sobre estoque.",
+      "Busca produtos do cadastro com estoque e preço de tabela. Use para achar o id de um produto antes de propor qualquer ação, ou para responder sobre estoque.",
     input_schema: objeto({
       busca: { type: "string", description: "Parte do nome ou código (ex.: '175/70', 'bateria moura')" },
       categoria: { type: "string", enum: [...CATEGORIAS] },
-      abaixoMinimo: { type: "boolean", description: "true = só produtos com saldo menor ou igual ao estoque mínimo" },
+      abaixoMinimo: { type: "boolean", description: "true = só produtos com estoque menor ou igual ao mínimo" },
     }),
   },
   async executar(input, ctx) {
@@ -271,7 +271,7 @@ const proporAjuste: Ferramenta = {
     description:
       "Cria uma PROPOSTA de ajuste de estoque (inventário, perda, correção) para o usuário confirmar. `quantidade` é a diferença com sinal: positiva entra, negativa sai. Exige motivo.",
     input_schema: objeto(
-      { produtoId: uuid("id do produto"), quantidade: { type: "integer", description: "Diferença com sinal (ex.: -2 tira 2 do saldo)" }, motivo: { type: "string" } },
+      { produtoId: uuid("id do produto"), quantidade: { type: "integer", description: "Diferença com sinal (ex.: -2 tira 2 do estoque)" }, motivo: { type: "string" } },
       ["produtoId", "quantidade", "motivo"],
     ),
   },

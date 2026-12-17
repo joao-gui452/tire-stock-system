@@ -80,7 +80,7 @@ export async function descreverProposta(payload: PayloadProposta): Promise<{ tit
       const sinal = payload.quantidade > 0 ? "+" : "";
       return {
         titulo: `Ajustar estoque de ${p.nome}`,
-        resumo: `Saldo ${p.saldo} → ${p.saldo + payload.quantidade} (${sinal}${payload.quantidade}). Motivo: ${payload.motivo}`,
+        resumo: `Estoque ${p.saldo} → ${p.saldo + payload.quantidade} (${sinal}${payload.quantidade}). Motivo: ${payload.motivo}`,
       };
     }
     case "ALTERAR_PRECO": {

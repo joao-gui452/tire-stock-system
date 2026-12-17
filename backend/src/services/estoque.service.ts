@@ -35,7 +35,7 @@ export async function registrarMovimentos(tx: Tx, itens: MovimentoItem[], o: Opc
     const saldo = saldoPorProduto.get(p.id) ?? 0;
     const delta = deltaPorProduto.get(p.id) ?? 0;
     if (saldo + delta < 0) {
-      throw new ErroRegraNegocio(`Estoque insuficiente para "${p.nome}": saldo ${saldo}, saída ${Math.abs(delta)}`);
+      throw new ErroRegraNegocio(`Estoque insuficiente para "${p.nome}": tem ${saldo}, saída ${Math.abs(delta)}`);
     }
   }
 
