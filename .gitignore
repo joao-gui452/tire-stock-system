@@ -1,0 +1,24 @@
+node_modules/
+.next/
+dist/
+build/
+out/
+coverage/
+
+# Env: ignora o .env real e variantes; templates são exceção explícita.
+.env
+.env.*
+!.env.example
+
+# Planilhas de origem contêm dados do negócio — nunca commitar.
+*.xlsx
+*.xls
+*.csv
+
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.tsbuildinfo
