@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
-import { BarChart3, Home, LogOut, MoreHorizontal, Package, PackagePlus, ShoppingBasket, ShoppingCart, Users } from "lucide-react";
+import { BarChart3, Home, LogOut, Bot, MoreHorizontal, Package, PackagePlus, ShoppingBasket, ShoppingCart, Users } from "lucide-react";
 import { api } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -12,8 +12,9 @@ import { useAuthStore } from "@/store/auth-store";
 const ITENS = [
   { href: "/", rotulo: "Início", Icone: Home, soDono: false, principal: true },
   { href: "/vendas", rotulo: "Vendas", Icone: ShoppingCart, soDono: false, principal: true },
-  { href: "/estoque/entrada", rotulo: "Entrada", Icone: PackagePlus, soDono: false, principal: true },
+  { href: "/assistente", rotulo: "Assistente", Icone: Bot, soDono: false, principal: true },
   { href: "/produtos", rotulo: "Produtos", Icone: Package, soDono: false, principal: true },
+  { href: "/estoque/entrada", rotulo: "Entrada", Icone: PackagePlus, soDono: false, principal: false },
   { href: "/clientes", rotulo: "Clientes", Icone: Users, soDono: false, principal: false },
   { href: "/comprar", rotulo: "Comprar", Icone: ShoppingBasket, soDono: true, principal: false },
   { href: "/analises", rotulo: "Análises", Icone: BarChart3, soDono: true, principal: false },

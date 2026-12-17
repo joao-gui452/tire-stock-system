@@ -5,6 +5,7 @@ import { AlertTriangle, BarChart3, PackageX, ShoppingBasket } from "lucide-react
 import { useComprar, useResumo } from "@/hooks/use-analises";
 import { useProdutos } from "@/hooks/use-produtos";
 import { Cartao, Selo } from "@/components/ui";
+import { ResumoDoDia } from "@/components/resumo-do-dia";
 import { formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -27,6 +28,8 @@ export default function InicioPage() {
         <Cartao><p className="flex items-center gap-1 text-sm text-neutral-500"><AlertTriangle className="size-4 text-amber-600" /> Abaixo do mínimo</p><p className="text-3xl font-extrabold">{baixos.data?.length ?? "…"}</p></Cartao>
         <Cartao><p className="flex items-center gap-1 text-sm text-neutral-500"><PackageX className="size-4 text-red-600" /> Sem estoque</p><p className="text-3xl font-extrabold">{baixos.data ? zerados.length : "…"}</p></Cartao>
       </div>
+
+      <ResumoDoDia />
 
       {dono ? (
         <div className="grid gap-3 sm:grid-cols-2">

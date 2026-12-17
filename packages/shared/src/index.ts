@@ -4,3 +4,4 @@ export * from "./vendas.js";
 export * from "./compras.js";
 export * from "./analises.js";
 export * from "./clientes.js";
+export * from "./assistente.js";
