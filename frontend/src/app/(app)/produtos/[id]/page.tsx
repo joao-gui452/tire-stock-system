@@ -1,0 +1,90 @@
+"use client";
+
+import { use, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowLeftRight } from "lucide-react";
+import { toast } from "sonner";
+import type { ProdutoInput, ProdutoPatch } from "@borracharia/shared";
+import { MovimentoFolha } from "@/components/movimento-folha";
+import { ProdutoForm } from "@/components/produto-form";
+import { Botao, Cartao, Selo } from "@/components/ui";
+import { useAtualizarProduto, useMovimentos, useProduto } from "@/hooks/use-produtos";
+import { mensagemDeErro } from "@/lib/api-client";
+import { formatarDataHora, formatarMoeda, formatarPercentual } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth-store";
+
+export default function ProdutoPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
+  const router = useRouter();
+  const ehDono = useAuthStore((s) => s.usuario?.papel === "DONO");
+  const { data: produto, isLoading, isError } = useProduto(id);
+  const { data: movimentos } = useMovimentos(id);
+  const atualizar = useAtualizarProduto(id);
+  const [movendo, setMovendo] = useState(false);
+  const [editando, setEditando] = useState(false);
+
+  if (isLoading) return <p className="text-neutral-500">Carregando…</p>;
+  if (isError || !produto) return <p className="text-red-600">Produto não encontrado.</p>;
+
+  async function salvar(dados: ProdutoInput, motivo?: string) {
+    if (!produto || !motivo) return;
+    const alterados = Object.fromEntries(Object.entries(dados).filter(([k, v]) => v !== (produto as unknown as Record<string, unknown>)[k]));
+    if (Object.keys(alterados).length === 0) {
+      toast.info("Nada foi alterado");
+      return;
+    }
+    try {
+      await atualizar.mutateAsync({ ...alterados, motivo } as ProdutoPatch);
+      toast.success("Produto atualizado");
+      setEditando(false);
+    } catch (e) {
+      toast.error(mensagemDeErro(e));
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <button onClick={() => router.push("/produtos")} className="flex min-h-10 items-center gap-1 text-sm font-medium text-neutral-600"><ArrowLeft className="size-4" /> Produtos</button>
+
+      <Cartao>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold">{produto.nome}</h1>
+            <p className="text-sm text-neutral-500">{produto.categoria}{produto.codigo ? ` · ${produto.codigo}` : ""}</p>
+          </div>
+          <div className="text-right"><p className="text-3xl font-extrabold leading-none">{produto.saldo}</p><p className="text-xs text-neutral-500">mín. {produto.estoqueMinimo}</p></div>
+        </div>
+        <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
+          <div><dt className="text-neutral-500">Custo</dt><dd className="font-semibold">{formatarMoeda(produto.custo)}</dd></div>
+          <div><dt className="text-neutral-500">Preço</dt><dd className="font-semibold">{formatarMoeda(produto.precoTabela)}</dd></div>
+          <div><dt className="text-neutral-500">Margem</dt><dd className="font-semibold">{formatarPercentual(produto.margem)}</dd></div>
+        </dl>
+        {produto.pendencias.length > 0 ? <div className="mt-2"><Selo tom="alerta">Falta {produto.pendencias.map((x) => (x === "CUSTO" ? "custo" : "preço")).join(" e ")}</Selo></div> : null}
+        <div className="mt-4 flex gap-2">
+          <Botao className="flex-1" onClick={() => setMovendo(true)}><ArrowLeftRight className="size-5" /> Movimentar</Botao>
+          {ehDono ? <Botao variante="secundario" className="flex-1" onClick={() => setEditando((v) => !v)}>{editando ? "Cancelar" : "Editar"}</Botao> : null}
+        </div>
+      </Cartao>
+
+      {ehDono && editando ? <Cartao><ProdutoForm inicial={produto} onSalvar={salvar} /></Cartao> : null}
+
+      <Cartao>
+        <h2 className="mb-2 font-bold">Histórico de movimentos</h2>
+        {movimentos?.length === 0 ? <p className="text-neutral-500">Sem movimentos ainda.</p> : null}
+        <ul className="divide-y">
+          {movimentos?.map((m) => (
+            <li key={m.id} className="flex items-start justify-between gap-3 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">{m.tipo.charAt(0) + m.tipo.slice(1).toLowerCase()}<span className="font-normal text-neutral-500"> · {m.motivo}</span></p>
+                <p className="text-xs text-neutral-500">{formatarDataHora(m.criadoEm)}{m.usuarioNome ? ` · ${m.usuarioNome}` : ""}{m.origem !== "sistema" ? ` · ${m.origem}` : ""}</p>
+              </div>
+              <span className={m.quantidade > 0 ? "font-bold text-emerald-600" : "font-bold text-red-600"}>{m.quantidade > 0 ? `+${m.quantidade}` : m.quantidade}</span>
+            </li>
+          ))}
+        </ul>
+      </Cartao>
+
+      <MovimentoFolha produto={produto} aberta={movendo} onFechar={() => setMovendo(false)} />
+    </div>
+  );
+}
