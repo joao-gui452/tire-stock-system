@@ -1,0 +1,155 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { MargemCategoria, MargemProduto } from "@borracharia/shared";
+import { Botao, Cartao, Selo } from "@/components/ui";
+import { useGiro, useMargem, useResumo } from "@/hooks/use-analises";
+import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
+import { dataLocalISO } from "@/lib/venda-calculos";
+import { useAuthStore } from "@/store/auth-store";
+
+const ATALHOS = [
+  { rotulo: "7 dias", dias: 7 },
+  { rotulo: "30 dias", dias: 30 },
+  { rotulo: "90 dias", dias: 90 },
+] as const;
+const PADRAO_DIAS = 30;
+const TOP_PRODUTOS = 15;
+const TOP_PARADOS = 5;
+
+function dataHaDias(dias: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - (dias - 1));
+  return dataLocalISO(d);
+}
+
+/** Barra horizontal em CSS: largura proporcional ao maior valor da lista. */
+function Barra({ valor, maximo, tom }: { valor: number; maximo: number; tom: string }) {
+  const pct = maximo > 0 ? Math.max(0, Math.min(100, (valor / maximo) * 100)) : 0;
+  return (
+    <div className="h-2 w-full rounded-full bg-neutral-100" role="presentation">
+      <div className={cn("h-2 rounded-full", tom)} style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+function LinhaMargem({ nome, linha, maximo }: { nome: string; linha: MargemCategoria | MargemProduto; maximo: number }) {
+  return (
+    <li className="space-y-1 py-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="min-w-0 truncate font-medium">{nome}</span>
+        <span className="shrink-0 text-sm">
+          <b className="text-emerald-700">{formatarMoeda(linha.lucro)}</b>
+          <span className="text-neutral-500"> · margem {formatarPercentual(linha.margem)}</span>
+        </span>
+      </div>
+      <Barra valor={linha.lucro} maximo={maximo} tom="bg-emerald-500" />
+      <p className="text-xs text-neutral-500">
+        {linha.unidades} un · receita {formatarMoeda(linha.receita)}
+        {linha.receitaSemCusto > 0 ? <> · <span className="text-amber-700">{formatarMoeda(linha.receitaSemCusto)} sem custo</span></> : null}
+      </p>
+    </li>
+  );
+}
+
+export default function AnalisesPage() {
+  const dono = useAuthStore((s) => s.usuario?.papel === "DONO");
+  const [de, setDe] = useState(() => dataHaDias(PADRAO_DIAS));
+  const [ate, setAte] = useState(() => dataLocalISO());
+  const valido = de !== "" && ate !== "" && de <= ate;
+  const periodo = useMemo(() => (valido ? { de, ate } : {}), [valido, de, ate]);
+
+  const resumo = useResumo(periodo, dono);
+  const margem = useMargem(periodo, dono);
+  const giro = useGiro(periodo, dono);
+
+  if (!dono) return <p className="py-8 text-center text-neutral-500">Apenas o dono vê as análises.</p>;
+
+  const r = resumo.data;
+  const maxCat = Math.max(0, ...(margem.data?.porCategoria ?? []).map((c) => c.lucro));
+  const produtos = (margem.data?.porProduto ?? []).slice(0, TOP_PRODUTOS);
+  const maxProd = Math.max(0, ...produtos.map((p) => p.lucro));
+  const parados = (giro.data?.itens ?? []).filter((i) => i.parado).slice(0, TOP_PARADOS);
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-bold">Análises</h1>
+
+      <div className="flex flex-wrap items-end gap-2">
+        {ATALHOS.map((a) => (
+          <Botao key={a.dias} variante="secundario" className="min-h-12 flex-1" onClick={() => { setDe(dataHaDias(a.dias)); setAte(dataLocalISO()); }}>
+            {a.rotulo}
+          </Botao>
+        ))}
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <input type="date" aria-label="De" className="min-h-12 rounded-xl border border-neutral-300 px-3" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} />
+        <input type="date" aria-label="Até" className="min-h-12 rounded-xl border border-neutral-300 px-3" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} />
+      </div>
+      {!valido ? <p className="text-sm font-medium text-red-600">Escolha um período válido.</p> : null}
+      {resumo.isError || margem.isError || giro.isError ? <p className="text-red-600">Não foi possível carregar todas as análises.</p> : null}
+
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <Cartao className="p-3"><p className="text-xs text-neutral-500">Faturamento</p><p className="text-xl font-extrabold">{r ? formatarMoeda(r.faturamento) : "…"}</p></Cartao>
+        <Cartao className="p-3"><p className="text-xs text-neutral-500">Lucro</p><p className="text-xl font-extrabold text-emerald-700">{r ? formatarMoeda(r.lucro) : "…"}</p></Cartao>
+        <Cartao className="p-3"><p className="text-xs text-neutral-500">Margem</p><p className="text-xl font-extrabold">{r ? formatarPercentual(r.margem) : "…"}</p></Cartao>
+        <Cartao className="p-3"><p className="text-xs text-neutral-500">Vendas · ticket médio</p><p className="text-xl font-extrabold">{r ? `${r.vendas} · ${formatarMoeda(r.ticketMedio)}` : "…"}</p></Cartao>
+      </div>
+
+      {r ? (
+        <Cartao>
+          <h2 className="font-bold">Descontos dados</h2>
+          <p className="text-2xl font-extrabold text-red-700">{formatarMoeda(r.descontoTotal)}</p>
+          {r.acrescimoTotal > 0 ? <p className="text-sm text-neutral-500">Acréscimos: {formatarMoeda(r.acrescimoTotal)}</p> : null}
+          {r.topMotivosDesconto.length === 0 ? <p className="text-sm text-neutral-500">Nenhum desconto no período.</p> : (
+            <ul className="mt-2 divide-y text-sm">
+              {r.topMotivosDesconto.map((m) => (
+                <li key={m.motivo} className="flex items-center justify-between gap-2 py-2">
+                  <span className="min-w-0 truncate">{m.motivo}</span>
+                  <span className="shrink-0 text-neutral-600">{m.vezes}× · {formatarMoeda(m.valor)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.vendasCanceladas > 0 ? <p className="mt-2 text-xs text-neutral-500">{r.vendasCanceladas} venda(s) cancelada(s) no período (fora dos totais).</p> : null}
+        </Cartao>
+      ) : null}
+
+      <Cartao>
+        <h2 className="font-bold">Lucro por categoria</h2>
+        {margem.isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+        {margem.data && margem.data.porCategoria.length === 0 ? <p className="text-neutral-500">Sem vendas no período.</p> : null}
+        <ul className="divide-y">
+          {margem.data?.porCategoria.map((c) => <LinhaMargem key={c.categoria} nome={c.categoria} linha={c} maximo={maxCat} />)}
+        </ul>
+      </Cartao>
+
+      <Cartao>
+        <h2 className="font-bold">Produtos que mais dão lucro</h2>
+        <ul className="divide-y">
+          {produtos.map((p) => (
+            <LinhaMargem key={p.produtoId} nome={p.semCusto ? `${p.nome} ⚠` : p.nome} linha={p} maximo={maxProd} />
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-neutral-500">⚠ tem venda sem custo cadastrado. Vendas do histórico importado usam o custo atual do produto.</p>
+      </Cartao>
+
+      <Cartao>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="font-bold">Dinheiro parado</h2>
+          <Selo tom="alerta">{giro.data ? formatarMoeda(giro.data.totalCapitalParado) : "…"}</Selo>
+        </div>
+        <p className="text-sm text-neutral-500">Produtos com estoque que não venderam no período.</p>
+        {parados.length === 0 && giro.data ? <p className="mt-2 text-neutral-500">Nenhum produto parado. 👍</p> : null}
+        <ul className="divide-y">
+          {parados.map((i) => (
+            <li key={i.produtoId} className="flex items-center justify-between gap-2 py-2 text-sm">
+              <span className="min-w-0 truncate font-medium">{i.nome}</span>
+              <span className="shrink-0 text-neutral-600">{i.saldo} un · {i.capitalParado !== null ? formatarMoeda(i.capitalParado) : "sem custo"}</span>
+            </li>
+          ))}
+        </ul>
+      </Cartao>
+    </div>
+  );
+}

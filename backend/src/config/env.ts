@@ -13,6 +13,11 @@ const envSchema = z.object({
 
   APP_FUSO_HORARIO: z.string().default("America/Sao_Paulo"),
 
+  // "O que devo comprar?": folga de segurança (dias de venda além do prazo do fornecedor) e prazo
+  // assumido quando o produto não tem fornecedor cadastrado.
+  ANALISE_FOLGA_DIAS: z.coerce.number().int().min(0).max(120).default(7),
+  ANALISE_PRAZO_PADRAO_DIAS: z.coerce.number().int().min(0).max(120).default(7),
+
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")

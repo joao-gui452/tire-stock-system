@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 import { MOTIVO_MIN_CHARS, vendaInputSchema, type Produto } from "@borracharia/shared";
 import { Botao, Campo, Cartao, Input, Selo } from "@/components/ui";
+import { SeletorCliente, type ClienteEscolhido } from "@/components/seletor-cliente";
 import { useProdutos } from "@/hooks/use-produtos";
 import { useCriarVenda } from "@/hooks/use-vendas";
 import { mensagemDeErro } from "@/lib/api-client";
@@ -39,7 +40,6 @@ const itemFormSchema = z
   });
 
 const formSchema = z.object({
-  clienteNome: z.string().trim().max(120, "Máximo 120 caracteres"),
   itens: z.array(itemFormSchema).min(1, "Adicione ao menos um produto"),
 });
 type FormVenda = z.infer<typeof formSchema>;
@@ -53,12 +53,13 @@ export default function NovaVendaPage() {
   const router = useRouter();
   const criar = useCriarVenda();
   const [busca, setBusca] = useState("");
+  const [cliente, setCliente] = useState<ClienteEscolhido | null>(null);
   const termo = busca.trim();
   const { data: achados, isFetching } = useProdutos(termo ? { q: termo } : {});
 
   const { register, control, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } = useForm<FormVenda>({
     resolver: zodResolver(formSchema),
-    defaultValues: { clienteNome: "", itens: [] },
+    defaultValues: { itens: [] },
   });
   const { fields, append, remove } = useFieldArray({ control, name: "itens" });
   const itens = watch("itens");
@@ -102,7 +103,7 @@ export default function NovaVendaPage() {
 
   async function finalizar(v: FormVenda) {
     const payload = vendaInputSchema.safeParse({
-      clienteNome: v.clienteNome === "" ? null : v.clienteNome,
+      clienteId: cliente?.id ?? null,
       itens: v.itens.map((i) => ({
         produtoId: i.produtoId,
         quantidade: i.quantidade,
@@ -222,8 +223,8 @@ export default function NovaVendaPage() {
             );
           })}
 
-          <Campo rotulo="Cliente (opcional)" erro={errors.clienteNome?.message}>
-            <Input placeholder="Nome do cliente" autoComplete="off" {...register("clienteNome")} />
+          <Campo rotulo="Cliente (opcional)">
+            <SeletorCliente valor={cliente} onChange={setCliente} />
           </Campo>
         </section>
       </div>

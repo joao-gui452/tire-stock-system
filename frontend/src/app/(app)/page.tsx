@@ -1,13 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, PackageX } from "lucide-react";
+import { AlertTriangle, BarChart3, PackageX, ShoppingBasket } from "lucide-react";
+import { useComprar, useResumo } from "@/hooks/use-analises";
 import { useProdutos } from "@/hooks/use-produtos";
 import { Cartao, Selo } from "@/components/ui";
+import { formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
 export default function InicioPage() {
   const usuario = useAuthStore((s) => s.usuario);
+  const dono = usuario?.papel === "DONO";
+  const comprar = useComprar(dono);
+  const resumo = useResumo({}, dono);
   const baixos = useProdutos({ abaixoMinimo: true });
   const todos = useProdutos();
   const zerados = (baixos.data ?? []).filter((p) => p.saldo <= 0);
@@ -22,6 +27,33 @@ export default function InicioPage() {
         <Cartao><p className="flex items-center gap-1 text-sm text-neutral-500"><AlertTriangle className="size-4 text-amber-600" /> Abaixo do mínimo</p><p className="text-3xl font-extrabold">{baixos.data?.length ?? "…"}</p></Cartao>
         <Cartao><p className="flex items-center gap-1 text-sm text-neutral-500"><PackageX className="size-4 text-red-600" /> Sem estoque</p><p className="text-3xl font-extrabold">{baixos.data ? zerados.length : "…"}</p></Cartao>
       </div>
+
+      {dono ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link href="/comprar">
+            <Cartao className="h-full active:bg-neutral-50">
+              <p className="flex items-center gap-1 text-sm text-neutral-500"><ShoppingBasket className="size-4 text-marca" /> O que comprar</p>
+              {comprar.data ? (
+                <p className="mt-1 text-lg font-extrabold">
+                  <span className="text-red-700">{comprar.data.totais.criticos} crítico(s)</span>
+                  <span className="text-neutral-400"> · </span>
+                  <span className="text-amber-700">{comprar.data.totais.atencao} em atenção</span>
+                </p>
+              ) : <p className="mt-1 text-lg font-extrabold">…</p>}
+            </Cartao>
+          </Link>
+          <Link href="/analises">
+            <Cartao className="h-full active:bg-neutral-50">
+              <p className="flex items-center gap-1 text-sm text-neutral-500"><BarChart3 className="size-4 text-marca" /> Últimos 30 dias</p>
+              {resumo.data ? (
+                <p className="mt-1 text-lg font-extrabold">
+                  {formatarMoeda(resumo.data.faturamento)} <span className="text-sm font-semibold text-emerald-700">lucro {formatarMoeda(resumo.data.lucro)} · {formatarPercentual(resumo.data.margem)}</span>
+                </p>
+              ) : <p className="mt-1 text-lg font-extrabold">…</p>}
+            </Cartao>
+          </Link>
+        </div>
+      ) : null}
 
       <Cartao>
         <div className="mb-2 flex items-center justify-between">

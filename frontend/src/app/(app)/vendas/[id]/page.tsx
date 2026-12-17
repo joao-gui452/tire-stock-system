@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
@@ -52,7 +53,9 @@ export default function VendaPage({ params }: { params: Promise<{ id: string }> 
 
       <Cartao className="space-y-1 text-sm">
         <p>{formatarDataHora(venda.criadoEm)}{venda.usuarioNome ? ` · por ${venda.usuarioNome}` : ""}</p>
-        {venda.clienteNome ? <p>Cliente: <b>{venda.clienteNome}</b></p> : null}
+        {venda.clienteNome ? (
+          <p>Cliente: {venda.clienteId ? <Link href={`/clientes/${venda.clienteId}`} className="font-bold text-marca underline">{venda.clienteNome}</Link> : <b>{venda.clienteNome}</b>}</p>
+        ) : null}
         {cancelada ? (
           <p className="text-red-700">
             Cancelada{venda.canceladaEm ? ` em ${formatarDataHora(venda.canceladaEm)}` : ""}. Motivo: {venda.motivoCancelamento ?? "—"}
