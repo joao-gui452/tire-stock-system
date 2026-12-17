@@ -14,6 +14,7 @@ import produtosRoutes from "./routes/produtos.routes.js";
 import estoqueRoutes from "./routes/estoque.routes.js";
 import fornecedoresRoutes from "./routes/fornecedores.routes.js";
 import vendasRoutes from "./routes/vendas.routes.js";
+import comprasRoutes from "./routes/compras.routes.js";
 import type {} from "./types/fastify.js";
 
 export async function buildServer() {
@@ -56,6 +57,7 @@ export async function buildServer() {
       await v1.register(estoqueRoutes);
       await v1.register(fornecedoresRoutes);
       await v1.register(vendasRoutes);
+      await v1.register(comprasRoutes);
     },
     { prefix: "/api/v1" },
   );
