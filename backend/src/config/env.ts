@@ -11,6 +11,8 @@ const envSchema = z.object({
   REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(7),
   BCRYPT_COST: z.coerce.number().int().min(10).max(15).default(12),
 
+  APP_FUSO_HORARIO: z.string().default("America/Sao_Paulo"),
+
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")
