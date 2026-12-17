@@ -9,7 +9,7 @@ Legenda: ✅ feito · 🔄 em andamento · ⏳ a fazer
 - PWA mobile-first: login, início, produtos, movimentação.
 - Pendências: campo fornecedor no produto, desativar produto, tela de fornecedores, teste visual.
 
-## Fase 2 — Vendas no balcão ⏳
+## Fase 2 — Vendas no balcão 🔄 (PRs #2 API e #3 tela, em revisão)
 - Tela rápida de venda (celular, uma mão): escolher produtos, quantidades, cliente opcional.
 - Preço editável na hora; **desconto exige motivo**; guarda preço de tabela, preço cobrado e custo congelado.
 - Tabelas `venda` e `venda_item`; a venda gera movimentos VENDA no estoque na mesma transação.
