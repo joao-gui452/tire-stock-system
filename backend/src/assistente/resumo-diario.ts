@@ -56,7 +56,7 @@ export async function montarAlertas(usuario: UsuarioIA, hoje: string): Promise<A
     ]);
     const criticos = compras.itens.filter((i) => i.urgencia === "CRITICO");
     if (criticos.length > 0) {
-      const nomes = criticos.slice(0, RESUMO_MAX_ALERTAS_COMPRA).map((i) => `${i.nome} (saldo ${i.saldo})`).join(", ");
+      const nomes = criticos.slice(0, RESUMO_MAX_ALERTAS_COMPRA).map((i) => `${i.nome} (estoque ${i.saldo})`).join(", ");
       const resto = criticos.length > RESUMO_MAX_ALERTAS_COMPRA ? ` e mais ${criticos.length - RESUMO_MAX_ALERTAS_COMPRA}` : "";
       alertas.push({ nivel: "CRITICO", texto: `${criticos.length} item(ns) crítico(s) para comprar: ${nomes}${resto}.` });
     }
@@ -73,7 +73,7 @@ export async function montarAlertas(usuario: UsuarioIA, hoje: string): Promise<A
   } else {
     const abaixo = await listarProdutos({ abaixoMinimo: true });
     if (abaixo.length > 0) {
-      const nomes = abaixo.slice(0, RESUMO_MAX_ALERTAS_COMPRA).map((p) => `${p.nome} (saldo ${p.saldo})`).join(", ");
+      const nomes = abaixo.slice(0, RESUMO_MAX_ALERTAS_COMPRA).map((p) => `${p.nome} (estoque ${p.saldo})`).join(", ");
       const resto = abaixo.length > RESUMO_MAX_ALERTAS_COMPRA ? ` e mais ${abaixo.length - RESUMO_MAX_ALERTAS_COMPRA}` : "";
       alertas.push({ nivel: "ATENCAO", texto: `${abaixo.length} produto(s) com estoque baixo: ${nomes}${resto}.` });
     }

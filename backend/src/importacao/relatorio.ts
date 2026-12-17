@@ -24,7 +24,7 @@ export function formatarRelatorio(plano: Plano): string {
     ...lista("Veículo não reconhecido", r.veiculosNaoReconhecidos.map((v) => `${v.produto}: "${v.valor}"`)),
     ...lista("Produtos só nos movimentos (serão criados sem preço)", r.produtosSoNosMovimentos),
     ...lista("Movimentos descartados, por motivo", [...porMotivo].map(([m, n]) => `${m}: ${n}`)),
-    ...lista("Saldo negativo em algum ponto do histórico (aviso)", r.saldoNegativoNoHistorico.map((s) => `${s.produto}: mínimo ${s.menorSaldo}`)),
-    ...lista("Divergência saldo calculado × aba Estoque", r.divergenciasEstoque.map((d) => `${d.produto}: planilha ${d.planilha}, calculado ${d.calculado}`)),
+    ...lista("Estoque negativo em algum ponto do histórico (aviso)", r.saldoNegativoNoHistorico.map((s) => `${s.produto}: mínimo ${s.menorSaldo}`)),
+    ...lista("Divergência estoque calculado × aba Estoque", r.divergenciasEstoque.map((d) => `${d.produto}: planilha ${d.planilha}, calculado ${d.calculado}`)),
   ].join("\n");
 }

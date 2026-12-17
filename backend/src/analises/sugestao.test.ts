@@ -46,7 +46,7 @@ describe("sugerirCompra", () => {
     const r = sugerirCompra({ ...base, saldo: 1, vendaDia: 0, estoqueMinimo: 4 });
     expect(r.urgencia).toBe("ATENCAO");
     expect(r.quantidadeSugerida).toBe(3);
-    expect(r.motivo).toBe("Saldo 1, mínimo 4; sem vendas nos últimos 90 dias");
+    expect(r.motivo).toBe("Estoque 1, mínimo 4; sem vendas nos últimos 90 dias");
   });
 
   it("sem vendas e sem mínimo: ok", () => {
@@ -61,7 +61,7 @@ describe("sugerirCompra", () => {
     const r = sugerirCompra({ ...base, saldo: -3, vendaDia: 1 });
     expect(r.urgencia).toBe("CRITICO");
     expect(r.quantidadeSugerida).toBe(14);
-    expect(r.motivo).toContain("Saldo negativo (-3)");
+    expect(r.motivo).toContain("Estoque negativo (-3)");
   });
 
   it("diz 'prazo padrão' quando não há fornecedor", () => {

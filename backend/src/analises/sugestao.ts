@@ -39,9 +39,9 @@ export function sugerirCompra(e: EntradaSugestao): ResultadoSugestao {
   else if (quantidadeSugerida > 0) urgencia = "ATENCAO";
 
   const partes: string[] = [];
-  if (saldoNegativo) partes.push(`saldo negativo (${e.saldo}): confira o inventário`);
+  if (saldoNegativo) partes.push(`estoque negativo (${e.saldo}): confira o inventário`);
   else if (saldo === 0) partes.push("sem estoque");
-  else if (saldo <= e.estoqueMinimo && e.estoqueMinimo > 0) partes.push(`saldo ${saldo}, mínimo ${e.estoqueMinimo}`);
+  else if (saldo <= e.estoqueMinimo && e.estoqueMinimo > 0) partes.push(`estoque ${saldo}, mínimo ${e.estoqueMinimo}`);
 
   if (temVenda) {
     partes.push(`vende ${formatarNumero(e.vendaDia)}/dia`);
