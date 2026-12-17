@@ -1,0 +1,40 @@
+{
+  "name": "tire-stock-system",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Sistema de estoque, vendas e análises da borracharia",
+  "workspaces": [
+    "backend",
+    "frontend",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run docker:up && npm run db:migrate && npm run build:shared && concurrently --kill-others false --prefix-colors \"blue,green,magenta\" --names \"shared,backend,frontend\" \"npm run dev:shared\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:shared": "npm run dev -w @borracharia/shared",
+    "dev:backend": "npm run dev -w @borracharia/api",
+    "dev:frontend": "npm run dev -w @borracharia/web",
+    "build": "npm run build:shared && npm run build:backend && npm run build:frontend",
+    "build:shared": "npm run build -w @borracharia/shared",
+    "build:backend": "npm run build -w @borracharia/api",
+    "build:frontend": "npm run build -w @borracharia/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w @borracharia/api",
+    "db:reset": "npm run db:reset -w @borracharia/api",
+    "db:seed": "npm run db:seed -w @borracharia/api",
+    "import:planilha": "npm run import:planilha -w @borracharia/api --",
+    "docker:up": "docker compose up -d --wait",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "typescript": "^5.6.3",
+    "vitest": "^3.1.0"
+  },
+  "engines": {
+    "node": ">=22.0.0",
+    "npm": ">=10.0.0"
+  }
+}

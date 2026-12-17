@@ -1,0 +1,157 @@
+import { z } from "zod";
+import {
+  CATEGORIAS,
+  MOTIVO_MAX_CHARS,
+  MOTIVO_MIN_CHARS,
+  PAPEIS,
+  TIPOS_MOVIMENTO,
+  UNIDADES,
+  VEICULOS,
+  type TipoMovimento,
+} from "./constantes.js";
+
+/** Motivo obrigatório em toda ação que altera dados (regra do negócio). */
+export const motivoSchema = z
+  .string({ required_error: "Informe o motivo" })
+  .trim()
+  .min(MOTIVO_MIN_CHARS, `Motivo deve ter ao menos ${MOTIVO_MIN_CHARS} caracteres`)
+  .max(MOTIVO_MAX_CHARS);
+
+const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
+const nomeProduto = z.string().trim().min(2).max(120);
+
+// ─── Auth ──────────────────────────────────────────────────────────────
+export const loginSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  senha: z.string().min(1).max(200),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+export const usuarioSessaoSchema = z.object({
+  id: z.string().uuid(),
+  nome: z.string(),
+  email: z.string().email(),
+  papel: z.enum(PAPEIS),
+});
+export type UsuarioSessao = z.infer<typeof usuarioSessaoSchema>;
+
+export const loginRespostaSchema = z.object({
+  accessToken: z.string(),
+  usuario: usuarioSessaoSchema,
+});
+export type LoginResposta = z.infer<typeof loginRespostaSchema>;
+
+// ─── Fornecedor ────────────────────────────────────────────────────────
+export const fornecedorInputSchema = z.object({
+  nome: z.string().trim().min(2).max(120),
+  contato: z.string().trim().max(200).nullable().default(null),
+  prazoReposicaoDias: z.number().int().min(0).max(120).default(7),
+});
+export type FornecedorInput = z.infer<typeof fornecedorInputSchema>;
+
+export const fornecedorSchema = fornecedorInputSchema.extend({
+  id: z.string().uuid(),
+  ativo: z.boolean(),
+});
+export type Fornecedor = z.infer<typeof fornecedorSchema>;
+
+// ─── Produto ───────────────────────────────────────────────────────────
+export const produtoInputSchema = z.object({
+  codigo: z.string().trim().min(1).max(30).nullable().default(null),
+  nome: nomeProduto,
+  categoria: z.enum(CATEGORIAS),
+  veiculo: z.enum(VEICULOS).nullable().default(null),
+  unidade: z.enum(UNIDADES).default("un"),
+  fornecedorId: z.string().uuid().nullable().default(null),
+  custo: dinheiro.nullable().default(null),
+  precoTabela: dinheiro.nullable().default(null),
+  estoqueMinimo: z.number().int().min(0).max(10_000).default(0),
+});
+export type ProdutoInput = z.infer<typeof produtoInputSchema>;
+
+/** Edição parcial: qualquer alteração exige motivo (vai para a auditoria). */
+export const produtoPatchSchema = produtoInputSchema
+  .partial()
+  .extend({ motivo: motivoSchema })
+  .refine((v) => Object.keys(v).some((k) => k !== "motivo"), {
+    message: "Informe ao menos um campo para alterar",
+  });
+export type ProdutoPatch = z.infer<typeof produtoPatchSchema>;
+
+export const produtoSchema = produtoInputSchema.extend({
+  id: z.string().uuid(),
+  ativo: z.boolean(),
+  saldo: z.number().int(),
+  /** Margem = (preço − custo) / preço; null se faltar preço ou custo. */
+  margem: z.number().nullable(),
+  /** Dados que faltam para o produto poder ser vendido/analisado. */
+  pendencias: z.array(z.enum(["CUSTO", "PRECO"])),
+});
+export type Produto = z.infer<typeof produtoSchema>;
+
+export const produtoFiltroSchema = z.object({
+  q: z.string().trim().max(80).optional(),
+  categoria: z.enum(CATEGORIAS).optional(),
+  abaixoMinimo: z.coerce.boolean().optional(),
+  incluirInativos: z.coerce.boolean().optional(),
+});
+export type ProdutoFiltro = z.infer<typeof produtoFiltroSchema>;
+
+// ─── Movimento de estoque ──────────────────────────────────────────────
+/** Sinal aceito da quantidade (delta) por tipo de movimento. */
+export function sinalPermitido(tipo: TipoMovimento, quantidade: number): boolean {
+  if (quantidade === 0 || !Number.isInteger(quantidade)) return false;
+  switch (tipo) {
+    case "COMPRA":
+    case "INVENTARIO":
+      return quantidade > 0;
+    case "VENDA":
+    case "PERDA":
+      return quantidade < 0;
+    case "AJUSTE":
+      return true;
+  }
+}
+
+export const movimentoItemSchema = z
+  .object({
+    produtoId: z.string().uuid(),
+    tipo: z.enum(TIPOS_MOVIMENTO),
+    /** Delta com sinal: entrada positiva, saída negativa. */
+    quantidade: z.number().int().min(-100_000).max(100_000),
+    precoUnitario: dinheiro.nullable().default(null),
+  })
+  .refine((v) => sinalPermitido(v.tipo, v.quantidade), {
+    message: "Quantidade inválida para o tipo de movimento",
+    path: ["quantidade"],
+  });
+export type MovimentoItem = z.infer<typeof movimentoItemSchema>;
+
+/** Um lançamento = N itens com UM motivo comum (base da entrada por lista de compras). */
+export const movimentoLoteSchema = z.object({
+  motivo: motivoSchema,
+  itens: z.array(movimentoItemSchema).min(1).max(200),
+});
+export type MovimentoLote = z.infer<typeof movimentoLoteSchema>;
+
+export const movimentoSchema = z.object({
+  id: z.string(),
+  produtoId: z.string().uuid(),
+  tipo: z.enum(TIPOS_MOVIMENTO),
+  quantidade: z.number().int(),
+  precoUnitario: z.number().nullable(),
+  motivo: z.string(),
+  usuarioNome: z.string().nullable(),
+  origem: z.string(),
+  criadoEm: z.string(),
+});
+export type Movimento = z.infer<typeof movimentoSchema>;
+
+export const erroApiSchema = z.object({
+  erro: z.object({
+    codigo: z.string(),
+    mensagem: z.string(),
+    detalhes: z.unknown().optional(),
+  }),
+});
+export type ErroApi = z.infer<typeof erroApiSchema>;
