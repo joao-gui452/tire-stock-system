@@ -58,24 +58,4 @@ export function Selo({ tom = "neutro", children }: { tom?: keyof typeof TONS; ch
   return <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold", TONS[tom])}>{children}</span>;
 }
 
-/** Folha deslizante: sobe do rodapé no celular, vira modal central no desktop. */
-export function Folha({ aberta, titulo, onFechar, children }: { aberta: boolean; titulo: string; onFechar: () => void; children: ReactNode }) {
-  if (!aberta) return null;
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 md:items-center" onClick={onFechar} role="presentation">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={titulo}
-        className="pb-seguro max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 md:max-w-lg md:rounded-3xl"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold">{titulo}</h2>
-          <Botao variante="fantasma" className="min-h-10 px-3" onClick={onFechar} aria-label="Fechar">✕</Botao>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
+export { Folha } from "../folha";
