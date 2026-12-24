@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MargemProduto } from "@borracharia/shared";
 import {
-  FILTROS_VAZIOS, TIPOS, extrairMedida, filtrar, formatarMedida, montarLinhas, opcoesAtributo, ordenar, temFiltro, tipoPorId, totaisPorTipo, totalizar,
+  FILTROS_VAZIOS, TIPOS, extrairMedida, filtrar, formatarMedida, montarLinhas, ordenar, colunaFiltrada, temFiltro, tipoPorId, totaisPorTipo, totalizar, valoresDaColuna,
 } from "./tabela-analise";
 
 function prod(nome: string, categoria: MargemProduto["categoria"], r: Partial<MargemProduto> = {}): MargemProduto {
@@ -69,22 +69,42 @@ describe("tipos e atributos", () => {
 describe("filtrar / ordenar / totalizar", () => {
   const pneus = montarLinhas(PRODUTOS, tipoPorId("pneus"));
 
-  it("filtra pneus por aro, largura e tipo", () => {
-    expect(filtrar(pneus, { ...FILTROS_VAZIOS, atributos: { aro: "13" } })).toHaveLength(2);
-    expect(filtrar(pneus, { ...FILTROS_VAZIOS, atributos: { largura: "205" } })).toHaveLength(1);
-    expect(filtrar(pneus, { ...FILTROS_VAZIOS, atributos: { aro: "13", tipo: "Remold" } })).toHaveLength(1);
+  it("filtra por seleção múltipla de valores na coluna", () => {
+    expect(filtrar(pneus, { ...FILTROS_VAZIOS, valores: { "attr:aro": ["13"] } })).toHaveLength(2);
+    expect(filtrar(pneus, { ...FILTROS_VAZIOS, valores: { "attr:aro": ["13", "15"] } })).toHaveLength(3);
+    expect(filtrar(pneus, { ...FILTROS_VAZIOS, valores: { "attr:largura": ["205"] } })).toHaveLength(1);
+    expect(filtrar(pneus, { ...FILTROS_VAZIOS, valores: { "attr:aro": ["13"], "attr:tipo": ["Remold"] } })).toHaveLength(1);
+    expect(filtrar(pneus, { ...FILTROS_VAZIOS, valores: { "attr:aro": [] } })).toHaveLength(0);
   });
-  it("busca ignora acento e caixa; mínimos numéricos", () => {
+  it("filtra por produto e categoria; (vazio) casa células sem valor", () => {
     const todos = montarLinhas(PRODUTOS, tipoPorId("resumo"));
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, texto: "OLEO" })).toHaveLength(1);
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, minLucro: "200" })).toHaveLength(3);
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, minMargem: "30" })).toHaveLength(2);
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, categoria: "Bateria" })).toHaveLength(2);
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, valores: { categoria: ["Bateria"] } })).toHaveLength(2);
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, valores: { nome: ["Pneu 2056515"] } })).toHaveLength(1);
+    const camaras = montarLinhas([prod("Câmara de ar 15", "Câmara de ar"), prod("Câmara de ar moto 46017", "Câmara de ar")], tipoPorId("camaras"));
+    expect(filtrar(camaras, { ...FILTROS_VAZIOS, valores: { "attr:aro": [""] } }).map((l) => l.nome)).toEqual(["Câmara de ar moto 46017"]);
   });
-  it("temFiltro detecta filtros ativos", () => {
+  it("faixa mínimo/máximo nas colunas numéricas (vírgula aceita; margem em %)", () => {
+    const todos = montarLinhas(PRODUTOS, tipoPorId("resumo"));
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, faixas: { lucro: { min: "200", max: "" } } })).toHaveLength(3);
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, faixas: { lucro: { min: "100", max: "300" } } })).toHaveLength(4);
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, faixas: { margem: { min: "30", max: "" } } })).toHaveLength(2);
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, faixas: { receita: { min: "1000,5", max: "" } } })).toHaveLength(1);
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, faixas: { unidades: { min: "", max: "3" } } })).toHaveLength(3);
+  });
+  it("margem sem valor não passa por faixa; faixa vazia não filtra", () => {
+    const todos = montarLinhas(PRODUTOS, tipoPorId("resumo"));
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, faixas: { margem: { min: "0", max: "" } } })).toHaveLength(5);
+    expect(filtrar(todos, { ...FILTROS_VAZIOS, faixas: { margem: { min: " ", max: "" } } })).toHaveLength(6);
+  });
+  it("temFiltro e colunaFiltrada detectam filtros ativos", () => {
     expect(temFiltro(FILTROS_VAZIOS)).toBe(false);
-    expect(temFiltro({ ...FILTROS_VAZIOS, atributos: { aro: "" } })).toBe(false);
-    expect(temFiltro({ ...FILTROS_VAZIOS, atributos: { aro: "13" } })).toBe(true);
+    expect(temFiltro({ ...FILTROS_VAZIOS, faixas: { lucro: { min: "", max: "" } } })).toBe(false);
+    const f = { valores: { "attr:aro": ["13"] }, faixas: { lucro: { min: "5", max: "" } } };
+    expect(temFiltro(f)).toBe(true);
+    expect(colunaFiltrada(f, "attr:aro")).toBe(true);
+    expect(colunaFiltrada(f, "lucro")).toBe(true);
+    expect(colunaFiltrada(f, "margem")).toBe(false);
+    expect(colunaFiltrada(f, "nome")).toBe(false);
   });
   it("ordena por lucro, por medida e por amperagem (numérico)", () => {
     expect(ordenar(pneus, "lucro", "desc", tipoPorId("pneus"))[0]?.nome).toBe("Pneu 2056515");
@@ -102,8 +122,11 @@ describe("filtrar / ordenar / totalizar", () => {
     expect(t).toMatchObject({ linhas: 6, unidades: 27, receita: 4600, lucro: 1350 });
     expect(t.margem).toBeCloseTo(1350 / 4400, 5);
   });
-  it("opções de filtro ordenadas e sem repetição", () => {
-    expect(opcoesAtributo(pneus, "aro")).toEqual(["13", "15"]);
-    expect(opcoesAtributo(montarLinhas(PRODUTOS, tipoPorId("baterias")), "amperagem")).toEqual(["60", "100"]);
+  it("valores distintos da coluna: ordenados, sem repetição, vazio por último", () => {
+    expect(valoresDaColuna(pneus, "attr:aro")).toEqual(["13", "15"]);
+    expect(valoresDaColuna(montarLinhas(PRODUTOS, tipoPorId("baterias")), "attr:amperagem")).toEqual(["60", "100"]);
+    const camaras = montarLinhas([prod("Câmara de ar moto 46017", "Câmara de ar"), prod("Câmara de ar 15", "Câmara de ar")], tipoPorId("camaras"));
+    expect(valoresDaColuna(camaras, "attr:aro")).toEqual(["15", ""]);
+    expect(valoresDaColuna(montarLinhas(PRODUTOS, tipoPorId("resumo")), "categoria")).toEqual(["Bateria", "Óleo", "Pneu", "Pneu remold"]);
   });
 });
