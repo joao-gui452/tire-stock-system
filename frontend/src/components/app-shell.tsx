@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       {/* Navegação inferior (celular) */}
       {maisAberto && (
         <div className="fixed inset-0 z-30 md:hidden" onClick={() => setMaisAberto(false)}>
-          <div className="pb-seguro absolute inset-x-0 bottom-[var(--nav-h,4.25rem)] grid gap-1 rounded-t-2xl border-t border-neutral-200 bg-white p-3 shadow-lg" onClick={(e) => e.stopPropagation()}>
+          <div className="zoom-menu pb-seguro absolute inset-x-0 bottom-[var(--nav-h,4.25rem)] grid gap-1 rounded-t-2xl border-t border-neutral-200 bg-white p-3 shadow-lg" onClick={(e) => e.stopPropagation()}>
             {secundarios.map(({ href, rotulo, Icone }) => (
               <Link key={href} href={href} onClick={() => setMaisAberto(false)} className={cn("flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium", ativo(href) ? "bg-marca-claro text-marca-escuro" : "text-neutral-700")}>
                 <Icone className="size-5" /> {rotulo}
