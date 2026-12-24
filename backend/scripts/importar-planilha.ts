@@ -35,6 +35,7 @@ if (!gravar) {
 
 const { sql } = await import("../src/lib/db.js");
 const { registrarAuditoria } = await import("../src/lib/audit.js");
+const { extrairAtributos } = await import("../src/categorias/extrair-atributos.js");
 
 try {
   const resultado = await sql.begin(async (tx) => {
@@ -51,8 +52,8 @@ try {
         continue;
       }
       const [novo] = await tx<{ id: string }[]>`
-        INSERT INTO produto (nome, categoria, veiculo, custo, preco_tabela)
-        VALUES (${p.nome}, ${p.categoria}, ${p.veiculo}, ${p.custo}, ${p.precoTabela})
+        INSERT INTO produto (nome, categoria, atributos, veiculo, custo, preco_tabela)
+        VALUES (${p.nome}, ${p.categoria}, ${tx.json(extrairAtributos(p.categoria, p.nome))}, ${p.veiculo}, ${p.custo}, ${p.precoTabela})
         RETURNING id
       `;
       if (!novo) throw new Error(`INSERT do produto "${p.nome}" não retornou linha`);
