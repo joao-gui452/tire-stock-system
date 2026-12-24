@@ -123,3 +123,27 @@ export const resumoRespostaSchema = z.object({
   topMotivosDesconto: z.array(motivoDescontoSchema),
 });
 export type ResumoResposta = z.infer<typeof resumoRespostaSchema>;
+
+// ─── Descontos (todas as linhas do período) ────────────────────────────
+export const descontoLinhaSchema = z.object({
+  vendaId: z.string().uuid(),
+  /** Data local da venda (AAAA-MM-DD). */
+  data: z.string().date(),
+  produtoId: z.string().uuid(),
+  produto: z.string(),
+  categoria: z.enum(CATEGORIAS),
+  motivo: z.string(),
+  quantidade: z.number().int(),
+  precoTabela: z.number(),
+  precoCobrado: z.number(),
+  /** (tabela − cobrado) × quantidade. */
+  desconto: z.number(),
+});
+export type DescontoLinha = z.infer<typeof descontoLinhaSchema>;
+
+export const descontosRespostaSchema = z.object({
+  periodo: periodoSchema,
+  totalDesconto: z.number(),
+  itens: z.array(descontoLinhaSchema),
+});
+export type DescontosResposta = z.infer<typeof descontosRespostaSchema>;
