@@ -4,18 +4,17 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Plus, Search } from "lucide-react";
-import { CATEGORIAS } from "@borracharia/shared";
+import { CATEGORIAS_PADRAO } from "@borracharia/shared";
 import { useProdutos } from "@/hooks/use-produtos";
 import { Botao, Cartao, Input, Select, Selo } from "@/components/ui";
 import { formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
-import type { Categoria } from "@borracharia/shared";
 
 function ListaProdutos() {
   const params = useSearchParams();
   const ehDono = useAuthStore((s) => s.usuario?.papel === "DONO");
   const [q, setQ] = useState("");
-  const [categoria, setCategoria] = useState<Categoria | "">("");
+  const [categoria, setCategoria] = useState<string>("");
   const [abaixoMinimo, setAbaixoMinimo] = useState(params.get("abaixoMinimo") === "1");
 
   const { data, isLoading, isError } = useProdutos({
@@ -37,9 +36,9 @@ function ListaProdutos() {
           <Input className="pl-10" type="search" placeholder="Buscar por nome ou código" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <Select value={categoria} onChange={(e) => setCategoria(e.target.value as Categoria | "")} aria-label="Categoria">
+          <Select value={categoria} onChange={(e) => setCategoria(e.target.value as string)} aria-label="Categoria">
             <option value="">Todas as categorias</option>
-            {CATEGORIAS.map((c) => <option key={c} value={c}>{c}</option>)}
+            {CATEGORIAS_PADRAO.map((c) => <option key={c} value={c}>{c}</option>)}
           </Select>
           <Botao variante={abaixoMinimo ? "primario" : "secundario"} onClick={() => setAbaixoMinimo((v) => !v)} aria-pressed={abaixoMinimo}>Abaixo do mínimo</Botao>
         </div>

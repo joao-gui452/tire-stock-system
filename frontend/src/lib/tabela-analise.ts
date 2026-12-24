@@ -1,4 +1,4 @@
-import type { Categoria, MargemProduto } from "@borracharia/shared";
+import type { MargemProduto } from "@borracharia/shared";
 
 /** Medida de pneu: 175/70 R13 = largura 175 mm, perfil 70 %, aro 13". */
 export interface Medida {
@@ -35,7 +35,7 @@ export interface Atributo {
   chave: string;
   rotulo: string;
   /** Texto do valor, sem unidade; null se o nome não informa. */
-  extrair: (nome: string, categoria: Categoria) => string | null;
+  extrair: (nome: string, categoria: string) => string | null;
   /** Aparece como coluna da tabela. */
   coluna: boolean;
   /** Aparece como filtro (lista de valores que existem nos produtos). */
@@ -52,7 +52,7 @@ export interface Tipo {
   id: TipoId;
   rotulo: string;
   icone: string;
-  categorias: readonly Categoria[];
+  categorias: readonly string[];
   atributos: readonly Atributo[];
 }
 
