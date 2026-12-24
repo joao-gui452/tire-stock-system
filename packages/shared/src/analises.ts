@@ -131,7 +131,7 @@ export const descontoLinhaSchema = z.object({
   data: z.string().date(),
   produtoId: z.string().uuid(),
   produto: z.string(),
-  categoria: z.enum(CATEGORIAS),
+  categoria: z.string(),
   motivo: z.string(),
   quantidade: z.number().int(),
   precoTabela: z.number(),
