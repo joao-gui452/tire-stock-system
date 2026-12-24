@@ -122,133 +122,13 @@ export function montarLinhas(produtos: readonly MargemProduto[], tipo: Tipo): Li
   }));
 }
 
-/** Faixa numérica de uma coluna (texto dos inputs; vazio = sem limite). Margem em %, ex.: "30". */
-export interface Faixa {
-  min: string;
-  max: string;
-}
-
-/** Colunas numéricas, filtradas por faixa mínimo/máximo. */
-export const COLUNAS_NUMERICAS = ["unidades", "receita", "lucro", "margem"] as const;
-export type ColunaNumerica = (typeof COLUNAS_NUMERICAS)[number];
-
-export function ehNumerica(chave: string): chave is ColunaNumerica {
-  return (COLUNAS_NUMERICAS as readonly string[]).includes(chave);
-}
-
-/**
- * Filtros no estilo AutoFiltro do Excel, um por coluna.
- * - `valores`: colunas de texto (nome, categoria, attr:<chave>) → conjunto de valores permitidos.
- *   Coluna ausente = sem filtro. O texto vazio ("") representa células sem valor, mostradas como "(vazio)".
- * - `faixas`: colunas numéricas → mínimo e máximo.
- */
-export interface Filtros {
-  valores: Record<string, readonly string[]>;
-  faixas: Partial<Record<ColunaNumerica, Faixa>>;
-}
-
-export const FILTROS_VAZIOS: Filtros = { valores: {}, faixas: {} };
-
-/** Rótulo do valor vazio nas listas de filtro. */
-export const ROTULO_VAZIO = "(vazio)";
-
-function faixaAtiva(f: Faixa | undefined): boolean {
-  return f !== undefined && (f.min.trim() !== "" || f.max.trim() !== "");
-}
-
-/** A coluna tem filtro ativo? */
-export function colunaFiltrada(f: Filtros, chave: string): boolean {
-  return ehNumerica(chave) ? faixaAtiva(f.faixas[chave]) : f.valores[chave] !== undefined;
-}
-
-export function temFiltro(f: Filtros): boolean {
-  return Object.keys(f.valores).length > 0 || Object.values(f.faixas).some(faixaAtiva);
-}
-
-function numero(texto: string): number | null {
-  const n = Number(texto.replace(",", "."));
-  return texto.trim() !== "" && Number.isFinite(n) ? n : null;
-}
-
-/** Valor de texto da célula numa coluna de texto ("" quando não informado). */
-export function valorTexto(l: LinhaTabela, chave: string): string {
-  if (chave === "nome") return l.nome;
-  if (chave === "categoria") return l.categoria;
-  if (chave.startsWith("attr:")) return l.atributos[chave.slice(5)] ?? "";
-  return "";
-}
-
-function valorNumerico(l: LinhaTabela, chave: ColunaNumerica): number | null {
-  switch (chave) {
-    case "unidades": return l.unidades;
-    case "receita": return l.receita;
-    case "lucro": return l.lucro;
-    case "margem": return l.margem === null ? null : l.margem * 100;
-  }
-}
-
-export function filtrar(linhas: readonly LinhaTabela[], f: Filtros): LinhaTabela[] {
-  const listas = Object.entries(f.valores).map(([chave, v]) => [chave, new Set(v)] as const);
-  const faixas = COLUNAS_NUMERICAS.flatMap((chave) => {
-    const faixa = f.faixas[chave];
-    if (!faixaAtiva(faixa) || !faixa) return [];
-    return [{ chave, min: numero(faixa.min), max: numero(faixa.max) }];
-  });
-  return linhas.filter((l) => {
-    if (listas.some(([chave, set]) => !set.has(valorTexto(l, chave)))) return false;
-    return faixas.every(({ chave, min, max }) => {
-      const v = valorNumerico(l, chave);
-      if (v === null) return false; // sem valor (ex.: margem sem custo) não passa por faixa
-      return (min === null || v >= min) && (max === null || v <= max);
-    });
-  });
-}
-
-export type Direcao = "asc" | "desc";
-/** "nome" | "categoria" | "unidades" | "receita" | "lucro" | "margem" | "attr:<chave>". */
-export type ColunaOrdem = string;
-
-export const COLUNA_DA_METRICA: Record<Metrica, ColunaOrdem> = {
+/** Chave da coluna numérica que cada métrica do painel ordena. */
+export const COLUNA_DA_METRICA: Record<Metrica, string> = {
   faturamento: "receita",
   lucro: "lucro",
   margem: "margem",
   vendas: "unidades",
 };
-
-function valorOrdem(l: LinhaTabela, col: ColunaOrdem, tipo: Tipo): string | number | null {
-  if (col.startsWith("attr:")) {
-    const chave = col.slice(5);
-    const attr = tipo.atributos.find((a) => a.chave === chave);
-    if (attr?.ordem) return attr.ordem(l.nome);
-    const v = l.atributos[chave] ?? null;
-    if (v === null) return null;
-    const n = Number.parseFloat(v);
-    return Number.isFinite(n) && /^\d/.test(v) ? n : v;
-  }
-  switch (col) {
-    case "nome": return l.nome;
-    case "categoria": return l.categoria;
-    case "unidades": return l.unidades;
-    case "receita": return l.receita;
-    case "lucro": return l.lucro;
-    case "margem": return l.margem;
-    default: return null;
-  }
-}
-
-/** Ordena sem mutar. Valores vazios (null) vão sempre para o fim, em qualquer direção. */
-export function ordenar(linhas: readonly LinhaTabela[], col: ColunaOrdem, dir: Direcao, tipo: Tipo): LinhaTabela[] {
-  const sinal = dir === "asc" ? 1 : -1;
-  return [...linhas].sort((a, b) => {
-    const va = valorOrdem(a, col, tipo);
-    const vb = valorOrdem(b, col, tipo);
-    if (va === null && vb === null) return a.nome.localeCompare(b.nome, "pt-BR");
-    if (va === null) return 1;
-    if (vb === null) return -1;
-    const cmp = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "pt-BR", { numeric: true });
-    return cmp !== 0 ? cmp * sinal : a.nome.localeCompare(b.nome, "pt-BR");
-  });
-}
 
 export interface Totais {
   linhas: number;
@@ -278,17 +158,6 @@ export function totalizar(linhas: readonly MargemProduto[]): Totais {
     lucro: Math.round(lucro * 100) / 100,
     margem: receitaComCusto > 0 ? lucro / receitaComCusto : null,
   };
-}
-
-/**
- * Valores distintos de uma coluna de texto para a lista do filtro (números como números).
- * Células sem valor viram "" e ficam por último.
- */
-export function valoresDaColuna(linhas: readonly LinhaTabela[], chave: string): string[] {
-  const set = new Set(linhas.map((l) => valorTexto(l, chave)));
-  const vazio = set.delete("");
-  const lista = [...set].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
-  return vazio ? [...lista, ""] : lista;
 }
 
 /** Totais de cada tipo, para os blocos de escolha no topo do popup. */
