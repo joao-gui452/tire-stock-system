@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { Search, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import type { Cliente, ClienteResumo } from "@borracharia/shared";
@@ -10,6 +10,11 @@ import { useClientes, useCriarCliente } from "@/hooks/use-clientes";
 import { mensagemDeErro } from "@/lib/api-client";
 
 const MAX_RESULTADOS = 6;
+
+/** Este campo fica dentro do formulário da venda: Enter na busca não pode finalizar a venda. */
+function impedirEnvioComEnter(e: KeyboardEvent<HTMLInputElement>): void {
+  if (e.key === "Enter") e.preventDefault();
+}
 
 export type ClienteEscolhido = Pick<Cliente, "id" | "nome">;
 
@@ -35,7 +40,7 @@ export function SeletorCliente({ valor, onChange }: { valor: ClienteEscolhido | 
     <div className="space-y-2">
       <div className="relative">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-neutral-400" />
-        <Input className="pl-10" type="search" placeholder="Buscar cliente (nome ou telefone)" value={busca} onChange={(e) => setBusca(e.target.value)} autoComplete="off" />
+        <Input className="pl-10" type="search" placeholder="Buscar cliente (nome ou telefone)" value={busca} onChange={(e) => setBusca(e.target.value)} onKeyDown={impedirEnvioComEnter} autoComplete="off" />
       </div>
       {termo !== "" ? (
         <ul className="grid gap-1">
