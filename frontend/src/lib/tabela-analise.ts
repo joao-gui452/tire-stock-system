@@ -36,11 +36,7 @@ export interface Atributo {
   rotulo: string;
   /** Texto do valor, sem unidade; null se o nome não informa. */
   extrair: (nome: string, categoria: Categoria) => string | null;
-  /** Aparece como coluna da tabela. */
-  coluna: boolean;
-  /** Aparece como filtro (lista de valores que existem nos produtos). */
-  filtro: boolean;
-  /** Unidade mostrada junto do valor nos filtros e na tabela (ex.: " A", '"'). */
+  /** Unidade mostrada junto do valor na tabela e no filtro da coluna (ex.: " A", '"'). */
   sufixo?: string;
   /** Chave numérica de ordenação quando o texto não ordena direito (ex.: medida do pneu). */
   ordem?: (nome: string) => number | null;
@@ -60,24 +56,24 @@ const pegar = (re: RegExp, nome: string): string | null => re.exec(nome)?.[1] ??
 
 const ATRIBUTOS_PNEU: readonly Atributo[] = [
   {
-    chave: "medida", rotulo: "Medida", coluna: true, filtro: false,
+    chave: "medida", rotulo: "Medida",
     extrair: (nome) => formatarMedida(extrairMedida(nome)) || null,
     ordem: (nome) => { const m = extrairMedida(nome); return m ? m.aro * 1_000_000 + m.largura * 100 + (m.perfil ?? 0) : null; },
   },
-  { chave: "aro", rotulo: "Aro", coluna: false, filtro: true, sufixo: '"', extrair: (nome) => String(extrairMedida(nome)?.aro ?? "") || null },
-  { chave: "largura", rotulo: "Largura", coluna: false, filtro: true, sufixo: " mm", extrair: (nome) => String(extrairMedida(nome)?.largura ?? "") || null },
-  { chave: "perfil", rotulo: "Perfil", coluna: false, filtro: true, sufixo: "%", extrair: (nome) => String(extrairMedida(nome)?.perfil ?? "") || null },
-  { chave: "tipo", rotulo: "Tipo", coluna: true, filtro: true, extrair: (_n, categoria) => (categoria === "Pneu remold" ? "Remold" : "Novo") },
+  { chave: "aro", rotulo: "Aro", sufixo: '"', extrair: (nome) => String(extrairMedida(nome)?.aro ?? "") || null },
+  { chave: "largura", rotulo: "Largura", sufixo: " mm", extrair: (nome) => String(extrairMedida(nome)?.largura ?? "") || null },
+  { chave: "perfil", rotulo: "Perfil", sufixo: "%", extrair: (nome) => String(extrairMedida(nome)?.perfil ?? "") || null },
+  { chave: "tipo", rotulo: "Tipo", extrair: (_n, categoria) => (categoria === "Pneu remold" ? "Remold" : "Novo") },
 ];
 
 const ATRIBUTOS_BATERIA: readonly Atributo[] = [
-  { chave: "amperagem", rotulo: "Amperagem", coluna: true, filtro: true, sufixo: " A", extrair: (nome) => pegar(/\b(\d{2,3})\s*A(?:h)?\b/i, nome) },
-  { chave: "marca", rotulo: "Marca", coluna: true, filtro: true, extrair: (nome) => pegar(/^Bateria\s+(\S+)/i, nome) },
+  { chave: "amperagem", rotulo: "Amperagem", sufixo: " A", extrair: (nome) => pegar(/\b(\d{2,3})\s*A(?:h)?\b/i, nome) },
+  { chave: "marca", rotulo: "Marca", extrair: (nome) => pegar(/^Bateria\s+(\S+)/i, nome) },
 ];
 
 const ATRIBUTOS_OLEO: readonly Atributo[] = [
   {
-    chave: "viscosidade", rotulo: "Viscosidade", coluna: true, filtro: true,
+    chave: "viscosidade", rotulo: "Viscosidade",
     // "5W30", "5w-30" e "5W-30" viram "5W-30"; "W80" fica como está.
     extrair: (nome) => {
       const m = /\b(\d{1,2})\s*W\s*-?\s*(\d{2})\b/i.exec(nome);
@@ -88,12 +84,12 @@ const ATRIBUTOS_OLEO: readonly Atributo[] = [
 ];
 
 const ATRIBUTOS_CAMARA: readonly Atributo[] = [
-  { chave: "aro", rotulo: "Aro", coluna: true, filtro: true, sufixo: '"', extrair: (nome) => pegar(/^Câmara de ar\s+(\d{2})\b/i, nome) },
-  { chave: "aplicacao", rotulo: "Aplicação", coluna: true, filtro: true, extrair: (nome) => (/\bmoto\b|\b(MG|RG|MJ)-\d{2}\b/i.test(nome) ? "Moto" : "Carro") },
+  { chave: "aro", rotulo: "Aro", sufixo: '"', extrair: (nome) => pegar(/^Câmara de ar\s+(\d{2})\b/i, nome) },
+  { chave: "aplicacao", rotulo: "Aplicação", extrair: (nome) => (/\bmoto\b|\b(MG|RG|MJ)-\d{2}\b/i.test(nome) ? "Moto" : "Carro") },
 ];
 
 const ATRIBUTOS_RODA: readonly Atributo[] = [
-  { chave: "aro", rotulo: "Aro", coluna: true, filtro: true, sufixo: '"', extrair: (nome) => pegar(/\bAro\s+(\d{2})\b/i, nome) },
+  { chave: "aro", rotulo: "Aro", sufixo: '"', extrair: (nome) => pegar(/\bAro\s+(\d{2})\b/i, nome) },
 ];
 
 export const TIPOS: readonly Tipo[] = [
@@ -126,101 +122,13 @@ export function montarLinhas(produtos: readonly MargemProduto[], tipo: Tipo): Li
   }));
 }
 
-export interface Filtros {
-  texto: string;
-  /** Só usado no Resumo: "" = todas ou o nome exato da categoria. */
-  categoria: string;
-  /** Filtro por atributo (chave → valor escolhido; "" ou ausente = todos). */
-  atributos: Record<string, string>;
-  /** Mínimos numéricos (texto do input; vazio = sem filtro). */
-  minUnidades: string;
-  minReceita: string;
-  minLucro: string;
-  /** Margem mínima em % (ex.: "30"). */
-  minMargem: string;
-}
-
-export const FILTROS_VAZIOS: Filtros = {
-  texto: "", categoria: "", atributos: {}, minUnidades: "", minReceita: "", minLucro: "", minMargem: "",
-};
-
-export function temFiltro(f: Filtros): boolean {
-  return f.texto !== "" || f.categoria !== "" || Object.values(f.atributos).some((v) => v !== "")
-    || f.minUnidades !== "" || f.minReceita !== "" || f.minLucro !== "" || f.minMargem !== "";
-}
-
-function numero(texto: string): number | null {
-  const n = Number(texto.replace(",", "."));
-  return texto.trim() !== "" && Number.isFinite(n) ? n : null;
-}
-
-const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-
-export function filtrar(linhas: readonly LinhaTabela[], f: Filtros): LinhaTabela[] {
-  const texto = semAcento(f.texto.trim());
-  const minUn = numero(f.minUnidades);
-  const minRec = numero(f.minReceita);
-  const minLuc = numero(f.minLucro);
-  const minMar = numero(f.minMargem);
-  const escolhidos = Object.entries(f.atributos).filter(([, v]) => v !== "");
-  return linhas.filter((l) => {
-    const atributosTexto = Object.values(l.atributos).filter(Boolean).join(" ");
-    if (texto && !semAcento(`${l.nome} ${l.categoria} ${atributosTexto}`).includes(texto)) return false;
-    if (f.categoria !== "" && l.categoria !== f.categoria) return false;
-    if (escolhidos.some(([chave, v]) => l.atributos[chave] !== v)) return false;
-    if (minUn !== null && l.unidades < minUn) return false;
-    if (minRec !== null && l.receita < minRec) return false;
-    if (minLuc !== null && l.lucro < minLuc) return false;
-    if (minMar !== null && (l.margem === null || l.margem * 100 < minMar)) return false;
-    return true;
-  });
-}
-
-export type Direcao = "asc" | "desc";
-/** "nome" | "categoria" | "unidades" | "receita" | "lucro" | "margem" | "attr:<chave>". */
-export type ColunaOrdem = string;
-
-export const COLUNA_DA_METRICA: Record<Metrica, ColunaOrdem> = {
+/** Chave da coluna numérica que cada métrica do painel ordena. */
+export const COLUNA_DA_METRICA: Record<Metrica, string> = {
   faturamento: "receita",
   lucro: "lucro",
   margem: "margem",
   vendas: "unidades",
 };
-
-function valorOrdem(l: LinhaTabela, col: ColunaOrdem, tipo: Tipo): string | number | null {
-  if (col.startsWith("attr:")) {
-    const chave = col.slice(5);
-    const attr = tipo.atributos.find((a) => a.chave === chave);
-    if (attr?.ordem) return attr.ordem(l.nome);
-    const v = l.atributos[chave] ?? null;
-    if (v === null) return null;
-    const n = Number.parseFloat(v);
-    return Number.isFinite(n) && /^\d/.test(v) ? n : v;
-  }
-  switch (col) {
-    case "nome": return l.nome;
-    case "categoria": return l.categoria;
-    case "unidades": return l.unidades;
-    case "receita": return l.receita;
-    case "lucro": return l.lucro;
-    case "margem": return l.margem;
-    default: return null;
-  }
-}
-
-/** Ordena sem mutar. Valores vazios (null) vão sempre para o fim, em qualquer direção. */
-export function ordenar(linhas: readonly LinhaTabela[], col: ColunaOrdem, dir: Direcao, tipo: Tipo): LinhaTabela[] {
-  const sinal = dir === "asc" ? 1 : -1;
-  return [...linhas].sort((a, b) => {
-    const va = valorOrdem(a, col, tipo);
-    const vb = valorOrdem(b, col, tipo);
-    if (va === null && vb === null) return a.nome.localeCompare(b.nome, "pt-BR");
-    if (va === null) return 1;
-    if (vb === null) return -1;
-    const cmp = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "pt-BR", { numeric: true });
-    return cmp !== 0 ? cmp * sinal : a.nome.localeCompare(b.nome, "pt-BR");
-  });
-}
 
 export interface Totais {
   linhas: number;
@@ -250,16 +158,6 @@ export function totalizar(linhas: readonly MargemProduto[]): Totais {
     lucro: Math.round(lucro * 100) / 100,
     margem: receitaComCusto > 0 ? lucro / receitaComCusto : null,
   };
-}
-
-/** Valores distintos de um atributo, ordenados (números como números), para os selects de filtro. */
-export function opcoesAtributo(linhas: readonly LinhaTabela[], chave: string): string[] {
-  const set = new Set<string>();
-  for (const l of linhas) {
-    const v = l.atributos[chave];
-    if (v) set.add(v);
-  }
-  return [...set].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
 }
 
 /** Totais de cada tipo, para os blocos de escolha no topo do popup. */
