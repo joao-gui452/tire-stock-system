@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import type { Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
+import { colunasDasCategorias, filtrarProdutos } from "./produtos-tabela";
+import { ordenar } from "./tabela-planilha";
+
+const attr = (chave: string, extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({
+  id: chave, chave, rotulo: chave, tipo: "numero", opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true, ...extra,
+});
+const cat = (id: string, atributos: CategoriaAtributo[]): Categoria => ({ id, nome: id, grupo: "G", ordem: 1, ativa: true, totalProdutos: 0, atributos });
+const prod = (nome: string, extra: Partial<Produto> = {}): Produto => ({
+  id: nome, nome, codigo: null, categoria: "a", categoriaId: "a", atributos: {}, medida: null, veiculo: null, unidade: "un", fornecedorId: null,
+  custo: null, precoTabela: null, estoqueMinimo: 2, ativo: true, saldo: 5, margem: null, pendencias: [], ...extra,
+});
+
+describe("filtrarProdutos", () => {
+  const lista = [prod("Câmara de ar 13"), prod("Óleo", { codigo: "OL-1", saldo: 2 })];
+  it("busca por nome ou código, sem acento", () => {
+    expect(filtrarProdutos(lista, { q: " camara ", abaixoMinimo: false }).map((p) => p.nome)).toEqual(["Câmara de ar 13"]);
+    expect(filtrarProdutos(lista, { q: "ol-1", abaixoMinimo: false }).map((p) => p.nome)).toEqual(["Óleo"]);
+  });
+  it("abaixo do mínimo inclui o que está exatamente no mínimo", () => {
+    expect(filtrarProdutos(lista, { q: "", abaixoMinimo: true }).map((p) => p.nome)).toEqual(["Óleo"]);
+  });
+});
+
+describe("colunasDasCategorias", () => {
+  it("categoria única: só os atributos ativos, com unidade", () => {
+    const cols = colunasDasCategorias([cat("a", [attr("amperagem", { sufixo: " A" }), attr("velho", { ativo: false })])]);
+    expect(cols.map((c) => [c.chave, c.sufixo])).toEqual([["attr:amperagem", " A"]]);
+  });
+  it("grupo: Medida, Tipo e atributos unidos pela chave", () => {
+    const pneu = [attr("aro"), attr("largura")];
+    const cols = colunasDasCategorias([cat("a", pneu), cat("b", [...pneu, attr("borracha", { tipo: "texto" })])]);
+    expect(cols.map((c) => c.chave)).toEqual(["medida", "tipo", "attr:aro", "attr:largura", "attr:borracha"]);
+  });
+  it("unidades diferentes vão na célula; valor oculto na categoria do produto não aparece", () => {
+    const cols = colunasDasCategorias([cat("a", [attr("peso", { sufixo: " g" })]), cat("b", [attr("peso", { sufixo: " kg" })]), cat("c", [attr("peso", { ativo: false })])]);
+    const peso = cols.find((c) => c.chave === "attr:peso");
+    expect(peso?.sufixo).toBeUndefined();
+    const valor = (categoriaId: string) => peso?.valor(prod("x", { categoriaId, atributos: { peso: 1.5 } }));
+    expect([valor("a"), valor("b"), valor("c")]).toEqual(["1,5 g", "1,5 kg", null]);
+  });
+  it("número ordena como número", () => {
+    const [col] = colunasDasCategorias([cat("a", [attr("n")])]);
+    const linhas = [100, 9.5, 60].map((n) => prod(String(n), { atributos: { n } }));
+    expect(col && ordenar(linhas, col, "asc").map((p) => p.nome)).toEqual(["9.5", "60", "100"]);
+  });
+});

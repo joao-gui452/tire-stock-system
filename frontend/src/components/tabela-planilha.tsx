@@ -35,6 +35,8 @@ export interface TabelaPlanilhaProps<T> {
   vazio?: string;
   /** Nota fixa embaixo da tabela. */
   rodape?: ReactNode;
+  /** Toque em qualquer ponto da linha. É um atalho: ofereça também um link/botão numa célula para o teclado. */
+  aoTocarLinha?: (linha: T) => void;
 }
 
 const CELULA = "border border-neutral-200 px-2 py-1.5";
@@ -54,7 +56,7 @@ function formatarCelula<T>(col: Coluna<T>, l: T): ReactNode {
  * Tabela no estilo planilha: cabeçalho fixo com filtro em cada coluna (▾), nº de linha, grade,
  * ordenação, linha de totais opcional e contagem "X de Y". Genérica: serve a qualquer painel.
  */
-export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape }: TabelaPlanilhaProps<T>) {
+export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape, aoTocarLinha }: TabelaPlanilhaProps<T>) {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
   const [ordem, setOrdem] = useState<{ chave: string; dir: Direcao } | null>(ordemInicial ?? null);
   const [aberto, setAberto] = useState<string | null>(null);
@@ -120,7 +122,16 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, i
           </thead>
           <tbody>
             {visiveis.map((l, i) => (
-              <tr key={chaveLinha(l)} className={i % 2 === 1 ? "bg-neutral-50" : "bg-white"}>
+              <tr
+                key={chaveLinha(l)}
+                className={cn(i % 2 === 1 ? "bg-neutral-50" : "bg-white", aoTocarLinha && "cursor-pointer active:bg-emerald-50")}
+                onClick={aoTocarLinha ? (e) => {
+                  // Links/botões da célula cuidam do próprio clique; selecionar texto não é tocar na linha.
+                  if (e.target instanceof Element && e.target.closest("a, button")) return;
+                  if (window.getSelection()?.toString()) return;
+                  aoTocarLinha(l);
+                } : undefined}
+              >
                 <td className={cn(CELULA, "bg-neutral-100 text-center text-xs text-neutral-500")}>{i + 1}</td>
                 {colunas.map((c) => {
                   const direita = (c.alinhamento ?? (ehNumerica(c.tipo) ? "direita" : "esquerda")) === "direita";
