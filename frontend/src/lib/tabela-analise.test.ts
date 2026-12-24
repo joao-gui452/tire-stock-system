@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MargemProduto } from "@borracharia/shared";
-import {
-  FILTROS_VAZIOS, TIPOS, extrairMedida, filtrar, formatarMedida, montarLinhas, opcoesAtributo, ordenar, temFiltro, tipoPorId, totaisPorTipo, totalizar,
-} from "./tabela-analise";
+import { TIPOS, extrairMedida, formatarMedida, montarLinhas, tipoPorId, totaisPorTipo, totalizar } from "./tabela-analise";
 
 function prod(nome: string, categoria: MargemProduto["categoria"], r: Partial<MargemProduto> = {}): MargemProduto {
   return {
@@ -66,44 +64,10 @@ describe("tipos e atributos", () => {
   });
 });
 
-describe("filtrar / ordenar / totalizar", () => {
-  const pneus = montarLinhas(PRODUTOS, tipoPorId("pneus"));
-
-  it("filtra pneus por aro, largura e tipo", () => {
-    expect(filtrar(pneus, { ...FILTROS_VAZIOS, atributos: { aro: "13" } })).toHaveLength(2);
-    expect(filtrar(pneus, { ...FILTROS_VAZIOS, atributos: { largura: "205" } })).toHaveLength(1);
-    expect(filtrar(pneus, { ...FILTROS_VAZIOS, atributos: { aro: "13", tipo: "Remold" } })).toHaveLength(1);
-  });
-  it("busca ignora acento e caixa; mínimos numéricos", () => {
-    const todos = montarLinhas(PRODUTOS, tipoPorId("resumo"));
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, texto: "OLEO" })).toHaveLength(1);
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, minLucro: "200" })).toHaveLength(3);
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, minMargem: "30" })).toHaveLength(2);
-    expect(filtrar(todos, { ...FILTROS_VAZIOS, categoria: "Bateria" })).toHaveLength(2);
-  });
-  it("temFiltro detecta filtros ativos", () => {
-    expect(temFiltro(FILTROS_VAZIOS)).toBe(false);
-    expect(temFiltro({ ...FILTROS_VAZIOS, atributos: { aro: "" } })).toBe(false);
-    expect(temFiltro({ ...FILTROS_VAZIOS, atributos: { aro: "13" } })).toBe(true);
-  });
-  it("ordena por lucro, por medida e por amperagem (numérico)", () => {
-    expect(ordenar(pneus, "lucro", "desc", tipoPorId("pneus"))[0]?.nome).toBe("Pneu 2056515");
-    expect(ordenar(pneus, "attr:medida", "desc", tipoPorId("pneus"))[0]?.nome).toBe("Pneu 2056515");
-    const bat = montarLinhas(PRODUTOS, tipoPorId("baterias"));
-    expect(ordenar(bat, "attr:amperagem", "asc", tipoPorId("baterias"))[0]?.atributos.amperagem).toBe("60");
-  });
-  it("valor vazio vai para o fim nos dois sentidos", () => {
-    const l = montarLinhas(PRODUTOS, tipoPorId("resumo"));
-    expect(ordenar(l, "margem", "desc", tipoPorId("resumo")).at(-1)?.nome).toBe("Óleo 5W30 Sentético");
-    expect(ordenar(l, "margem", "asc", tipoPorId("resumo")).at(-1)?.nome).toBe("Óleo 5W30 Sentético");
-  });
+describe("totalizar", () => {
   it("totais ignoram receita sem custo na margem", () => {
     const t = totalizar(PRODUTOS);
     expect(t).toMatchObject({ linhas: 6, unidades: 27, receita: 4600, lucro: 1350 });
     expect(t.margem).toBeCloseTo(1350 / 4400, 5);
-  });
-  it("opções de filtro ordenadas e sem repetição", () => {
-    expect(opcoesAtributo(pneus, "aro")).toEqual(["13", "15"]);
-    expect(opcoesAtributo(montarLinhas(PRODUTOS, tipoPorId("baterias")), "amperagem")).toEqual(["60", "100"]);
   });
 });

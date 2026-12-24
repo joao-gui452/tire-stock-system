@@ -59,7 +59,16 @@ export function ClienteForm({
   }
 
   return (
-    <form onSubmit={handleSubmit(enviar)} className="space-y-4">
+    <form
+      onSubmit={(e) => {
+        // Este formulário pode estar dentro de outro (ex.: "Novo cliente" na tela de venda). O React
+        // propaga o evento de envio para os formulários de fora; sem isto, cadastrar o cliente também
+        // enviaria a venda e a página recarregava.
+        e.stopPropagation();
+        void handleSubmit(enviar)(e);
+      }}
+      className="space-y-4"
+    >
       <Campo rotulo="Nome" erro={errors.nome?.message}><Input autoComplete="off" {...register("nome")} /></Campo>
       <Campo rotulo="Telefone (opcional)" erro={errors.telefone?.message}><Input type="tel" inputMode="tel" autoComplete="off" placeholder="(11) 99999-0000" {...register("telefone")} /></Campo>
       <Campo rotulo="Observação (opcional)" erro={errors.observacao?.message}><Textarea rows={2} {...register("observacao")} /></Campo>
