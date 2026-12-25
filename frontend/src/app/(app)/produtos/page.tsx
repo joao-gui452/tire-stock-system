@@ -119,7 +119,7 @@ function BotaoAba({ rotulo, total, ativa, onEscolher, onEditar }: { rotulo: stri
   return (
     <div ref={ref} className={cn("flex shrink-0 items-center rounded-xl border", ativa ? "border-marca bg-marca text-white" : "border-neutral-300 bg-white text-neutral-800")}>
       <button type="button" aria-pressed={ativa} onClick={onEscolher} className="flex min-h-11 items-center gap-2 whitespace-nowrap rounded-xl px-3 text-sm font-semibold">
-        {rotulo} <span className={cn("text-xs font-medium", ativa ? "text-white/80" : "text-neutral-500")}>{total}</span>
+        {rotulo} <span className={cn("text-xs font-medium", ativa ? "text-white" : "text-neutral-500")}>{total}</span>
       </button>
       {ativa && onEditar ? (
         <button type="button" onClick={onEditar} aria-label={`Editar categoria ${rotulo}`} title="Editar categoria" className="flex min-h-11 min-w-11 items-center justify-center rounded-r-xl border-l border-white/30 active:bg-marca-escuro">

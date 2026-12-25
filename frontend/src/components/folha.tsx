@@ -62,7 +62,7 @@ function FolhaPainel({ origem, titulo, fechando, onFechar, onFechado, children }
         aria-label="Fechar"
         tabIndex={-1}
         onClick={onFechar}
-        className="pointer-events-auto absolute inset-0 cursor-default bg-neutral-900/40 backdrop-blur-md"
+        className="pointer-events-auto absolute inset-0 cursor-default bg-veu/40 backdrop-blur-md"
         style={{ opacity: aberto ? 1 : 0, transition: anima ? `opacity ${dur}ms ease` : "none" }}
       />
       <div

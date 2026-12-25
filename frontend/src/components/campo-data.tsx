@@ -77,7 +77,7 @@ export function CampoData({ valor, onChange, min, max, id, disabled, className, 
         onChange={(e) => alterar(e.target.value)}
         onBlur={() => setTocado(true)}
         className={cn(
-          "min-h-12 w-full rounded-xl border bg-white pl-3 pr-12 text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 disabled:opacity-50",
+          "min-h-12 w-full rounded-xl border bg-white pl-3 pr-12 text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 disabled:opacity-50",
           mostrarErro ? "border-red-600 focus:border-red-600 focus:ring-red-600/30" : "border-neutral-300 focus:border-marca focus:ring-marca/30",
         )}
       />

@@ -21,7 +21,7 @@ export const Botao = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButt
 );
 Botao.displayName = "Botao";
 
-const CAMPO = "min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3 text-neutral-900 placeholder:text-neutral-400 focus:border-marca focus:outline-none focus:ring-2 focus:ring-marca/30";
+const CAMPO = "min-h-12 w-full rounded-xl border border-neutral-300 bg-white px-3 text-neutral-900 placeholder:text-neutral-500 focus:border-marca focus:outline-none focus:ring-2 focus:ring-marca/30";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(({ className, ...p }, ref) => (
   <input ref={ref} className={cn(CAMPO, className)} {...p} />

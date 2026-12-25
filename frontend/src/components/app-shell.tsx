@@ -7,6 +7,7 @@ import { AlertTriangle, BarChart3, Bot, ChevronRight, FileText, History, Home, L
 import { api } from "@/lib/api-client";
 import { ATALHOS_CELULAR, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type GrupoMenu, type ItemMenu } from "@/lib/menu";
 import { lerGrupos, salvarGrupo } from "@/lib/menu-grupos";
+import { SeletorTema } from "@/components/seletor-tema";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -110,6 +111,7 @@ function MenuLateral({ onSair }: { onSair: () => void }) {
       <div className="border-t pt-3 text-sm">
         <p className="font-medium">{usuario?.nome}</p>
         <p className="mb-2 text-xs text-neutral-500">{usuario?.papel === "DONO" ? "Dono" : "Funcionário"}</p>
+        <SeletorTema className="mb-2" />
         <button onClick={onSair} className="flex min-h-10 items-center gap-2 text-neutral-600 hover:text-neutral-900"><LogOut className="size-4" /> Sair</button>
       </div>
     </aside>
@@ -185,6 +187,7 @@ function MenuCelular({ onSair }: { onSair: () => void }) {
                 </ul>
               </section>
             ))}
+            <SeletorTema className="my-2" />
             <button onClick={onSair} className="flex min-h-12 w-full items-center gap-3 border-t border-neutral-200 px-3 pt-1 font-medium text-neutral-700"><LogOut className="size-5" /> Sair</button>
           </div>
         </div>

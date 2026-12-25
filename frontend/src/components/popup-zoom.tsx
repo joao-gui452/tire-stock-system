@@ -41,7 +41,7 @@ export function PopupZoom({ origem, titulo, subtitulo, onFechado, children }: {
         aria-label="Fechar"
         tabIndex={-1}
         onClick={fechar}
-        className="absolute inset-0 cursor-default bg-neutral-900/40 backdrop-blur-md"
+        className="absolute inset-0 cursor-default bg-veu/40 backdrop-blur-md"
         style={{ opacity: aberto ? 1 : 0, transition: anima ? `opacity ${dur}ms ease` : "none" }}
       />
       <div
