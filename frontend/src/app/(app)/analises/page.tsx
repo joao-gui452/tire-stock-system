@@ -1,13 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { MargemCategoria, MargemProduto } from "@borracharia/shared";
+import { CampoData } from "@/components/campo-data";
 import { PopupZoom } from "@/components/popup-zoom";
 import { TabelaAnalise } from "@/components/tabela-analise";
 import { Botao, Selo } from "@/components/ui";
 import { TabelaCategorias, TabelaDescontos, TabelaParados } from "@/components/tabelas-paineis";
 import { useDescontos, useGiro, useMargem, useResumo } from "@/hooks/use-analises";
-import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import type { Metrica } from "@/lib/tabela-analise";
 import { dataLocalISO } from "@/lib/venda-calculos";
 import { useAuthStore } from "@/store/auth-store";
@@ -118,7 +119,10 @@ export default function AnalisesPage() {
   const [de, setDe] = useState(() => dataHaDias(PADRAO_DIAS));
   const [ate, setAte] = useState(() => dataLocalISO());
   const valido = de !== "" && ate !== "" && de <= ate;
-  const periodo = useMemo(() => (valido ? { de, ate } : {}), [valido, de, ate]);
+  // Digitar a data passa por valores incompletos (""): enquanto isso, segue o último período válido
+  // em vez de consultar o período padrão da API.
+  const [periodo, setPeriodo] = useState({ de, ate });
+  if (valido && (periodo.de !== de || periodo.ate !== ate)) setPeriodo({ de, ate });
 
   const [detalhe, setDetalhe] = useState<{ conteudo: Detalhe; origem: DOMRect } | null>(null);
 
@@ -167,10 +171,10 @@ export default function AnalisesPage() {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <input type="date" aria-label="De" className="min-h-12 rounded-xl border border-neutral-300 px-3" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} />
-        <input type="date" aria-label="Até" className="min-h-12 rounded-xl border border-neutral-300 px-3" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} />
+        <CampoData aria-label="De" valor={de} max={ate || undefined} onChange={setDe} />
+        <CampoData aria-label="Até" valor={ate} min={de || undefined} onChange={setAte} />
       </div>
-      {!valido ? <p className="text-sm font-medium text-red-600">Escolha um período válido.</p> : null}
+      {!valido ? <p className="text-sm font-medium text-red-600">Escolha um período válido. Mostrando de {formatarData(periodo.de)} a {formatarData(periodo.ate)}.</p> : null}
       {resumo.isError || margem.isError || giro.isError ? <p className="text-red-600">Não foi possível carregar todas as análises.</p> : null}
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -240,7 +244,7 @@ export default function AnalisesPage() {
         <PopupZoom
           origem={detalhe.origem}
           titulo={tituloDoDetalhe(detalhe.conteudo)}
-          subtitulo={`Período: ${de.split("-").reverse().join("/")} a ${ate.split("-").reverse().join("/")}`}
+          subtitulo={`Período: ${formatarData(periodo.de)} a ${formatarData(periodo.ate)}`}
           onFechado={() => setDetalhe(null)}
         >
           {conteudoDoDetalhe(detalhe.conteudo)}

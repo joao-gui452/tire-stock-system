@@ -34,6 +34,3 @@ export function percentualDesconto(valor: number, valorTabela: number): number |
 
 /** Soma de uma lista de números (totais das linhas visíveis). */
 export const somar = (valores: readonly number[]): number => valores.reduce((s, v) => s + v, 0);
-
-/** dd/mm/aaaa a partir de AAAA-MM-DD. */
-export const dataBR = (iso: string): string => iso.split("-").reverse().join("/");
