@@ -34,6 +34,18 @@ describe.skipIf(!temBanco)("usuário limitado do banco", () => {
     await api.begin((tx) => tx`SELECT id FROM produto FOR UPDATE`);
   });
 
+  it("consegue trocar a senha provisória", async () => {
+    const [u] = await api<{ id: string }[]>`INSERT INTO usuario (nome, email, senha_hash, papel, senha_provisoria_expira_em) VALUES ('Teste', 'troca@teste.local', 'x', 'DONO', now()) RETURNING id`;
+    const id = u?.id ?? "";
+    await api.begin(async (tx) => {
+      await tx`SELECT senha_provisoria_expira_em FROM usuario WHERE id = ${id} FOR UPDATE`;
+      await tx`UPDATE usuario SET senha_hash = 'y', senha_provisoria_expira_em = NULL WHERE id = ${id}`;
+      await tx`INSERT INTO refresh_token (usuario_id, token_hash, expira_em) VALUES (${id}, 'x', now())`;
+      await tx`UPDATE refresh_token SET revogado_em = now() WHERE usuario_id = ${id}`;
+      await tx`INSERT INTO auditoria (usuario_id, entidade, entidade_id, acao, motivo) VALUES (${id}, 'usuario', ${id}, 'TROCAR_SENHA', 'Primeiro acesso')`;
+    });
+  });
+
   it.each(TABELAS_SO_INSERCAO)("não altera, não apaga e não esvazia %s", async (t) => {
     await expect(api`DELETE FROM ${api(t)}`).rejects.toMatchObject(NEGADO);
     await expect(api`UPDATE ${api(t)} SET id = id`).rejects.toMatchObject(NEGADO);

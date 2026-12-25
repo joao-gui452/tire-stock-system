@@ -11,6 +11,6 @@ export async function recusarSenhaDeExemplo(): Promise<void> {
   const comExemplo: string[] = [];
   for (const u of usuarios) if (await conferirSenha(SENHA_EXEMPLO, u.senhaHash)) comExemplo.push(u.email);
   if (comExemplo.length > 0) {
-    throw new Error(`A API não vai subir: ${comExemplo.join(", ")} ainda usa a senha de exemplo do repositório. Troque com: scripts/ops/trocar-senha.sh ${comExemplo[0]} "Senha definitiva"`);
+    throw new Error(`A API não vai subir: ${comExemplo.join(", ")} ainda usa a senha de exemplo do repositório. Troque com: scripts/ops/trocar-senha.sh --provisoria ${comExemplo[0]} "Primeiro acesso"`);
   }
 }
