@@ -33,7 +33,7 @@ export function paraProduto(l: LinhaProduto): Produto {
   return { ...l, medida: formatarMedida(l.atributos), margem, pendencias };
 }
 
-const MENSAGENS_UNICAS = {
+export const MENSAGENS_UNICAS = {
   uq_produto_nome: "Já existe um produto com esse nome",
   uq_produto_codigo: "Já existe um produto com esse código",
 };
@@ -63,25 +63,25 @@ export async function obterProduto(id: string, tx: Tx | typeof sql = sql): Promi
   return paraProduto(l);
 }
 
+/** Cadastra dentro de uma transação já aberta (a entrada por nota cria os produtos junto com a compra). */
+export async function inserirProduto(tx: Tx, input: ProdutoInput, usuarioId: string, motivo: string): Promise<Produto> {
+  const categoria = await obterCategoriaPorNome(input.categoria, tx);
+  const atributos = validarAtributosOuErro(categoria, input.atributos, true);
+  const [criadoRow] = await tx<{ id: string }[]>`
+    INSERT INTO produto (codigo, nome, categoria, categoria_id, atributos, veiculo, unidade, fornecedor_id, custo, preco_tabela, estoque_minimo)
+    VALUES (${input.codigo}, ${input.nome.trim()}, ${categoria.nome}, ${categoria.id}, ${tx.json(atributos)}, ${input.veiculo}, ${input.unidade},
+            ${input.fornecedorId}, ${input.custo}, ${input.precoTabela}, ${input.estoqueMinimo})
+    RETURNING id
+  `;
+  if (!criadoRow) throw new Error("INSERT de produto não retornou linha");
+  const criado = await obterProduto(criadoRow.id, tx);
+  await registrarAuditoria(tx, { usuarioId, entidade: "produto", entidadeId: criado.id, acao: "CRIAR", depois: criado, motivo });
+  return criado;
+}
+
 export async function criarProduto(input: ProdutoInput, usuarioId: string): Promise<Produto> {
   try {
-    return await sql.begin(async (tx) => {
-      const categoria = await obterCategoriaPorNome(input.categoria, tx);
-      const atributos = validarAtributosOuErro(categoria, input.atributos, true);
-      const [criadoRow] = await tx<{ id: string }[]>`
-        INSERT INTO produto (codigo, nome, categoria, categoria_id, atributos, veiculo, unidade, fornecedor_id, custo, preco_tabela, estoque_minimo)
-        VALUES (${input.codigo}, ${input.nome.trim()}, ${categoria.nome}, ${categoria.id}, ${tx.json(atributos)}, ${input.veiculo}, ${input.unidade},
-                ${input.fornecedorId}, ${input.custo}, ${input.precoTabela}, ${input.estoqueMinimo})
-        RETURNING id
-      `;
-      if (!criadoRow) throw new Error("INSERT de produto não retornou linha");
-      const id = criadoRow.id;
-      const criado = await obterProduto(id, tx);
-      await registrarAuditoria(tx, {
-        usuarioId, entidade: "produto", entidadeId: id, acao: "CRIAR", depois: criado, motivo: "Cadastro de produto",
-      });
-      return criado;
-    });
+    return await sql.begin((tx) => inserirProduto(tx, input, usuarioId, "Cadastro de produto"));
   } catch (err) {
     return mapearViolacaoUnica(err, MENSAGENS_UNICAS);
   }

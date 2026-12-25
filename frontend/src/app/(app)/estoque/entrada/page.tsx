@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, Check, ClipboardPaste, Search, Trash2, Wand2 } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, Check, ClipboardPaste, FileText, Search, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { compraConfirmarSchema, type CandidatoProduto, type Compra, type Produto } from "@borracharia/shared";
 import { Botao, Campo, Cartao, Folha, Input, Select, Selo, Textarea } from "@/components/ui";
@@ -81,7 +82,14 @@ export default function EntradaRapidaPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">Entrada rápida</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold">Entrada rápida</h1>
+        {ehDono ? (
+          <Link href="/estoque/notas-fiscais" className="inline-flex min-h-12 items-center gap-2 rounded-xl border border-neutral-300 bg-white px-4 font-semibold active:bg-neutral-100">
+            <FileText aria-hidden className="size-5" /> Por nota fiscal
+          </Link>
+        ) : null}
+      </div>
 
       {feita && (
         <Cartao className="border-emerald-300 bg-emerald-50">
