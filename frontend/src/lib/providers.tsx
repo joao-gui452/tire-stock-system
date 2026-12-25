@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
+import { useAuthStore } from "@/store/auth-store";
 import { renovarSessao } from "./api-client";
 
 export function Providers({ children }: { children: ReactNode }) {
@@ -14,6 +15,11 @@ export function Providers({ children }: { children: ReactNode }) {
       void navigator.serviceWorker.register("/sw.js");
     }
   }, []);
+
+  // Saiu ou trocou de usuário: o que o anterior carregou (custo, lucro) não pode ficar na memória do próximo.
+  useEffect(() => useAuthStore.subscribe((atual, antes) => {
+    if (antes.usuario && antes.usuario.id !== atual.usuario?.id) queryClient.clear();
+  }), [queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

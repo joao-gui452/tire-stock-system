@@ -1,6 +1,6 @@
 // Service worker mínimo: cacheia só o "casco" estático do app para abrir rápido/offline-leve.
 // Chamadas à API NUNCA são cacheadas (estoque precisa ser sempre o valor real).
-const CACHE = "borracharia-v1";
+const CACHE = "borracharia-v2";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/login"])));
@@ -18,7 +18,7 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (req.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/_next/static/")) {
-    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); return r; })));
+    e.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((r) => { if (r.ok) { const cp = r.clone(); caches.open(CACHE).then((c) => c.put(req, cp)); } return r; })));
     return;
   }
   if (req.mode === "navigate") {

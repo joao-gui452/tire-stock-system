@@ -19,9 +19,15 @@ api.interceptors.request.use((config) => {
 
 let refreshEmCurso: Promise<LoginResposta | null> | null = null;
 
+/**
+ * O cookie de sessão vale uma vez só, e as abas o dividem: duas renovações ao mesmo tempo pareceriam roubo e o
+ * servidor encerraria tudo. A trava do navegador põe as abas em fila; cada uma já usa o cookie novo da anterior.
+ */
+const emFilaEntreAbas = async <T>(fn: () => Promise<T>): Promise<T> => ("locks" in navigator ? await navigator.locks.request("borracharia:sessao", fn) : await fn());
+
 /** Uma única renovação por vez: o refresh é rotacionado, duas chamadas paralelas revogariam a sessão. */
 export function renovarSessao(): Promise<LoginResposta | null> {
-  refreshEmCurso ??= (async () => {
+  refreshEmCurso ??= emFilaEntreAbas(async () => {
     try {
       const resp = await axios.post(`${env.API_URL}/auth/refresh`, {}, { withCredentials: true, timeout: 15_000 });
       const sessao = loginRespostaSchema.parse(resp.data);
@@ -33,7 +39,7 @@ export function renovarSessao(): Promise<LoginResposta | null> {
     } finally {
       refreshEmCurso = null;
     }
-  })();
+  });
   return refreshEmCurso;
 }
 
