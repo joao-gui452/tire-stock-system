@@ -147,11 +147,13 @@ Ele mostra a quantidade de produtos, movimentos, vendas e clientes. Compare com 
 
 ```bash
 nano .env                # mude para POSTGRES_DB=borracharia_dados
-scripts/ops/trocar-senha.sh dono@borracharia.local "Senha definitiva de produção"
+scripts/ops/trocar-senha.sh --provisoria dono@borracharia.local "Primeiro acesso em produção"
 docker compose up -d
 ```
 
-A troca de senha vem **antes** do `up`: enquanto alguém usar a senha de exemplo, a API não sobe. A senha nova precisa de 12 caracteres ou mais; uma frase curta é fácil de lembrar.
+A troca de senha vem **antes** do `up`: enquanto alguém usar a senha de exemplo, a API não sobe. O script gera uma senha provisória e a mostra **uma única vez** no terminal. Anote e passe para o dono: ao entrar, ele cria a senha dele (veja "Primeiro acesso", logo abaixo).
+
+A API tenta subir de novo sozinha até a senha mudar. Se o `up` disser que ela não está pronta, espere um minuto e rode de novo.
 
 Daqui em diante lance tudo na VPS: o que for lançado no PC depois do `pg_dump` não vai junto. Apague os dois arquivos `borracharia-inicial.dump` (PC e VPS) quando tudo estiver conferido; eles têm dados de clientes.
 
@@ -163,17 +165,25 @@ Preencha `SEED_DONO_NOME`, `SEED_DONO_EMAIL` e `SEED_DONO_SENHA` no `.env` e rod
 docker compose run --rm borracharia-seed
 ```
 
-Depois apague a senha do `.env`.
+Depois apague a senha do `.env`. Ela é provisória: ao entrar, o dono cria a senha dele.
+
+### Primeiro acesso
+
+Quem recebe uma senha provisória entra com ela e cai na tela "Crie sua senha". Até criar, o sistema não mostra nem aceita mais nada. A senha nova precisa de 12 caracteres ou mais; uma frase curta é fácil de lembrar. A tela aparece só essa vez: não há troca de senha pelo sistema depois.
+
+A provisória vale por 72 horas (`SENHA_PROVISORIA_HORAS` no `.env`). Se vencer, a tela de entrada avisa: gere outra com o comando abaixo.
 
 ### Trocar a senha de alguém
 
 ```bash
-scripts/ops/trocar-senha.sh EMAIL "Motivo da troca"
+scripts/ops/trocar-senha.sh --provisoria EMAIL "Esqueceu a senha"
 ```
 
-A senha é digitada na hora e não aparece na tela. A troca derruba na hora todas as sessões da pessoa e fica na auditoria.
+O script gera a senha e a mostra uma vez; a pessoa cria a dela ao entrar. Só funciona num terminal: rodando direto pelo ssh, use `ssh -t`. Para digitar você mesmo uma senha que já fique valendo, tire o `--provisoria`.
 
-Veja se existe mais algum usuário que veio do PC. Se existir, troque a senha dele também:
+Nos dois casos funciona com a API parada. A troca derruba na hora todas as sessões da pessoa e fica na auditoria.
+
+Veja se existe mais algum usuário que veio do PC. Se existir, gere uma provisória para ele também:
 
 ```bash
 docker compose exec borracharia-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT email, papel, ativo FROM usuario"'
@@ -183,7 +193,7 @@ docker compose exec borracharia-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES
 
 ### Antes de ligar: segurança
 
-- [ ] A senha do dono foi trocada, e na lista de usuários (seção 5) não sobra ninguém que você não conheça.
+- [ ] O dono recebeu uma senha provisória, e na lista de usuários (seção 5) não sobra ninguém que você não conheça.
 - [ ] `SEED_DONO_SENHA` está vazia no `.env`, e `ls -l .env` mostra `-rw-------`.
 - [ ] `docker compose ps` mostra os três containers `healthy` e nenhum com porta publicada (nada como `0.0.0.0:5432`).
 - [ ] **A VPS só recebe visita pelo túnel.** Do seu PC, fora da rede da VPS, rode `curl -m 5 http://IP-DA-VPS/`: tem que dar erro de conexão. Se responder, alguém pode falar direto com o Traefik e fingir ser outro IP, burlando o limite de tentativas. Feche as portas 80 e 443 no firewall do provedor, combinando com quem cuida da Sirius.
@@ -256,7 +266,7 @@ docker image ls borracharia-api                 # versões disponíveis
 scripts/ops/deploy.sh --voltar VERSAO
 ```
 
-Isso volta o programa, não o banco: as migrations já aplicadas ficam. Quase sempre a versão antiga convive com elas. Se não conviver, restaure também o backup feito antes do deploy (seção 10).
+Isso volta o programa, não o banco (uma versão anterior à senha provisória ignora essa regra: quem ainda não criou a senha entraria direto): as migrations já aplicadas ficam. Quase sempre a versão antiga convive com elas. Se não conviver, restaure também o backup feito antes do deploy (seção 10).
 
 ### Liberar espaço
 
@@ -313,7 +323,8 @@ docker stats --no-stream                            # memória de cada container
 | Sintoma | Causa provável |
 |---|---|
 | `defina no .env` | falta preencher a variável citada |
-| `A API não vai subir: ... senha de exemplo` nos logs | troque a senha com `scripts/ops/trocar-senha.sh` |
+| `A API não vai subir: ... senha de exemplo` nos logs | gere uma provisória com `scripts/ops/trocar-senha.sh --provisoria` |
+| "Sua senha provisória venceu" ao entrar | passaram as 72 horas: gere outra com `scripts/ops/trocar-senha.sh --provisoria` |
 | "Muitas tentativas" para uma pessoa só | 10 senhas erradas na conta dela em 15 minutos; espera 15 minutos ou use o aparelho em que ela já entrou |
 | Migration termina com `DB_API_PASSWORD: ...` | senha do usuário limitado vazia, curta ou com símbolo: use `openssl rand -hex 32` |
 | `exec ... operation not permitted` ao subir **no PC** | Docker instalado por snap: `SEM_NOVOS_PRIVILEGIOS=false` no `.env` do PC, nunca na VPS |
@@ -329,6 +340,6 @@ O vigia automático da Sirius (`watchdog.sh`) não acompanha os nossos container
 ## 12. Sobre a segurança
 
 - **Trocar segredos.** `DB_API_PASSWORD` e os `JWT_*` podem ser trocados no `.env` seguidos de `docker compose up -d`; trocar os `JWT_*` faz todo mundo entrar de novo. `POSTGRES_PASSWORD` só vale na criação do banco: mudar depois exige trocar também dentro do Postgres.
-- **Alguém saiu da loja ou perdeu o celular.** Ainda não há tela para isso. Trocar a senha da pessoa derruba todos os acessos dela na hora.
+- **Alguém saiu da loja ou perdeu o celular.** Ainda não há tela para isso. Gerar uma provisória para a pessoa derruba todos os acessos dela na hora.
 - **O que o funcionário não vê:** custo, margem, lucro, análises e notas fiscais. Isso é cortado na API, não só na tela.
 - **Ensaio no PC com Docker do snap.** Ele não aceita `no-new-privileges` nem consegue parar containers (`permission denied`). O primeiro se resolve com `SEM_NOVOS_PRIVILEGIOS=false`; o segundo, só trocando o Docker do snap pelo oficial.

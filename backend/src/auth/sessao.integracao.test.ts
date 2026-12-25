@@ -40,7 +40,7 @@ describe.skipIf(!temBanco)("sessão com banco real", () => {
     expect(l.statusCode).toBe(200);
     expect(l.cookies.find((c) => c.name === SESSAO)).toMatchObject({ httpOnly: true, sameSite: "Strict", path: "/" });
     expect(l.headers["cache-control"]).toBe("no-store");
-    expect((await eu(l.json().accessToken)).json()).toEqual({ id, nome: "Teste DONO", email: EMAIL, papel: "DONO" });
+    expect((await eu(l.json().accessToken)).json()).toEqual({ id, nome: "Teste DONO", email: EMAIL, papel: "DONO", senhaProvisoria: false });
 
     const r = await post("/auth/refresh", { [SESSAO]: cookieDe(l, SESSAO) });
     expect(r.statusCode).toBe(200);
@@ -75,6 +75,19 @@ describe.skipIf(!temBanco)("sessão com banco real", () => {
     expect((await eu(token)).statusCode).toBe(200);
     await mudar();
     expect((await eu(token)).statusCode).toBe(401);
+  });
+
+  it("login que estava no meio quando a senha mudou não abre sessão com a senha antiga", async () => {
+    const novo = await bcrypt.hash("outra-senha-ficticia", 10);
+    let login: ReturnType<typeof entrar> | undefined;
+    await sql.begin(async (tx) => {
+      await tx`UPDATE usuario SET senha_hash = ${novo} WHERE id = ${id}`;
+      login = entrar(); // lê a senha antiga e para na trava da linha
+      login.catch(() => undefined);
+      await expect.poll(async () => (await sql`SELECT 1 FROM pg_locks WHERE NOT granted`).length, { timeout: 5000 }).toBeGreaterThan(0);
+    });
+    expect((await login)?.statusCode).toBe(401);
+    expect((await sql`SELECT 1 FROM refresh_token WHERE revogado_em IS NULL`).length).toBe(0);
   });
 
   it("dono rebaixado a funcionário perde as rotas do dono na hora", async () => {

@@ -66,8 +66,9 @@ export async function buildServer(aoRegistrarRota?: (rota: RouteOptions) => void
     }
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) request.log.error({ err }, "erro não tratado");
+    if (status === 429) return reply.status(429).send({ erro: { codigo: "MUITAS_REQUISICOES", mensagem: "Muitas tentativas em pouco tempo. Aguarde um pouco e tente de novo." } });
     return reply.status(status).send({
-      erro: { codigo: status === 429 ? "MUITAS_REQUISICOES" : "ERRO_INTERNO", mensagem: status >= 500 && emProducao ? "Erro interno" : (err as Error).message },
+      erro: { codigo: "ERRO_INTERNO", mensagem: status >= 500 && emProducao ? "Erro interno" : (err as Error).message },
     });
   });
 
