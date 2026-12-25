@@ -20,7 +20,6 @@ export const MENU = [
   {
     tipo: "grupo", id: "estoque", rotulo: "Estoque", itens: [
       { tipo: "link", id: "produtos", rotulo: "Produtos", href: "/produtos" },
-      { tipo: "link", id: "abaixo-minimo", rotulo: "Abaixo do mínimo", href: "/produtos?abaixoMinimo=1" },
       { tipo: "link", id: "cadastros-incompletos", rotulo: "Cadastros incompletos", href: "/produtos/incompletos", soDono: true },
       { tipo: "link", id: "entrada", rotulo: "Entrada de mercadoria", href: "/estoque/entrada" },
       { tipo: "link", id: "notas-fiscais", rotulo: "Notas fiscais", href: "/estoque/notas-fiscais", soDono: true },
