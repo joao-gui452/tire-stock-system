@@ -31,7 +31,7 @@
     "fastify-plugin": "^5.1.0",
     "fastify-type-provider-zod": "^4.0.2",
     "jsonwebtoken": "^9.0.2",
-    "node-pg-migrate": "^8.0.4",
+    "node-pg-migrate": "^9.0.1",
     "pg": "^8.13.0",
     "pino": "^9.5.0",
     "pino-pretty": "^11.3.0",
