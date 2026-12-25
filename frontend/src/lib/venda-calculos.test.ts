@@ -1,3 +1,4 @@
+import { createFormControl } from "react-hook-form";
 import { describe, expect, it } from "vitest";
 import { dataLocalISO, precoDifereDaTabela, resumirCarrinho, rotuloVariacao, variacaoPreco } from "./venda-calculos";
 
@@ -24,10 +25,24 @@ describe("precoDifereDaTabela", () => {
 describe("resumirCarrinho", () => {
   it("soma total e lucro e conta itens sem custo", () => {
     const r = resumirCarrinho([
-      { quantidade: 2, precoCobrado: 400, precoTabela: 400, custo: 250 },
-      { quantidade: 1, precoCobrado: 100, precoTabela: 120, custo: null },
+      { quantidade: 2, precoUnitario: 400, custo: 250 },
+      { quantidade: 1, precoUnitario: 100, custo: null },
     ]);
     expect(r).toEqual({ total: 900, lucro: 300, itensSemCusto: 1 });
+  });
+  it("preço ou quantidade em branco (NaN) conta como zero", () => {
+    expect(resumirCarrinho([{ quantidade: 1, precoUnitario: NaN, custo: null }, { quantidade: NaN, precoUnitario: 50, custo: 20 }]))
+      .toEqual({ total: 0, lucro: 0, itensSemCusto: 1 });
+  });
+  it("acompanha o formulário mesmo quando a lista mantém a mesma referência", () => {
+    const { watch, setValue, reset } = createFormControl({ defaultValues: { itens: [{ quantidade: 1, precoUnitario: 320, custo: 200 }] } });
+    reset(); // sem a tela montada, `watch` só devolve os valores iniciais até o primeiro reset
+    const antes = watch("itens");
+    expect(resumirCarrinho(antes)).toMatchObject({ total: 320, lucro: 120 });
+    setValue("itens.0.precoUnitario", 300);
+    const depois = watch("itens");
+    expect(depois).toBe(antes); // por isso o total não pode ser memorizado por `itens`
+    expect(resumirCarrinho(depois)).toMatchObject({ total: 300, lucro: 100 });
   });
 });
 

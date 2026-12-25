@@ -19,7 +19,16 @@ type Valores = Omit<ProdutoInput, "atributos"> & { atributos: CamposAtributos; m
 
 type Props =
   /** Cadastro. `categoriaInicialId`: categoria da aba de onde o usuário veio. */
-  | { inicial?: undefined; categoriaInicialId?: string | null; onSalvar: (dados: ProdutoInput) => Promise<void> }
+  | {
+      inicial?: undefined;
+      categoriaInicialId?: string | null;
+      /** Campos já preenchidos (ex.: produto lido de uma nota fiscal). */
+      rascunho?: Partial<ProdutoInput>;
+      /** O custo vem de outro lugar (ex.: da nota): não mostra o campo. */
+      semCusto?: boolean;
+      rotuloSalvar?: string;
+      onSalvar: (dados: ProdutoInput) => Promise<void>;
+    }
   /** Edição: o motivo é obrigatório e só os campos alterados são enviados. */
   | { inicial: Produto; onSalvar: (patch: ProdutoPatch) => Promise<void> };
 
@@ -36,10 +45,11 @@ function valoresIniciais(props: Props, categorias: readonly Categoria[]): Valore
     const definicoes = categorias.find((c) => c.id === inicial.categoriaId)?.atributos ?? [];
     return { ...inicial, atributos: camposDaCategoria(definicoes, inicial.atributos), motivo: "" };
   }
-  const categoria = categorias.find((c) => c.ativa && c.id === props.categoriaInicialId);
+  const { rascunho } = props;
+  const categoria = categorias.find((c) => c.ativa && (rascunho?.categoria ? c.nome === rascunho.categoria : c.id === props.categoriaInicialId));
   return {
-    codigo: null, nome: "", categoria: categoria?.nome ?? "", atributos: camposDaCategoria(categoria?.atributos ?? [], {}), veiculo: null, unidade: "un",
-    fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, motivo: "",
+    codigo: null, nome: "", veiculo: null, unidade: "un", fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, ...rascunho,
+    categoria: categoria?.nome ?? "", atributos: camposDaCategoria(categoria?.atributos ?? [], rascunho?.atributos ?? {}), motivo: "",
   };
 }
 
@@ -105,7 +115,7 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
         <Campo rotulo="Unidade" erro={errors.unidade?.message}>
           <Select {...register("unidade")}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</Select>
         </Campo>
-        <Campo rotulo="Custo (R$)" erro={errors.custo?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("custo", { setValueAs: numeroOuNulo })} /></Campo>
+        {!props.inicial && props.semCusto ? null : <Campo rotulo="Custo (R$)" erro={errors.custo?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("custo", { setValueAs: numeroOuNulo })} /></Campo>}
         <Campo rotulo="Preço de tabela (R$)" erro={errors.precoTabela?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("precoTabela", { setValueAs: numeroOuNulo })} /></Campo>
         <Campo rotulo="Estoque mínimo" erro={errors.estoqueMinimo?.message}><Input type="number" inputMode="numeric" min="0" step="1" {...register("estoqueMinimo", { valueAsNumber: true })} /></Campo>
       </div>
@@ -115,7 +125,7 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
           <Textarea {...register("motivo")} />
         </Campo>
       ) : null}
-      <Botao type="submit" className="w-full" disabled={isSubmitting}>{isSubmitting ? "Salvando…" : "Salvar"}</Botao>
+      <Botao type="submit" className="w-full" disabled={isSubmitting}>{isSubmitting ? "Salvando…" : (!props.inicial && props.rotuloSalvar) || "Salvar"}</Botao>
     </form>
   );
 }

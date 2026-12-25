@@ -17,6 +17,8 @@ export interface ColunaDados<T> {
   tipo: TipoColuna;
   /** Valor da célula; null/undefined = vazio. */
   valor: (linha: T) => string | number | null | undefined;
+  /** Célula com vários valores (ex.: "Custo, Preço"): o filtro lista cada um e basta ter um dos marcados. */
+  valores?: (linha: T) => readonly string[];
   /** Chave de ordenação quando o valor não ordena direito (ex.: medida do pneu). */
   ordem?: (linha: T) => number | null;
 }
@@ -68,6 +70,8 @@ export function valorTexto<T>(col: ColunaDados<T>, linha: T): string {
   return v === null || v === undefined ? "" : String(v);
 }
 
+const valoresDaCelula = <T>(col: ColunaDados<T>, linha: T): readonly string[] => col.valores?.(linha) ?? [valorTexto(col, linha)];
+
 function valorNumerico<T>(col: ColunaDados<T>, linha: T): number | null {
   const v = col.valor(linha);
   if (typeof v !== "number" || !Number.isFinite(v)) return null;
@@ -76,7 +80,7 @@ function valorNumerico<T>(col: ColunaDados<T>, linha: T): number | null {
 
 /** Valores distintos de uma coluna para a lista do filtro (ordem natural); vazio por último. */
 export function valoresDaColuna<T>(linhas: readonly T[], col: ColunaDados<T>): string[] {
-  const set = new Set(linhas.map((l) => valorTexto(col, l)));
+  const set = new Set(linhas.flatMap((l) => valoresDaCelula(col, l)));
   const vazio = set.delete("");
   const lista = [...set].sort((a, b) => a.localeCompare(b, "pt-BR", { numeric: true }));
   return vazio ? [...lista, ""] : lista;
@@ -93,7 +97,7 @@ export function filtrar<T>(linhas: readonly T[], colunas: readonly ColunaDados<T
     return [{ col, min: numero(faixa.min), max: numero(faixa.max) }];
   });
   return linhas.filter((l) => {
-    if (listas.some(({ col, set }) => !set.has(valorTexto(col, l)))) return false;
+    if (listas.some(({ col, set }) => !valoresDaCelula(col, l).some((v) => set.has(v)))) return false;
     return faixas.every(({ col, min, max }) => {
       const v = valorNumerico(col, l);
       if (v === null) return false; // sem valor (ex.: margem sem custo) não passa por faixa

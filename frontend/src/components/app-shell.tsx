@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, BarChart3, Bot, ChevronRight, FileText, History, Home, LogOut, MoreHorizontal, Package, PackagePlus, Receipt, Settings, ShoppingBasket, ShoppingCart, Users, Warehouse, type LucideIcon } from "lucide-react";
+import { AlertTriangle, BarChart3, Bot, ChevronRight, ClipboardList, FileText, History, Home, LogOut, MoreHorizontal, Package, PackagePlus, Receipt, Settings, ShoppingBasket, ShoppingCart, Users, Warehouse, type LucideIcon } from "lucide-react";
 import { useSair } from "@/hooks/use-sair";
 import { ATALHOS_CELULAR, ITEM_CONFIGURACOES, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type GrupoMenu, type ItemMenu } from "@/lib/menu";
 import { lerGrupos, salvarGrupo } from "@/lib/menu-grupos";
@@ -20,6 +20,7 @@ const ICONES: Record<IdMenu, LucideIcon> = {
   estoque: Warehouse,
   produtos: Package,
   "abaixo-minimo": AlertTriangle,
+  "cadastros-incompletos": ClipboardList,
   entrada: PackagePlus,
   "notas-fiscais": FileText,
   comprar: ShoppingBasket,

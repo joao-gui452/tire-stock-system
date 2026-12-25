@@ -11,6 +11,7 @@ import { Botao, Cartao, Selo } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
 import { useAtualizarProduto, useMovimentos, useProduto } from "@/hooks/use-produtos";
 import { mensagemDeErro } from "@/lib/api-client";
+import { voltaDoProduto } from "@/lib/cadastros-incompletos";
 import { atributosParaExibir } from "@/lib/produto-atributos";
 import { formatarDataHora, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -18,14 +19,14 @@ import { useAuthStore } from "@/store/auth-store";
 export default function ProdutoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
-  const consulta = useSearchParams().toString();
+  const volta = voltaDoProduto(useSearchParams().toString());
   const ehDono = useAuthStore((s) => s.usuario?.papel === "DONO");
   const { data: produto, isLoading, isError } = useProduto(id);
   const { data: categorias } = useCategorias();
   const { data: movimentos } = useMovimentos(id);
   const atualizar = useAtualizarProduto(id);
   const [movendo, setMovendo] = useState(false);
-  const [editando, setEditando] = useState(false);
+  const [editando, setEditando] = useState(volta.completando);
 
   if (isLoading) return <p className="text-neutral-500">Carregando…</p>;
   if (isError || !produto) return <p className="text-red-600">Produto não encontrado.</p>;
@@ -36,7 +37,8 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
     try {
       await atualizar.mutateAsync(patch);
       toast.success("Produto atualizado");
-      setEditando(false);
+      if (volta.completando) router.push(volta.href);
+      else setEditando(false);
     } catch (e) {
       toast.error(mensagemDeErro(e));
     }
@@ -44,7 +46,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
 
   return (
     <div className="space-y-4">
-      <button onClick={() => router.push(consulta ? `/produtos?${consulta}` : "/produtos")} className="flex min-h-10 items-center gap-1 text-sm font-medium text-neutral-600"><ArrowLeft className="size-4" /> Produtos</button>
+      <button onClick={() => router.push(volta.href)} className="flex min-h-10 items-center gap-1 text-sm font-medium text-neutral-600"><ArrowLeft className="size-4" /> {volta.rotulo}</button>
 
       <Cartao>
         <div className="flex items-start justify-between gap-3">
