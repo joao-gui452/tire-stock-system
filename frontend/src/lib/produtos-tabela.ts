@@ -7,12 +7,15 @@ import type { ColunaDados } from "./tabela-planilha";
 const semAcento = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
 /** Busca por nome ou código (sem diferenciar caixa/acento) e "abaixo do mínimo" (mesma regra da API). */
-export function filtrarProdutos(produtos: readonly Produto[], f: { q: string; abaixoMinimo: boolean }): Produto[] {
+export function filtrarProdutos<T extends Produto>(produtos: readonly T[], f: { q: string; abaixoMinimo: boolean }): T[] {
   const termo = semAcento(f.q.trim());
   return produtos.filter((p) =>
     (!f.abaixoMinimo || p.saldo <= p.estoqueMinimo) &&
     (termo === "" || semAcento(p.nome).includes(termo) || semAcento(p.codigo ?? "").includes(termo)));
 }
+
+/** Chave da coluna de um atributo (o prefixo evita bater com as colunas fixas). */
+export const chaveAtributo = (chave: string): string => `attr:${chave}`;
 
 export type ColunaProduto = ColunaDados<Produto> & { sufixo?: string; alinhamento?: "direita" };
 
@@ -45,7 +48,7 @@ export function colunasDasCategorias(categorias: readonly Categoria[]): ColunaPr
     const numerica = defs.every((d) => d.tipo === "numero");
     const bruto = (p: Produto) => (porCategoria.get(p.categoriaId)?.has(chave) ? p.atributos[chave] : null);
     colunas.push({
-      chave: `attr:${chave}`,
+      chave: chaveAtributo(chave),
       rotulo: primeira.rotulo,
       // "texto" de propósito: o filtro vira lista de valores (60 A, 70 A…), igual à tabela das Análises.
       tipo: "texto",
