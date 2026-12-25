@@ -6,6 +6,8 @@ html { -webkit-text-size-adjust: 100%; }
 body { @apply bg-fundo text-neutral-900 antialiased; overscroll-behavior-y: none; }
 /* Alvos de toque confortáveis e sem zoom automático do iOS nos inputs (>=16px). */
 input, select, textarea { font-size: 16px; }
+/* Campo sem classe de fundo usaria o cinza nativo do navegador no tema escuro. */
+@layer base { input, select, textarea { @apply bg-white; } }
 @layer utilities {
   .pb-seguro { padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem); }
 }
