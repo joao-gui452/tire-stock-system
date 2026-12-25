@@ -64,7 +64,7 @@ export function TabelaAnalise({ produtos, metrica }: { produtos: readonly Margem
             >
               <span className="text-sm font-bold">{tipo.icone} {tipo.rotulo}</span>
               <span className={cn("text-base font-extrabold", ativo ? "text-white" : "text-neutral-900")}>{valorDaMetrica(totais, metrica)}</span>
-              <span className={cn("text-xs", ativo ? "text-white/80" : "text-neutral-500")}>{totais.linhas} produtos · {totais.unidades} un</span>
+              <span className={cn("text-xs", ativo ? "text-white" : "text-neutral-500")}>{totais.linhas} produtos · {totais.unidades} un</span>
             </button>
           );
         })}

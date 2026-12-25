@@ -101,7 +101,7 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, i
         <table className="w-full min-w-[700px] border-collapse text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="bg-neutral-100">
-              <th scope="col" className={cn(CELULA, "w-10 bg-neutral-200 text-center text-xs font-semibold text-neutral-500")}>#</th>
+              <th scope="col" className={cn(CELULA, "w-10 bg-neutral-200 text-center text-xs font-semibold text-neutral-600")}>#</th>
               {colunas.map((c) => (
                 <CabecalhoColuna
                   key={c.chave}

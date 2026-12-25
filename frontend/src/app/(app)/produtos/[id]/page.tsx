@@ -84,7 +84,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
                 <p className="text-sm font-medium">{m.tipo.charAt(0) + m.tipo.slice(1).toLowerCase()}<span className="font-normal text-neutral-500"> · {m.motivo}</span></p>
                 <p className="text-xs text-neutral-500">{formatarDataHora(m.criadoEm)}{m.usuarioNome ? ` · ${m.usuarioNome}` : ""}{m.origem !== "sistema" ? ` · ${m.origem}` : ""}</p>
               </div>
-              <span className={m.quantidade > 0 ? "font-bold text-emerald-600" : "font-bold text-red-600"}>{m.quantidade > 0 ? `+${m.quantidade}` : m.quantidade}</span>
+              <span className={m.quantidade > 0 ? "font-bold text-emerald-700" : "font-bold text-red-600"}>{m.quantidade > 0 ? `+${m.quantidade}` : m.quantidade}</span>
             </li>
           ))}
         </ul>
