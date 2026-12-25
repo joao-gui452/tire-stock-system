@@ -31,6 +31,9 @@ export const MENU = [
   { tipo: "link", id: "assistente", rotulo: "Assistente", href: "/assistente" },
 ] as const satisfies readonly EntradaMenu[];
 
+/** Fica fora do MENU: aparece junto do Sair, no rodapé do menu lateral e no fim da folha "Mais". */
+export const ITEM_CONFIGURACOES = { tipo: "link", id: "configuracoes", rotulo: "Configurações", href: "/configuracoes" } as const satisfies ItemLink;
+
 /** Barra inferior do celular (a 5ª posição é o botão "Mais"). Rótulos curtos, que cabem em 360px. */
 export const ATALHOS_CELULAR = [
   { tipo: "link", id: "inicio", rotulo: "Início", href: "/" },

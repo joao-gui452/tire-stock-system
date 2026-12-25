@@ -3,15 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, BarChart3, Bot, ChevronRight, FileText, History, Home, LogOut, MoreHorizontal, Package, PackagePlus, Receipt, ShoppingBasket, ShoppingCart, Users, Warehouse, type LucideIcon } from "lucide-react";
-import { api } from "@/lib/api-client";
-import { ATALHOS_CELULAR, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type GrupoMenu, type ItemMenu } from "@/lib/menu";
+import { AlertTriangle, BarChart3, Bot, ChevronRight, FileText, History, Home, LogOut, MoreHorizontal, Package, PackagePlus, Receipt, Settings, ShoppingBasket, ShoppingCart, Users, Warehouse, type LucideIcon } from "lucide-react";
+import { useSair } from "@/hooks/use-sair";
+import { ATALHOS_CELULAR, ITEM_CONFIGURACOES, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type GrupoMenu, type ItemMenu } from "@/lib/menu";
 import { lerGrupos, salvarGrupo } from "@/lib/menu-grupos";
-import { SeletorTema } from "@/components/seletor-tema";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
-type IdMenu = (typeof MENU)[number]["id"] | Extract<(typeof MENU)[number], { tipo: "grupo" }>["itens"][number]["id"];
+type IdMenu = (typeof MENU)[number]["id"] | Extract<(typeof MENU)[number], { tipo: "grupo" }>["itens"][number]["id"] | (typeof ITEM_CONFIGURACOES)["id"];
 
 const ICONES: Record<IdMenu, LucideIcon> = {
   inicio: Home,
@@ -27,6 +26,7 @@ const ICONES: Record<IdMenu, LucideIcon> = {
   clientes: Users,
   analises: BarChart3,
   assistente: Bot,
+  configuracoes: Settings,
 };
 const icones: Partial<Record<string, LucideIcon>> = ICONES;
 
@@ -36,8 +36,9 @@ function Icone({ id, className }: { id: string; className: string }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { status, limparSessao } = useAuthStore();
+  const status = useAuthStore((s) => s.status);
   const router = useRouter();
+  const sair = useSair();
 
   useEffect(() => {
     if (status === "anonimo") router.replace("/login");
@@ -45,12 +46,6 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (status !== "autenticado") {
     return <div className="grid min-h-dvh place-items-center text-neutral-500">Carregando…</div>;
-  }
-
-  async function sair() {
-    await api.post("/auth/logout").catch(() => undefined);
-    limparSessao();
-    router.replace("/login");
   }
 
   // Os menus leem a URL (useSearchParams): o Suspense próprio evita que a página inteira dependa dela.
@@ -70,7 +65,7 @@ function useMenu() {
   const params = useSearchParams();
   const menu = useMemo(() => menuDoPapel(MENU, papel), [papel]);
   const atalho = itemAtivo(ATALHOS_CELULAR, pathname, params);
-  return { menu, ativo: itemAtivo(itensDoMenu(menu), pathname, params), atalho };
+  return { menu, ativo: itemAtivo([...itensDoMenu(menu), ITEM_CONFIGURACOES], pathname, params), atalho };
 }
 
 /** Navegação lateral (desktop). Só monta com a sessão aberta, ou seja, nunca no HTML do servidor. */
@@ -109,10 +104,10 @@ function MenuLateral({ onSair }: { onSair: () => void }) {
         </ul>
       </nav>
       <div className="border-t pt-3 text-sm">
-        <p className="font-medium">{usuario?.nome}</p>
-        <p className="mb-2 text-xs text-neutral-500">{usuario?.papel === "DONO" ? "Dono" : "Funcionário"}</p>
-        <SeletorTema className="mb-2" />
-        <button onClick={onSair} className="flex min-h-10 items-center gap-2 text-neutral-600 hover:text-neutral-900"><LogOut className="size-4" /> Sair</button>
+        <p className="px-3 font-medium">{usuario?.nome}</p>
+        <p className="mb-2 px-3 text-xs text-neutral-500">{usuario?.papel === "DONO" ? "Dono" : "Funcionário"}</p>
+        <LinhaMenu item={ITEM_CONFIGURACOES} ativo={ativo?.id === ITEM_CONFIGURACOES.id} />
+        <button onClick={onSair} className="flex min-h-12 w-full items-center gap-3 rounded-xl px-3 font-medium text-neutral-700 hover:bg-neutral-100"><LogOut className="size-5" /> Sair</button>
       </div>
     </aside>
   );
@@ -187,8 +182,10 @@ function MenuCelular({ onSair }: { onSair: () => void }) {
                 </ul>
               </section>
             ))}
-            <SeletorTema className="my-2" />
-            <button onClick={onSair} className="flex min-h-12 w-full items-center gap-3 border-t border-neutral-200 px-3 pt-1 font-medium text-neutral-700"><LogOut className="size-5" /> Sair</button>
+            <div className="border-t border-neutral-200 pt-2">
+              <LinhaMenu item={ITEM_CONFIGURACOES} ativo={ativo?.id === ITEM_CONFIGURACOES.id} onNavegar={fechar} />
+              <button onClick={onSair} className="flex min-h-12 w-full items-center gap-3 px-3 font-medium text-neutral-700"><LogOut className="size-5" /> Sair</button>
+            </div>
           </div>
         </div>
       )}
