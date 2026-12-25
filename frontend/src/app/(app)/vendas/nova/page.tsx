@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Minus, Plus, Search, Trash2 } from "lucide-react";
 import { useFieldArray, useForm } from "react-hook-form";
@@ -64,18 +64,9 @@ export default function NovaVendaPage() {
   const { fields, append, remove } = useFieldArray({ control, name: "itens" });
   const itens = watch("itens");
 
-  const resumo = useMemo(
-    () =>
-      resumirCarrinho(
-        itens.map((i) => ({
-          quantidade: Number.isFinite(i.quantidade) ? i.quantidade : 0,
-          precoCobrado: Number.isFinite(i.precoUnitario) ? i.precoUnitario : 0,
-          precoTabela: i.precoTabela,
-          custo: i.custo,
-        })),
-      ),
-    [itens],
-  );
+  // Sem useMemo: o react-hook-form altera os itens no lugar, e a lista de `watch` pode ser a MESMA referência
+  // depois de mudar preço ou quantidade. Memorizar por ela congelava o total.
+  const resumo = resumirCarrinho(itens);
 
   function adicionar(p: Produto) {
     const indice = itens.findIndex((i) => i.produtoId === p.id);
