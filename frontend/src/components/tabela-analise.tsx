@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { MargemProduto } from "@borracharia/shared";
+import { IconeSemCusto, LegendaSemCusto } from "@/components/icone-sem-custo";
 import { TabelaPlanilha, type Coluna } from "@/components/tabela-planilha";
 import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import {
@@ -12,7 +13,7 @@ import {
 /** Colunas do tipo: Produto, (Categoria só no resumo), atributos do tipo e os números. */
 function colunasDoTipo(tipo: Tipo): Array<Coluna<LinhaTabela>> {
   return [
-    { chave: "nome", rotulo: "Produto", tipo: "texto", valor: (l) => l.nome, classe: () => "font-medium", render: (l) => <>{l.nome}{l.semCusto ? <span title="Tem venda sem custo cadastrado" className="ml-1 text-amber-600">⚠</span> : null}</> },
+    { chave: "nome", rotulo: "Produto", tipo: "texto", valor: (l) => l.nome, classe: () => "font-medium", render: (l) => <>{l.nome}{l.semCusto ? <> <IconeSemCusto /></> : null}</> },
     ...(tipo.id === "resumo" ? [{ chave: "categoria", rotulo: "Categoria", tipo: "texto" as const, valor: (l: LinhaTabela) => l.categoria }] : []),
     ...tipo.atributos.map((a): Coluna<LinhaTabela> => ({
       chave: `attr:${a.chave}`, rotulo: a.rotulo, tipo: "texto", sufixo: a.sufixo,
@@ -62,7 +63,7 @@ export function TabelaAnalise({ produtos, metrica }: { produtos: readonly Margem
                 ativo ? "border-marca bg-marca text-white shadow" : "border-neutral-300 bg-white text-neutral-800 active:bg-neutral-100",
               )}
             >
-              <span className="text-sm font-bold">{tipo.icone} {tipo.rotulo}</span>
+              <span className="text-sm font-bold">{tipo.rotulo}</span>
               <span className={cn("text-base font-extrabold", ativo ? "text-white" : "text-neutral-900")}>{valorDaMetrica(totais, metrica)}</span>
               <span className={cn("text-xs", ativo ? "text-white" : "text-neutral-500")}>{totais.linhas} produtos · {totais.unidades} un</span>
             </button>
@@ -89,7 +90,7 @@ function TabelaDoTipo({ produtos, tipo, metrica }: { produtos: readonly MargemPr
       ordemInicial={{ chave: COLUNA_DA_METRICA[metrica], dir: "desc" }}
       itens={{ singular: "produto", plural: "produtos" }}
       vazio="Nenhum produto com esses filtros."
-      rodape="⚠ = tem venda sem custo cadastrado (fora da margem)."
+      rodape={<LegendaSemCusto>tem venda sem custo cadastrado (fora da margem).</LegendaSemCusto>}
     />
   );
 }

@@ -1,0 +1,26 @@
+# Lista de permissão: nada entra na imagem a menos que esteja liberado aqui.
+# Assim .env, planilhas, dumps e .git ficam de fora mesmo que apareçam com nome novo.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!backend
+!frontend
+!packages
+
+# Mesmo dentro das pastas liberadas:
+**/node_modules
+**/dist
+**/.next
+**/coverage
+**/*.tsbuildinfo
+**/*.test.ts
+**/*.test.tsx
+**/.env
+**/.env.*
+**/*.xlsx
+**/*.xls
+**/*.csv
+**/*.dump
+**/*.sql.gz
+**/*.log
