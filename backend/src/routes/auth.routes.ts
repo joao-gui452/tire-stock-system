@@ -1,32 +1,29 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
-import { loginRespostaSchema, loginSchema, usuarioSessaoSchema, type Papel } from "@borracharia/shared";
-import { env, emProducao } from "../config/env.js";
+import { loginRespostaSchema, loginSchema, usuarioSessaoSchema, type LoginResposta } from "@borracharia/shared";
+import { env } from "../config/env.js";
 import { sql } from "../lib/db.js";
-import { ErroNaoAutenticado } from "../lib/erros.js";
-import { exigirUsuario } from "../auth/plugin.js";
+import { ErroAplicacao, ErroNaoAutenticado } from "../lib/erros.js";
+import { apagarSessao, gravarAparelho, gravarSessao, lerAparelho, lerSessao } from "../auth/cookies.js";
 import { assinarAcesso } from "../auth/jwt.js";
-import { conferirSenha, HASH_FALSO } from "../auth/senha.js";
-import { consumirRefresh, emitirRefresh, revogarRefresh } from "../auth/refresh-token.js";
-
-const COOKIE = "refresh_token";
-
-interface Usuario { id: string; nome: string; email: string; papel: Papel; senhaHash: string; ativo: boolean }
+import { chaveDeTentativa, criarLimiteDeFalhas, emitirAparelho } from "../auth/limite-login.js";
+import { exigirOrigem } from "../auth/origem.js";
+import { exigirUsuario } from "../auth/plugin.js";
+import { conferirSenha, HASH_FALSO, marcaDaSenha } from "../auth/senha.js";
+import { emitirRefresh, revogarRefresh, rotacionarRefresh, type UsuarioDaSessao } from "../auth/refresh-token.js";
 
 export default async function authRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
+  app.addHook("onRequest", exigirOrigem);
 
-  const opcoesCookie = {
-    httpOnly: true,
-    sameSite: "strict" as const,
-    secure: emProducao,
-    path: "/api/v1/auth",
-    maxAge: env.REFRESH_TTL_DIAS * 86_400,
-  };
+  const tentativas = criarLimiteDeFalhas({ max: env.LOGIN_CONTA_MAX_FALHAS, janelaMs: env.LOGIN_CONTA_JANELA_MINUTOS * 60_000 });
 
-  async function abrirSessao(u: Pick<Usuario, "id" | "nome" | "email" | "papel">, reply: import("fastify").FastifyReply) {
-    reply.setCookie(COOKIE, await emitirRefresh(u.id), opcoesCookie);
-    return { accessToken: assinarAcesso({ sub: u.id, papel: u.papel, nome: u.nome }), usuario: { id: u.id, nome: u.nome, email: u.email, papel: u.papel } };
+  function abrirSessao(u: UsuarioDaSessao, refresh: string, reply: FastifyReply): LoginResposta {
+    gravarSessao(reply, refresh);
+    return {
+      accessToken: assinarAcesso({ sub: u.id, papel: u.papel, nome: u.nome, marca: marcaDaSenha(u.senhaHash) }),
+      usuario: { id: u.id, nome: u.nome, email: u.email, papel: u.papel },
+    };
   }
 
   r.post(
@@ -36,36 +33,44 @@ export default async function authRoutes(app: FastifyInstance): Promise<void> {
       config: { rateLimit: { max: env.RATE_LIMIT_LOGIN_MAX, timeWindow: env.RATE_LIMIT_LOGIN_WINDOW } },
     },
     async (request, reply) => {
-      const [u] = await sql<Usuario[]>`SELECT id, nome, email, papel, senha_hash, ativo FROM usuario WHERE email = ${request.body.email}`;
-      const ok = await conferirSenha(request.body.senha, u?.senhaHash ?? HASH_FALSO);
+      const { email, senha } = request.body;
+      const chave = chaveDeTentativa(lerAparelho(request), email, env.JWT_REFRESH_SECRET);
+      // Mesma resposta exista a conta ou não, e mesmo com a senha certa: o bloqueio não revela nada.
+      if (!tentativas.reservar(chave)) {
+        throw new ErroAplicacao("MUITAS_REQUISICOES", `Muitas tentativas de entrada. Aguarde ${env.LOGIN_CONTA_JANELA_MINUTOS} minutos ou use um aparelho que já entrou antes.`, 429);
+      }
+      const [u] = await sql<(UsuarioDaSessao & { ativo: boolean })[]>`SELECT id, nome, email, papel, senha_hash, ativo FROM usuario WHERE email = ${email}`;
+      const ok = await conferirSenha(senha, u?.senhaHash ?? HASH_FALSO);
       if (!u || !u.ativo || !ok) throw new ErroNaoAutenticado("E-mail ou senha inválidos");
-      return abrirSessao(u, reply);
+      tentativas.limpar(chave);
+      const anterior = lerSessao(request);
+      if (anterior) await revogarRefresh(anterior); // o cookie vai ser substituído: a sessão antiga ficaria órfã
+      gravarAparelho(reply, emitirAparelho(email, env.JWT_REFRESH_SECRET));
+      return abrirSessao(u, await emitirRefresh(u.id), reply);
     },
   );
 
   r.post("/auth/refresh", { schema: { response: { 200: loginRespostaSchema } } }, async (request, reply) => {
-    const token = request.cookies[COOKIE];
+    const token = lerSessao(request);
     if (!token) throw new ErroNaoAutenticado("Sem sessão");
-    const usuarioId = await consumirRefresh(token);
-    if (!usuarioId) {
-      reply.clearCookie(COOKIE, { path: opcoesCookie.path });
+    const nova = await rotacionarRefresh(token);
+    if (!nova) {
+      apagarSessao(reply);
       throw new ErroNaoAutenticado("Sessão expirada");
     }
-    const [u] = await sql<Usuario[]>`SELECT id, nome, email, papel, senha_hash, ativo FROM usuario WHERE id = ${usuarioId}`;
-    if (!u?.ativo) throw new ErroNaoAutenticado("Usuário inativo");
-    return abrirSessao(u, reply);
+    return abrirSessao(nova.usuario, nova.token, reply);
   });
 
   r.post("/auth/logout", async (request, reply) => {
-    const token = request.cookies[COOKIE];
+    const token = lerSessao(request);
     if (token) await revogarRefresh(token);
-    reply.clearCookie(COOKIE, { path: opcoesCookie.path });
+    apagarSessao(reply);
     return reply.status(204).send();
   });
 
-  r.get("/auth/eu", { preHandler: exigirUsuario, schema: { response: { 200: usuarioSessaoSchema } } }, async (request) => {
-    const [u] = await sql<Usuario[]>`SELECT id, nome, email, papel, senha_hash, ativo FROM usuario WHERE id = ${request.usuario!.id}`;
-    if (!u?.ativo) throw new ErroNaoAutenticado("Usuário inativo");
-    return { id: u.id, nome: u.nome, email: u.email, papel: u.papel };
+  r.get("/auth/eu", { preParsing: exigirUsuario, schema: { response: { 200: usuarioSessaoSchema } } }, async (request) => {
+    const [u] = await sql<UsuarioDaSessao[]>`SELECT id, nome, email, papel FROM usuario WHERE id = ${request.usuario!.id}`;
+    if (!u) throw new ErroNaoAutenticado("Sessão encerrada");
+    return u;
   });
 }
