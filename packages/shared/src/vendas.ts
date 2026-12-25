@@ -34,7 +34,7 @@ export const vendaItemSchema = z.object({
   quantidade: z.number().int(),
   precoTabela: z.number().nullable(),
   precoCobrado: z.number(),
-  /** Custo congelado no momento da venda (null se o produto não tinha custo). */
+  /** Custo congelado no momento da venda (null se o produto não tinha custo ou se quem pede não pode ver). */
   custo: z.number().nullable(),
   motivoPreco: z.string().nullable(),
 });
@@ -49,8 +49,8 @@ export const vendaSchema = z.object({
   usuarioNome: z.string().nullable(),
   criadoEm: z.string(),
   total: z.number(),
-  /** Soma de (cobrado − custo) × qtd dos itens com custo conhecido. */
-  lucro: z.number(),
+  /** Soma de (cobrado − custo) × qtd dos itens com custo conhecido; null para quem não pode ver (funcionário). */
+  lucro: z.number().nullable(),
   /** Quantos itens ficaram sem custo (lucro subestimado). */
   itensSemCusto: z.number().int(),
   canceladaEm: z.string().nullable(),

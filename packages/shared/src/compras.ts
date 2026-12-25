@@ -82,8 +82,8 @@ export const compraResumoSchema = z.object({
   motivo: z.string(),
   qtdItens: z.number().int(),
   totalUnidades: z.number().int(),
-  /** Soma de quantidade × custo dos itens que têm custo informado. */
-  valorTotal: z.number(),
+  /** Soma de quantidade × custo dos itens que têm custo informado; null para quem não pode ver (funcionário). */
+  valorTotal: z.number().nullable(),
 });
 export type CompraResumo = z.infer<typeof compraResumoSchema>;
 

@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type RouteOptions } from "fastify";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -9,7 +9,9 @@ import { sql } from "./lib/db.js";
 import { chaveDoCliente, ehProxyConfiavel } from "./lib/cliente.js";
 import { logger } from "./lib/logger.js";
 import { ErroAplicacao } from "./lib/erros.js";
+import { conferirOrigem } from "./auth/origem.js";
 import authPlugin from "./auth/plugin.js";
+import { recusarSenhaDeExemplo } from "./auth/senha-exemplo.js";
 import authRoutes from "./routes/auth.routes.js";
 import produtosRoutes from "./routes/produtos.routes.js";
 import categoriasRoutes from "./routes/categorias.routes.js";
@@ -22,16 +24,29 @@ import vendasRoutes from "./routes/vendas.routes.js";
 import comprasRoutes from "./routes/compras.routes.js";
 import type {} from "./types/fastify.js";
 
-export async function buildServer() {
+/** `aoRegistrarRota`: os testes de permissão percorrem todas as rotas, para nenhuma nova escapar da matriz. */
+export async function buildServer(aoRegistrarRota?: (rota: RouteOptions) => void) {
   const app = Fastify({ loggerInstance: logger, trustProxy: ehProxyConfiavel, bodyLimit: 1024 * 1024 }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  await app.register(helmet);
+  if (aoRegistrarRota) app.addHook("onRoute", aoRegistrarRota);
+  await app.register(helmet, {
+    // A API só devolve JSON: nada nela precisa carregar recurso nem ser mostrado em quadro.
+    contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    // Só este endereço: o domínio pai é dividido com outro sistema, que não pode ser afetado por nós.
+    strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: false },
+    referrerPolicy: { policy: "no-referrer" },
+  });
   await app.register(cors, {
     origin: (origin, cb) => cb(null, !origin || env.CORS_ORIGINS.includes(origin)),
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+    maxAge: 600,
   });
+  app.addHook("onRequest", conferirOrigem);
+  // Estoque, clientes e sessão não ficam guardados em navegador nem em proxy.
+  app.addHook("onSend", async (_request, reply) => void reply.header("cache-control", "no-store"));
   await app.register(cookie);
   await app.register(rateLimit, { max: env.RATE_LIMIT_GLOBAL_MAX, timeWindow: env.RATE_LIMIT_GLOBAL_WINDOW, keyGenerator: chaveDoCliente });
   await app.register(authPlugin);
@@ -75,6 +90,7 @@ export async function buildServer() {
 }
 
 async function main(): Promise<void> {
+  if (emProducao) await recusarSenhaDeExemplo();
   const app = await buildServer();
   const encerrar = async (): Promise<void> => {
     await app.close();

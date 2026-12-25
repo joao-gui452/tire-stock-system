@@ -21,7 +21,7 @@ export const categoriaNomeSchema = z.string().trim().min(2, "Informe o nome da c
 
 // ─── Valores dos atributos de um produto ───────────────────────────────
 /** Valor de um atributo: número, texto, ou null (= sem valor; na entrada remove o atributo). */
-export const valorAtributoSchema = z.union([z.string(), z.number(), z.null()]);
+export const valorAtributoSchema = z.union([z.string().max(200), z.number(), z.null()]);
 export type ValorAtributo = z.infer<typeof valorAtributoSchema>;
 
 /** chave do atributo → valor. Na saída (API) só aparecem as chaves que têm valor. */
@@ -33,7 +33,7 @@ const nomeProduto = z.string().trim().min(2).max(120);
 
 // ─── Auth ──────────────────────────────────────────────────────────────
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
+  email: z.string().trim().toLowerCase().max(254).email(),
   senha: z.string().min(1).max(200),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -99,7 +99,7 @@ export const produtoSchema = produtoInputSchema.extend({
   medida: z.string().nullable(),
   ativo: z.boolean(),
   saldo: z.number().int(),
-  /** Margem = (preço − custo) / preço; null se faltar preço ou custo. */
+  /** Margem = (preço − custo) / preço; null se faltar preço ou custo. Para o funcionário, custo e margem são sempre null. */
   margem: z.number().nullable(),
   /** Dados que faltam para o produto poder ser vendido/analisado. */
   pendencias: z.array(z.enum(["CUSTO", "PRECO"])),
