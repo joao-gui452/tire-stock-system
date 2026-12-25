@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import type { MargemCategoria, MargemProduto } from "@borracharia/shared";
+import { IconeSemCusto, LegendaSemCusto } from "@/components/icone-sem-custo";
 import { PopupZoom } from "@/components/popup-zoom";
 import { TabelaAnalise } from "@/components/tabela-analise";
 import { Botao, Selo } from "@/components/ui";
@@ -36,7 +38,7 @@ function CartaoIndicador({ rotulo, metrica, aoAbrir, children }: { rotulo: strin
       aria-label={`${rotulo}: ver detalhes por produto`}
       className="rounded-2xl border border-neutral-200 bg-white p-3 text-left shadow-sm transition active:scale-[0.98] active:bg-neutral-50 md:hover:border-marca"
     >
-      <p className="flex items-center justify-between text-xs text-neutral-500">{rotulo}<span aria-hidden>▸</span></p>
+      <p className="flex items-center justify-between text-xs text-neutral-500">{rotulo}<ChevronRight aria-hidden className="size-4 shrink-0" /></p>
       {children}
     </button>
   );
@@ -54,7 +56,7 @@ function Painel({ rotulo, aoAbrir, children }: { rotulo: string; aoAbrir: (orige
         aria-label={`${rotulo}: ver tabela com filtros`}
         className={cn(CLASSE_CARTAO, "block min-h-14 w-full text-left transition active:scale-[0.99] active:bg-neutral-50 md:hover:border-marca")}
       >
-        <span className="pointer-events-none absolute right-4 top-4 text-xs text-neutral-500" aria-hidden>▸</span>
+        <ChevronRight aria-hidden className="pointer-events-none absolute right-4 top-4 size-4 text-neutral-500" />
         {children}
       </button>
     </div>
@@ -94,11 +96,11 @@ function Barra({ valor, maximo, tom }: { valor: number; maximo: number; tom: str
   );
 }
 
-function LinhaMargem({ nome, linha, maximo }: { nome: string; linha: MargemCategoria | MargemProduto; maximo: number }) {
+function LinhaMargem({ nome, semCusto = false, linha, maximo }: { nome: string; semCusto?: boolean; linha: MargemCategoria | MargemProduto; maximo: number }) {
   return (
     <li className="space-y-1 py-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate font-medium">{nome}</span>
+        <span className="flex min-w-0 items-center gap-1 font-medium"><span className="truncate">{nome}</span>{semCusto ? <IconeSemCusto /> : null}</span>
         <span className="shrink-0 text-sm">
           <b className="text-emerald-700">{formatarMoeda(linha.lucro)}</b>
           <span className="text-neutral-500"> · margem {formatarPercentual(linha.margem)}</span>
@@ -213,10 +215,10 @@ export default function AnalisesPage() {
         <h2 className="font-bold">Produtos que mais dão lucro</h2>
         <ul className="divide-y">
           {produtos.map((p) => (
-            <LinhaMargem key={p.produtoId} nome={p.semCusto ? `${p.nome} ⚠` : p.nome} linha={p} maximo={maxProd} />
+            <LinhaMargem key={p.produtoId} nome={p.nome} semCusto={p.semCusto} linha={p} maximo={maxProd} />
           ))}
         </ul>
-        <p className="mt-2 text-xs text-neutral-500">⚠ tem venda sem custo cadastrado. Vendas do histórico importado usam o custo atual do produto.</p>
+        <p className="mt-2 text-xs text-neutral-500"><LegendaSemCusto>tem venda sem custo cadastrado. Vendas do histórico importado usam o custo atual do produto.</LegendaSemCusto></p>
       </Painel>
 
       <Painel rotulo="Dinheiro parado" aoAbrir={(o) => abrir({ tipo: "parados" }, o)}>
@@ -225,7 +227,7 @@ export default function AnalisesPage() {
           <Selo tom="alerta">{giro.data ? formatarMoeda(giro.data.totalCapitalParado) : "…"}</Selo>
         </div>
         <p className="text-sm text-neutral-500">Produtos com estoque que não venderam no período.</p>
-        {parados.length === 0 && giro.data ? <p className="mt-2 text-neutral-500">Nenhum produto parado. 👍</p> : null}
+        {parados.length === 0 && giro.data ? <p className="mt-2 text-neutral-500">Nenhum produto parado.</p> : null}
         <ul className="divide-y">
           {parados.map((i) => (
             <li key={i.produtoId} className="flex items-center justify-between gap-2 py-2 text-sm">
