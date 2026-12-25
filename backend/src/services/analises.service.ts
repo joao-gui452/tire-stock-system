@@ -1,4 +1,4 @@
-import type { ComprarResposta, GiroResposta, MargemResposta, Periodo, PeriodoQuery, ResumoResposta, SugestaoCompra } from "@borracharia/shared";
+import type { ComprarResposta, DescontosResposta, GiroResposta, MargemResposta, Periodo, PeriodoQuery, ResumoResposta, SugestaoCompra } from "@borracharia/shared";
 import { env } from "../config/env.js";
 import { sql } from "../lib/db.js";
 import { JANELAS_DEMANDA, JANELA_MAXIMA_DIAS } from "../analises/config.js";
@@ -191,4 +191,19 @@ export async function resumo(q: PeriodoQuery): Promise<ResumoResposta> {
     acrescimoTotal: arredondar(t.acrescimo, 2),
     topMotivosDesconto: motivos.map((m) => ({ ...m, valor: arredondar(m.valor, 2) })),
   };
+}
+
+/** Todas as linhas de venda com desconto (e o motivo) do período; o resumo só traz o top 5 de motivos. */
+export async function descontos(q: PeriodoQuery): Promise<DescontosResposta> {
+  const periodo = periodoDe(q);
+  const linhas = await sql<Array<{ vendaId: string; data: string; produtoId: string; produto: string; categoria: Categoria; motivo: string; quantidade: number; precoTabela: number; precoCobrado: number; desconto: number }>>`
+    SELECT l.venda_id, to_char((l.criado_em AT TIME ZONE ${env.APP_FUSO_HORARIO})::date, 'YYYY-MM-DD') AS data,
+           l.produto_id, p.nome AS produto, p.categoria, btrim(l.motivo_preco) AS motivo, l.quantidade,
+           l.preco_tabela, l.preco_cobrado, (l.preco_tabela - l.preco_cobrado) * l.quantidade AS desconto
+    FROM venda_linha l JOIN produto p ON p.id = l.produto_id
+    WHERE ${noPeriodo(periodo)} AND l.venda_id IS NOT NULL AND l.preco_tabela > l.preco_cobrado AND l.motivo_preco IS NOT NULL
+    ORDER BY l.criado_em DESC
+  `;
+  const itens = linhas.map((l) => ({ ...l, desconto: arredondar(l.desconto, 2) }));
+  return { periodo, totalDesconto: arredondar(itens.reduce((s, i) => s + i.desconto, 0), 2), itens };
 }

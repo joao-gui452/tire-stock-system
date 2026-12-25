@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import type { ComprarResposta, GiroResposta, MargemResposta, PeriodoQuery, ResumoResposta } from "@borracharia/shared";
+import type { ComprarResposta, DescontosResposta, GiroResposta, MargemResposta, PeriodoQuery, ResumoResposta } from "@borracharia/shared";
 import { api } from "@/lib/api-client";
 
 const CHAVE = "analises";
@@ -36,5 +36,14 @@ export function useGiro(periodo: PeriodoQuery, habilitado = true) {
     queryKey: [CHAVE, "giro", periodo],
     enabled: habilitado,
     queryFn: async () => (await api.get<GiroResposta>("/analises/giro", { params: periodo })).data,
+  });
+}
+
+/** `habilitado` só quando o popup de descontos está aberto: a lista completa não vem no resumo. */
+export function useDescontos(periodo: PeriodoQuery, habilitado = true) {
+  return useQuery({
+    queryKey: [CHAVE, "descontos", periodo],
+    enabled: habilitado,
+    queryFn: async () => (await api.get<DescontosResposta>("/analises/descontos", { params: periodo })).data,
   });
 }

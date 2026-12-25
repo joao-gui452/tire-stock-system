@@ -1,8 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
-import { comprarRespostaSchema, giroRespostaSchema, margemRespostaSchema, periodoQuerySchema, resumoRespostaSchema } from "@borracharia/shared";
+import { comprarRespostaSchema, descontosRespostaSchema, giroRespostaSchema, margemRespostaSchema, periodoQuerySchema, resumoRespostaSchema } from "@borracharia/shared";
 import { exigirDono } from "../auth/plugin.js";
-import { giro, margem, resumo, sugestoesDeCompra } from "../services/analises.service.js";
+import { descontos, giro, margem, resumo, sugestoesDeCompra } from "../services/analises.service.js";
 
 /** Só o dono: as análises expõem custo, lucro e margem. */
 export default async function analisesRoutes(app: FastifyInstance): Promise<void> {
@@ -19,4 +19,7 @@ export default async function analisesRoutes(app: FastifyInstance): Promise<void
 
   r.get("/analises/resumo", { preHandler: exigirDono, schema: { querystring: periodoQuerySchema, response: { 200: resumoRespostaSchema } } },
     async (request) => resumo(request.query));
+
+  r.get("/analises/descontos", { preHandler: exigirDono, schema: { querystring: periodoQuerySchema, response: { 200: descontosRespostaSchema } } },
+    async (request) => descontos(request.query));
 }

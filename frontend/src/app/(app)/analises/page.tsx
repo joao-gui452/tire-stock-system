@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import type { MargemCategoria, MargemProduto } from "@borracharia/shared";
 import { PopupZoom } from "@/components/popup-zoom";
 import { TabelaAnalise } from "@/components/tabela-analise";
-import { Botao, Cartao, Selo } from "@/components/ui";
-import { useGiro, useMargem, useResumo } from "@/hooks/use-analises";
+import { Botao, Selo } from "@/components/ui";
+import { TabelaCategorias, TabelaDescontos, TabelaParados } from "@/components/tabelas-paineis";
+import { useDescontos, useGiro, useMargem, useResumo } from "@/hooks/use-analises";
 import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import type { Metrica } from "@/lib/tabela-analise";
 import { dataLocalISO } from "@/lib/venda-calculos";
@@ -39,6 +40,42 @@ function CartaoIndicador({ rotulo, metrica, aoAbrir, children }: { rotulo: strin
       {children}
     </button>
   );
+}
+
+const CLASSE_CARTAO = "rounded-2xl border border-neutral-200 bg-white p-4 shadow-sm";
+
+/** Painel inteiro clicável: o popup com a tabela nasce dele (mesma affordance dos indicadores). */
+function Painel({ rotulo, aoAbrir, children }: { rotulo: string; aoAbrir: (origem: DOMRect) => void; children: React.ReactNode }) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={(e) => aoAbrir(e.currentTarget.getBoundingClientRect())}
+        aria-label={`${rotulo}: ver tabela com filtros`}
+        className={cn(CLASSE_CARTAO, "block min-h-14 w-full text-left transition active:scale-[0.99] active:bg-neutral-50 md:hover:border-marca")}
+      >
+        <span className="pointer-events-none absolute right-4 top-4 text-xs text-neutral-500" aria-hidden>▸</span>
+        {children}
+      </button>
+    </div>
+  );
+}
+
+type Detalhe =
+  | { tipo: "metrica"; metrica: Metrica }
+  | { tipo: "descontos" }
+  | { tipo: "categorias" }
+  | { tipo: "produtos" }
+  | { tipo: "parados" };
+
+function tituloDoDetalhe(d: Detalhe): string {
+  switch (d.tipo) {
+    case "metrica": return TITULO_METRICA[d.metrica];
+    case "descontos": return "Descontos dados";
+    case "categorias": return "Lucro por categoria";
+    case "produtos": return "Produtos que mais dão lucro";
+    case "parados": return "Dinheiro parado";
+  }
 }
 
 function dataHaDias(dias: number): string {
@@ -83,20 +120,40 @@ export default function AnalisesPage() {
   const valido = de !== "" && ate !== "" && de <= ate;
   const periodo = useMemo(() => (valido ? { de, ate } : {}), [valido, de, ate]);
 
-  const [detalhe, setDetalhe] = useState<{ metrica: Metrica; origem: DOMRect } | null>(null);
+  const [detalhe, setDetalhe] = useState<{ conteudo: Detalhe; origem: DOMRect } | null>(null);
 
   const resumo = useResumo(periodo, dono);
   const margem = useMargem(periodo, dono);
   const giro = useGiro(periodo, dono);
+  const descontos = useDescontos(periodo, dono && detalhe?.conteudo.tipo === "descontos");
 
   if (!dono) return <p className="py-8 text-center text-neutral-500">Apenas o dono vê as análises.</p>;
 
   const r = resumo.data;
-  const abrir = (metrica: Metrica, origem: DOMRect) => setDetalhe({ metrica, origem });
+  const abrir = (conteudo: Detalhe, origem: DOMRect) => setDetalhe({ conteudo, origem });
+  const produtosPorCategoria: Record<string, number> = {};
+  for (const p of margem.data?.porProduto ?? []) produtosPorCategoria[p.categoria] = (produtosPorCategoria[p.categoria] ?? 0) + 1;
   const maxCat = Math.max(0, ...(margem.data?.porCategoria ?? []).map((c) => c.lucro));
   const produtos = (margem.data?.porProduto ?? []).slice(0, TOP_PRODUTOS);
   const maxProd = Math.max(0, ...produtos.map((p) => p.lucro));
   const parados = (giro.data?.itens ?? []).filter((i) => i.parado).slice(0, TOP_PARADOS);
+
+  const carregando = (erro: boolean) => <p className="p-6 text-center text-neutral-500">{erro ? "Não foi possível carregar a tabela." : "Carregando…"}</p>;
+  const conteudoDoDetalhe = (d: Detalhe) => {
+    switch (d.tipo) {
+      case "metrica":
+      case "produtos":
+        return margem.data
+          ? <TabelaAnalise produtos={margem.data.porProduto} metrica={d.tipo === "produtos" ? "lucro" : d.metrica} />
+          : carregando(margem.isError);
+      case "categorias":
+        return margem.data ? <TabelaCategorias categorias={margem.data.porCategoria} produtosPorCategoria={produtosPorCategoria} /> : carregando(margem.isError);
+      case "descontos":
+        return descontos.data ? <TabelaDescontos linhas={descontos.data.itens} /> : carregando(descontos.isError);
+      case "parados":
+        return giro.data ? <TabelaParados itens={giro.data.itens} /> : carregando(giro.isError);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -117,15 +174,15 @@ export default function AnalisesPage() {
       {resumo.isError || margem.isError || giro.isError ? <p className="text-red-600">Não foi possível carregar todas as análises.</p> : null}
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-        <CartaoIndicador rotulo="Faturamento" metrica="faturamento" aoAbrir={abrir}><p className="text-xl font-extrabold">{r ? formatarMoeda(r.faturamento) : "…"}</p></CartaoIndicador>
-        <CartaoIndicador rotulo="Lucro" metrica="lucro" aoAbrir={abrir}><p className="text-xl font-extrabold text-emerald-700">{r ? formatarMoeda(r.lucro) : "…"}</p></CartaoIndicador>
-        <CartaoIndicador rotulo="Margem" metrica="margem" aoAbrir={abrir}><p className="text-xl font-extrabold">{r ? formatarPercentual(r.margem) : "…"}</p></CartaoIndicador>
-        <CartaoIndicador rotulo="Vendas · ticket médio" metrica="vendas" aoAbrir={abrir}><p className="text-xl font-extrabold">{r ? `${r.vendas} · ${formatarMoeda(r.ticketMedio)}` : "…"}</p></CartaoIndicador>
+        <CartaoIndicador rotulo="Faturamento" metrica="faturamento" aoAbrir={(m, o) => abrir({ tipo: "metrica", metrica: m }, o)}><p className="text-xl font-extrabold">{r ? formatarMoeda(r.faturamento) : "…"}</p></CartaoIndicador>
+        <CartaoIndicador rotulo="Lucro" metrica="lucro" aoAbrir={(m, o) => abrir({ tipo: "metrica", metrica: m }, o)}><p className="text-xl font-extrabold text-emerald-700">{r ? formatarMoeda(r.lucro) : "…"}</p></CartaoIndicador>
+        <CartaoIndicador rotulo="Margem" metrica="margem" aoAbrir={(m, o) => abrir({ tipo: "metrica", metrica: m }, o)}><p className="text-xl font-extrabold">{r ? formatarPercentual(r.margem) : "…"}</p></CartaoIndicador>
+        <CartaoIndicador rotulo="Vendas · ticket médio" metrica="vendas" aoAbrir={(m, o) => abrir({ tipo: "metrica", metrica: m }, o)}><p className="text-xl font-extrabold">{r ? `${r.vendas} · ${formatarMoeda(r.ticketMedio)}` : "…"}</p></CartaoIndicador>
       </div>
-      <p className="text-xs text-neutral-500">Toque em um indicador para ver a tabela por produto, com filtros.</p>
+      <p className="text-xs text-neutral-500">Toque em um indicador ou painel para ver a tabela com filtros.</p>
 
       {r ? (
-        <Cartao>
+        <Painel rotulo="Descontos dados" aoAbrir={(o) => abrir({ tipo: "descontos" }, o)}>
           <h2 className="font-bold">Descontos dados</h2>
           <p className="text-2xl font-extrabold text-red-700">{formatarMoeda(r.descontoTotal)}</p>
           {r.acrescimoTotal > 0 ? <p className="text-sm text-neutral-500">Acréscimos: {formatarMoeda(r.acrescimoTotal)}</p> : null}
@@ -140,19 +197,19 @@ export default function AnalisesPage() {
             </ul>
           )}
           {r.vendasCanceladas > 0 ? <p className="mt-2 text-xs text-neutral-500">{r.vendasCanceladas} venda(s) cancelada(s) no período (fora dos totais).</p> : null}
-        </Cartao>
+        </Painel>
       ) : null}
 
-      <Cartao>
+      <Painel rotulo="Lucro por categoria" aoAbrir={(o) => abrir({ tipo: "categorias" }, o)}>
         <h2 className="font-bold">Lucro por categoria</h2>
         {margem.isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
         {margem.data && margem.data.porCategoria.length === 0 ? <p className="text-neutral-500">Sem vendas no período.</p> : null}
         <ul className="divide-y">
           {margem.data?.porCategoria.map((c) => <LinhaMargem key={c.categoria} nome={c.categoria} linha={c} maximo={maxCat} />)}
         </ul>
-      </Cartao>
+      </Painel>
 
-      <Cartao>
+      <Painel rotulo="Produtos que mais dão lucro" aoAbrir={(o) => abrir({ tipo: "produtos" }, o)}>
         <h2 className="font-bold">Produtos que mais dão lucro</h2>
         <ul className="divide-y">
           {produtos.map((p) => (
@@ -160,10 +217,10 @@ export default function AnalisesPage() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-neutral-500">⚠ tem venda sem custo cadastrado. Vendas do histórico importado usam o custo atual do produto.</p>
-      </Cartao>
+      </Painel>
 
-      <Cartao>
-        <div className="flex items-center justify-between gap-2">
+      <Painel rotulo="Dinheiro parado" aoAbrir={(o) => abrir({ tipo: "parados" }, o)}>
+        <div className="flex items-center justify-between gap-2 pr-5">
           <h2 className="font-bold">Dinheiro parado</h2>
           <Selo tom="alerta">{giro.data ? formatarMoeda(giro.data.totalCapitalParado) : "…"}</Selo>
         </div>
@@ -177,20 +234,16 @@ export default function AnalisesPage() {
             </li>
           ))}
         </ul>
-      </Cartao>
-    
+      </Painel>
+
       {detalhe ? (
         <PopupZoom
           origem={detalhe.origem}
-          titulo={TITULO_METRICA[detalhe.metrica]}
+          titulo={tituloDoDetalhe(detalhe.conteudo)}
           subtitulo={`Período: ${de.split("-").reverse().join("/")} a ${ate.split("-").reverse().join("/")}`}
           onFechado={() => setDetalhe(null)}
         >
-          {margem.data ? (
-            <TabelaAnalise produtos={margem.data.porProduto} metrica={detalhe.metrica} />
-          ) : (
-            <p className="p-6 text-center text-neutral-500">{margem.isError ? "Não foi possível carregar a tabela." : "Carregando…"}</p>
-          )}
+          {conteudoDoDetalhe(detalhe.conteudo)}
         </PopupZoom>
       ) : null}
     </div>
