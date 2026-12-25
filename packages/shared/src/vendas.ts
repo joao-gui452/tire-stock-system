@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada } from "./limites.js";
 import { motivoSchema } from "./schemas.js";
 
 const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
@@ -21,7 +22,7 @@ export const vendaInputSchema = z.object({
   clienteId: z.string().uuid().nullable().default(null),
   /** Legado: nome livre, usado só quando não há `clienteId`. */
   clienteNome: z.string().trim().min(2).max(120).nullable().default(null),
-  itens: z.array(vendaItemInputSchema).min(1).max(100),
+  itens: listaLimitada(vendaItemInputSchema, { min: 1, max: 100 }),
 });
 export type VendaInput = z.infer<typeof vendaInputSchema>;
 
@@ -34,7 +35,7 @@ export const vendaItemSchema = z.object({
   quantidade: z.number().int(),
   precoTabela: z.number().nullable(),
   precoCobrado: z.number(),
-  /** Custo congelado no momento da venda (null se o produto não tinha custo). */
+  /** Custo congelado no momento da venda (null se o produto não tinha custo ou se quem pede não pode ver). */
   custo: z.number().nullable(),
   motivoPreco: z.string().nullable(),
 });
@@ -49,8 +50,8 @@ export const vendaSchema = z.object({
   usuarioNome: z.string().nullable(),
   criadoEm: z.string(),
   total: z.number(),
-  /** Soma de (cobrado − custo) × qtd dos itens com custo conhecido. */
-  lucro: z.number(),
+  /** Soma de (cobrado − custo) × qtd dos itens com custo conhecido; null para quem não pode ver (funcionário). */
+  lucro: z.number().nullable(),
   /** Quantos itens ficaram sem custo (lucro subestimado). */
   itensSemCusto: z.number().int(),
   canceladaEm: z.string().nullable(),

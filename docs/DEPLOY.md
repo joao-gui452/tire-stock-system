@@ -11,8 +11,9 @@ navegador --https--> Cloudflare --túnel--> Traefik (já existe na VPS) --> site
 
 - **Traefik** é o porteiro: olha o domínio pedido e entrega ao container certo. É o mesmo da Sirius.
 - **O HTTPS fica na Cloudflare**, como na Sirius. O nosso sistema não cuida de certificado.
-- **O Postgres não abre porta nenhuma**: só a API e os scripts de operação chegam nele.
-- São dois endereços: um do site e um da API. Os dois precisam ser do **mesmo domínio** (`app.meudominio.com.br` e `api.meudominio.com.br`), senão o navegador não guarda o login.
+- **O Postgres não abre porta nenhuma**: só a API e os scripts de operação chegam nele. A API usa um usuário limitado, que não apaga tabela nem altera o livro de estoque.
+- São dois endereços: `borracharia.siriusoftware.com.br` (site) e `api-borracharia.siriusoftware.com.br` (API). Os dois precisam ser do **mesmo domínio**, senão o navegador não guarda o login.
+- **O domínio é dividido com a Sirius.** Por isso o cookie de login só vale no endereço da API, e a API só aceita pedido vindo do endereço do site. Um problema na Sirius não dá acesso aqui, nem o contrário.
 
 Estes nomes são só nossos e não batem com os da Sirius:
 
@@ -26,8 +27,8 @@ Estes nomes são só nossos e não batem com os da Sirius:
 
 ## 1. O que decidir antes
 
-1. **Domínio.** Um `.com.br` se compra no registro.br. Use subdomínios de um nível só (`app.` e `api.`): o certificado gratuito da Cloudflare não cobre `api.loja.meudominio.com.br`.
-2. **Conta da Cloudflare.** O domínio precisa estar na **mesma conta** em que está o túnel da VPS (a da Sirius), porque o túnel só atende domínios da própria conta. Se outra pessoa administra essa conta ou a VPS, combine com ela antes.
+1. **Endereços.** O guia usa os dois subdomínios da Sirius acima. Se um dia usar outro domínio, mantenha um nível só (`api-loja.`, e não `api.loja.`): o certificado gratuito da Cloudflare não cobre dois.
+2. **Conta da Cloudflare.** Os registros vão na conta em que está o túnel da VPS (a da Sirius). Se outra pessoa administra essa conta ou a VPS, combine com ela antes.
 3. **Onde guardar os backups fora da VPS.** É opcional para começar, mas sem isso um defeito no disco da VPS leva tudo.
 
 ## 2. Conferir a VPS
@@ -73,7 +74,7 @@ cd /opt/services/borracharia
 cp .env.production.example .env && chmod 600 .env
 ```
 
-Gere três segredos, rodando este comando três vezes:
+Gere quatro segredos, rodando este comando quatro vezes:
 
 ```bash
 openssl rand -hex 32
@@ -86,8 +87,11 @@ Abra o arquivo (`nano .env`) e preencha:
 | `SITE_HOST` e `API_HOST` | os dois endereços, sem `https://` |
 | `PROXIES_CONFIAVEIS` | a faixa anotada na seção 2 |
 | `POSTGRES_PASSWORD` | primeiro segredo |
-| `JWT_ACCESS_SECRET` | segundo segredo |
-| `JWT_REFRESH_SECRET` | terceiro segredo |
+| `DB_API_PASSWORD` | segundo segredo |
+| `JWT_ACCESS_SECRET` | terceiro segredo |
+| `JWT_REFRESH_SECRET` | quarto segredo |
+
+São quatro valores **diferentes**. A API se recusa a subir com segredo de exemplo, repetido ou fraco, e diz qual variável corrigir.
 
 Guarde uma cópia do `.env` no seu gerenciador de senhas. Ele não vai para o git.
 
@@ -143,8 +147,11 @@ Ele mostra a quantidade de produtos, movimentos, vendas e clientes. Compare com 
 
 ```bash
 nano .env                # mude para POSTGRES_DB=borracharia_dados
+scripts/ops/trocar-senha.sh dono@borracharia.local "Senha definitiva de produção"
 docker compose up -d
 ```
+
+A troca de senha vem **antes** do `up`: enquanto alguém usar a senha de exemplo, a API não sobe. A senha nova precisa de 12 caracteres ou mais; uma frase curta é fácil de lembrar.
 
 Daqui em diante lance tudo na VPS: o que for lançado no PC depois do `pg_dump` não vai junto. Apague os dois arquivos `borracharia-inicial.dump` (PC e VPS) quando tudo estiver conferido; eles têm dados de clientes.
 
@@ -158,13 +165,13 @@ docker compose run --rm borracharia-seed
 
 Depois apague a senha do `.env`.
 
-### Trocar a senha do dono (obrigatório na opção A)
+### Trocar a senha de alguém
 
 ```bash
-scripts/ops/trocar-senha.sh dono@borracharia.local "Senha definitiva de produção"
+scripts/ops/trocar-senha.sh EMAIL "Motivo da troca"
 ```
 
-A senha é digitada na hora e não aparece na tela. A troca encerra as sessões abertas e fica na auditoria.
+A senha é digitada na hora e não aparece na tela. A troca derruba na hora todas as sessões da pessoa e fica na auditoria.
 
 Veja se existe mais algum usuário que veio do PC. Se existir, troque a senha dele também:
 
@@ -174,18 +181,27 @@ docker compose exec borracharia-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES
 
 ## 6. Abrir para a internet (DNS)
 
-1. Coloque o domínio na Cloudflare (Add a site) e, no registro.br, troque os servidores DNS pelos que ela indicar. Pode levar algumas horas.
-2. Descubra o identificador do túnel, na VPS: `cloudflared tunnel list`
-3. No painel da Cloudflare, em DNS, crie dois registros:
+### Antes de ligar: segurança
+
+- [ ] A senha do dono foi trocada, e na lista de usuários (seção 5) não sobra ninguém que você não conheça.
+- [ ] `SEED_DONO_SENHA` está vazia no `.env`, e `ls -l .env` mostra `-rw-------`.
+- [ ] `docker compose ps` mostra os três containers `healthy` e nenhum com porta publicada (nada como `0.0.0.0:5432`).
+- [ ] **A VPS só recebe visita pelo túnel.** Do seu PC, fora da rede da VPS, rode `curl -m 5 http://IP-DA-VPS/`: tem que dar erro de conexão. Se responder, alguém pode falar direto com o Traefik e fingir ser outro IP, burlando o limite de tentativas. Feche as portas 80 e 443 no firewall do provedor, combinando com quem cuida da Sirius.
+- [ ] O backup e o teste de restauração da seção 7 já rodaram uma vez.
+
+O domínio é da Sirius também: **não mude configurações gerais do domínio** na Cloudflare (Always Use HTTPS, HSTS, Rocket Loader, regras para `*`). Elas valem para os dois sistemas. Se a Sirius já usa "Always Use HTTPS", ótimo; o Rocket Loader, ligado, quebra o nosso site.
+
+### Criar os endereços
+
+1. Descubra o identificador do túnel, na VPS: `cloudflared tunnel list`
+2. No painel da Cloudflare, em DNS, crie dois registros:
 
 | Tipo | Nome | Destino | Proxy |
 |---|---|---|---|
-| CNAME | `app` | `ID-DO-TUNEL.cfargotunnel.com` | ligado |
-| CNAME | `api` | `ID-DO-TUNEL.cfargotunnel.com` | ligado |
+| CNAME | `borracharia` | `ID-DO-TUNEL.cfargotunnel.com` | ligado |
+| CNAME | `api-borracharia` | `ID-DO-TUNEL.cfargotunnel.com` | ligado |
 
 O túnel da VPS entrega qualquer endereço ao Traefik, segundo a documentação da Sirius. Se os testes da seção 4 passaram e o site público der erro 404, é essa regra que precisa ser conferida.
-
-4. Ligue "Always Use HTTPS" em SSL/TLS > Edge Certificates.
 
 Teste no navegador:
 
@@ -211,7 +227,13 @@ Agende com `crontab -e` (o usuário precisa conseguir rodar `docker`):
 45 2 * * 0 /opt/services/borracharia/scripts/ops/restaurar-postgres.sh --teste >> /backup/borracharia/backup.log 2>&1
 ```
 
-Não há aviso automático de falha. Olhe `tail /backup/borracharia/backup.log` de vez em quando e procure por `ERRO`.
+**Aviso de falha no celular (opcional, grátis).** Instale o app `ntfy`, assine um tópico com nome impossível de adivinhar (`openssl rand -hex 12` serve) e ponha no `.env`:
+
+```
+AVISO_FALHA_URL=https://ntfy.sh/borracharia-NOME_ALEATORIO
+```
+
+Você recebe uma mensagem quando o backup ou o teste de domingo falhar. Ela não leva dado nenhum da loja. Para testar: `BACKUP_REMOTO=teste:x scripts/ops/backup-postgres.sh`, que falha de propósito depois de fazer o backup local. O aviso só chega se o script rodar: se a VPS estiver desligada, ninguém avisa. Uma vez por mês, olhe `tail /backup/borracharia/backup.log`.
 
 **Cópia fora da VPS.** Instale o `rclone`, rode `rclone config` e crie um destino numa conta sua, não na da Sirius. Prefira um destino do tipo *crypt*, que guarda os arquivos criptografados. Depois preencha no `.env`, por exemplo `BACKUP_REMOTO=meudrive:borracharia-backups`, e rode o backup de novo para conferir.
 
@@ -291,6 +313,10 @@ docker stats --no-stream                            # memória de cada container
 | Sintoma | Causa provável |
 |---|---|
 | `defina no .env` | falta preencher a variável citada |
+| `A API não vai subir: ... senha de exemplo` nos logs | troque a senha com `scripts/ops/trocar-senha.sh` |
+| "Muitas tentativas" para uma pessoa só | 10 senhas erradas na conta dela em 15 minutos; espera 15 minutos ou use o aparelho em que ela já entrou |
+| Migration termina com `DB_API_PASSWORD: ...` | senha do usuário limitado vazia, curta ou com símbolo: use `openssl rand -hex 32` |
+| `exec ... operation not permitted` ao subir **no PC** | Docker instalado por snap: `SEM_NOVOS_PRIVILEGIOS=false` no `.env` do PC, nunca na VPS |
 | Site abre, mas não entra e o navegador fala em CORS | `SITE_HOST` diferente do endereço usado |
 | Site chama o endereço errado da API | o domínio mudou sem novo `deploy.sh` |
 | Entra, mas sai ao recarregar a página | site e API em domínios diferentes, ou acesso sem https |
@@ -299,3 +325,10 @@ docker stats --no-stream                            # memória de cada container
 | `Bad Gateway` depois de reiniciar a VPS | container fora da rede do Traefik: `docker compose up -d --force-recreate borracharia-api borracharia-web` |
 
 O vigia automático da Sirius (`watchdog.sh`) não acompanha os nossos containers. Eles voltam sozinhos após reiniciar a VPS, mas ninguém avisa se um deles parar.
+
+## 12. Sobre a segurança
+
+- **Trocar segredos.** `DB_API_PASSWORD` e os `JWT_*` podem ser trocados no `.env` seguidos de `docker compose up -d`; trocar os `JWT_*` faz todo mundo entrar de novo. `POSTGRES_PASSWORD` só vale na criação do banco: mudar depois exige trocar também dentro do Postgres.
+- **Alguém saiu da loja ou perdeu o celular.** Ainda não há tela para isso. Trocar a senha da pessoa derruba todos os acessos dela na hora.
+- **O que o funcionário não vê:** custo, margem, lucro, análises e notas fiscais. Isso é cortado na API, não só na tela.
+- **Ensaio no PC com Docker do snap.** Ele não aceita `no-new-privileges` nem consegue parar containers (`permission denied`). O primeiro se resolve com `SEM_NOVOS_PRIVILEGIOS=false`; o segundo, só trocando o Docker do snap pelo oficial.

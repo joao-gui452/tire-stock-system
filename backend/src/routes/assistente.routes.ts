@@ -53,7 +53,7 @@ export default async function assistenteRoutes(app: FastifyInstance, opcoes: Opc
   const ia = opcoes.ia === undefined ? iaConfigurada() : opcoes.ia;
   const idParams = z.object({ id: z.string().uuid() });
 
-  r.get("/assistente/status", { preHandler: exigirUsuario, schema: { response: { 200: assistenteStatusSchema } } }, async () => ({
+  r.get("/assistente/status", { preParsing: exigirUsuario, schema: { response: { 200: assistenteStatusSchema } } }, async () => ({
     ativo: ia !== null,
     motivo: ia === null ? MOTIVO_INATIVO : null,
     gastoHojeUsd: await consumoPostgres.gastoHojeUsd(),
@@ -63,7 +63,7 @@ export default async function assistenteRoutes(app: FastifyInstance, opcoes: Opc
   r.post(
     "/assistente/mensagens",
     {
-      preHandler: exigirUsuario,
+      preParsing: exigirUsuario,
       config: { rateLimit: { max: env.ASSISTENTE_RATE_MAX, timeWindow: env.ASSISTENTE_RATE_WINDOW, keyGenerator: chaveRateLimit } },
       bodyLimit: 12 * 1024 * 1024, // foto em base64
       schema: { body: mensagemInputSchema, response: { 200: mensagemRespostaSchema } },
@@ -74,14 +74,14 @@ export default async function assistenteRoutes(app: FastifyInstance, opcoes: Opc
     },
   );
 
-  r.get("/assistente/resumo-diario", { preHandler: exigirUsuario, schema: { response: { 200: resumoDiarioSchema } } }, async (request) =>
+  r.get("/assistente/resumo-diario", { preParsing: exigirUsuario, schema: { response: { 200: resumoDiarioSchema } } }, async (request) =>
     gerarResumoDiario(depsResumo(ia), usuarioDe(request)),
   );
 
   r.get(
     "/assistente/conversas/:id/mensagens",
     {
-      preHandler: exigirUsuario,
+      preParsing: exigirUsuario,
       schema: { params: idParams, response: { 200: z.array(z.object({ papel: z.enum(["user", "assistant"]), texto: z.string() })) } },
     },
     async (request) => {
@@ -93,7 +93,7 @@ export default async function assistenteRoutes(app: FastifyInstance, opcoes: Opc
   r.get(
     "/assistente/propostas",
     {
-      preHandler: exigirUsuario,
+      preParsing: exigirUsuario,
       schema: {
         querystring: z.object({ status: z.enum(STATUS_PROPOSTA).optional(), conversaId: z.string().uuid().optional() }),
         response: { 200: z.array(propostaSchema) },
@@ -102,11 +102,11 @@ export default async function assistenteRoutes(app: FastifyInstance, opcoes: Opc
     async (request) => listarPropostas(usuarioDe(request), request.query.status, request.query.conversaId),
   );
 
-  r.post("/assistente/propostas/:id/confirmar", { preHandler: exigirUsuario, schema: { params: idParams, response: { 200: propostaSchema } } }, async (request) =>
+  r.post("/assistente/propostas/:id/confirmar", { preParsing: exigirUsuario, schema: { params: idParams, response: { 200: propostaSchema } } }, async (request) =>
     confirmarProposta(request.params.id, usuarioDe(request)),
   );
 
-  r.post("/assistente/propostas/:id/recusar", { preHandler: exigirUsuario, schema: { params: idParams, response: { 200: propostaSchema } } }, async (request) =>
+  r.post("/assistente/propostas/:id/recusar", { preParsing: exigirUsuario, schema: { params: idParams, response: { 200: propostaSchema } } }, async (request) =>
     recusarProposta(request.params.id, usuarioDe(request)),
   );
 }

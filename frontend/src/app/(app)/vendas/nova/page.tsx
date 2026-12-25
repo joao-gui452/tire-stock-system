@@ -15,6 +15,7 @@ import { useCriarVenda } from "@/hooks/use-vendas";
 import { mensagemDeErro } from "@/lib/api-client";
 import { formatarMoeda } from "@/lib/utils";
 import { precoDifereDaTabela, resumirCarrinho, rotuloVariacao, variacaoPreco } from "@/lib/venda-calculos";
+import { useAuthStore } from "@/store/auth-store";
 
 const MAX_RESULTADOS = 12;
 
@@ -52,6 +53,7 @@ function paraItem(p: Produto): ItemForm {
 export default function NovaVendaPage() {
   const router = useRouter();
   const criar = useCriarVenda();
+  const ehDono = useAuthStore((s) => s.usuario?.papel === "DONO");
   const [busca, setBusca] = useState("");
   const [cliente, setCliente] = useState<ClienteEscolhido | null>(null);
   const termo = busca.trim();
@@ -208,7 +210,7 @@ export default function NovaVendaPage() {
                   </div>
                 ) : null}
 
-                {item.custo === null ? <Selo tom="alerta">Sem custo cadastrado: lucro não conta este item</Selo> : null}
+                {ehDono && item.custo === null ? <Selo tom="alerta">Sem custo cadastrado: lucro não conta este item</Selo> : null}
                 <p className="text-right text-sm text-neutral-600">Subtotal <b className="text-neutral-900">{formatarMoeda(preco * (Number.isFinite(item.quantidade) ? item.quantidade : 0))}</b></p>
               </Cartao>
             );
@@ -227,11 +229,11 @@ export default function NovaVendaPage() {
             <p className="text-xs text-neutral-500">Total</p>
             <p className="text-3xl font-extrabold leading-none">{formatarMoeda(resumo.total)}</p>
           </div>
-          <div className="text-right text-sm">
+          {ehDono ? <div className="text-right text-sm">
             <p className="text-neutral-500">Lucro estimado</p>
             <p className="font-bold text-emerald-700">{formatarMoeda(resumo.lucro)}</p>
             {resumo.itensSemCusto > 0 ? <p className="text-xs text-amber-700">{resumo.itensSemCusto} item(ns) sem custo</p> : null}
-          </div>
+          </div> : null}
         </div>
         <Botao type="submit" className="min-h-14 w-full text-lg" disabled={isSubmitting || fields.length === 0}>
           {isSubmitting ? "Finalizando…" : "Finalizar venda"}

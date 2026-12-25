@@ -57,9 +57,9 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
           <div className="text-right"><p className="text-3xl font-extrabold leading-none">{produto.saldo}</p><p className="text-xs text-neutral-500">mín. {produto.estoqueMinimo}</p></div>
         </div>
         <dl className="mt-3 grid grid-cols-3 gap-2 text-sm">
-          <div><dt className="text-neutral-500">Custo</dt><dd className="font-semibold">{formatarMoeda(produto.custo)}</dd></div>
+          {ehDono ? <div><dt className="text-neutral-500">Custo</dt><dd className="font-semibold">{formatarMoeda(produto.custo)}</dd></div> : null}
           <div><dt className="text-neutral-500">Preço</dt><dd className="font-semibold">{formatarMoeda(produto.precoTabela)}</dd></div>
-          <div><dt className="text-neutral-500">Margem</dt><dd className="font-semibold">{formatarPercentual(produto.margem)}</dd></div>
+          {ehDono ? <div><dt className="text-neutral-500">Margem</dt><dd className="font-semibold">{formatarPercentual(produto.margem)}</dd></div> : null}
         </dl>
         {atributos.length > 0 || produto.medida ? (
           <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-neutral-200 pt-3 text-sm">

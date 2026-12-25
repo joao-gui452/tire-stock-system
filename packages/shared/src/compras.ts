@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada } from "./limites.js";
 import { motivoSchema } from "./schemas.js";
 
 const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
@@ -55,7 +56,7 @@ export const compraConfirmarSchema = z
     motivo: motivoSchema,
     fornecedorId: z.string().uuid().nullable().default(null),
     textoOriginal: z.string().max(5000).nullable().default(null),
-    itens: z.array(compraItemInputSchema).min(1).max(200),
+    itens: listaLimitada(compraItemInputSchema, { min: 1, max: 200 }),
   })
   .refine((v) => new Set(v.itens.map((i) => i.produtoId)).size === v.itens.length, {
     message: "Há produtos repetidos na lista: junte as quantidades",
@@ -82,8 +83,8 @@ export const compraResumoSchema = z.object({
   motivo: z.string(),
   qtdItens: z.number().int(),
   totalUnidades: z.number().int(),
-  /** Soma de quantidade × custo dos itens que têm custo informado. */
-  valorTotal: z.number(),
+  /** Soma de quantidade × custo dos itens que têm custo informado; null para quem não pode ver (funcionário). */
+  valorTotal: z.number().nullable(),
 });
 export type CompraResumo = z.infer<typeof compraResumoSchema>;
 

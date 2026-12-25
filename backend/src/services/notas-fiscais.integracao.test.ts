@@ -25,11 +25,11 @@ describe.skipIf(!temBanco)("entrada por nota fiscal com banco real", () => {
   });
   beforeEach(async () => {
     await sql`TRUNCATE auditoria, produto_fornecedor_apelido, nota_fiscal_item, nota_fiscal, compra_item, compra, movimento_estoque, venda_item, venda, produto, fornecedor, usuario RESTART IDENTITY CASCADE`;
-    const { assinarAcesso } = await import("../auth/jwt.js");
+    const { signAcessoParaTeste } = await import("../assistente/teste-auth.js");
     const criar = async (nome: string, papel: "DONO" | "FUNCIONARIO") => {
       const [u] = await sql<{ id: string }[]>`INSERT INTO usuario (nome, email, senha_hash, papel) VALUES (${nome}, ${`${papel.toLowerCase()}@teste.local`}, 'x', ${papel}) RETURNING id`;
       if (!u) throw new Error("sem usuário");
-      return { id: u.id, token: assinarAcesso({ sub: u.id, nome, papel }) };
+      return { id: u.id, token: signAcessoParaTeste(u.id, papel, nome) };
     };
     const d = await criar("Dono", "DONO");
     dono = { id: d.id, papel: "DONO" };

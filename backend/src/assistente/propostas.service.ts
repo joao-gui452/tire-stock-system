@@ -8,6 +8,7 @@ import {
   type Proposta,
   type TipoProposta,
 } from "@borracharia/shared";
+import { exigirSemCusto } from "../auth/visao.js";
 import { sql } from "../lib/db.js";
 import { ErroConflito, ErroNaoEncontrado, ErroProibido } from "../lib/erros.js";
 import { logger } from "../lib/logger.js";
@@ -94,6 +95,7 @@ export async function descreverProposta(payload: PayloadProposta): Promise<{ tit
 export async function criarProposta(payloadBruto: PayloadProposta, usuario: UsuarioIA, conversaId: string | null): Promise<Proposta> {
   const payload = payloadPropostaSchema.parse(payloadBruto);
   if (!papelPodeConfirmar(payload.tipo, usuario.papel)) throw new ErroProibido("Apenas o dono pode propor esta alteração");
+  if (payload.tipo === "LANCAR_COMPRA") exigirSemCusto(usuario, payload.itens);
   const { titulo, resumo } = await descreverProposta(payload);
   const [l] = await sql<LinhaProposta[]>`
     INSERT INTO proposta_ia (conversa_id, usuario_id, tipo, titulo, resumo, payload)
@@ -128,6 +130,7 @@ async function executar(payload: PayloadProposta, usuario: UsuarioIA): Promise<v
   const motivo = motivoComOrigem(payload.motivo);
   switch (payload.tipo) {
     case "LANCAR_COMPRA":
+      exigirSemCusto(usuario, payload.itens);
       await confirmarCompra(
         compraConfirmarSchema.parse({ motivo, fornecedorId: payload.fornecedorId, textoOriginal: null, itens: payload.itens }),
         { id: usuario.id, papel: usuario.papel },

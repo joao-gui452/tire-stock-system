@@ -1,6 +1,7 @@
 import { cnpjValido, normalizarCnpj } from "@borracharia/shared";
 import { z } from "zod";
 import { lerRede } from "../lib/ip-cliente.js";
+import { problemasDeProducao } from "./exemplos.js";
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -8,6 +9,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
 
   JWT_ACCESS_SECRET: z.string().min(32, "JWT_ACCESS_SECRET deve ter ao menos 32 chars"),
+  // Assina o cookie de "aparelho conhecido" (auth/limite-login.ts). O token de sessão em si é aleatório.
   JWT_REFRESH_SECRET: z.string().min(32, "JWT_REFRESH_SECRET deve ter ao menos 32 chars"),
   JWT_ACCESS_TTL: z.string().default("15m"),
   REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(7),
@@ -39,12 +41,17 @@ const envSchema = z.object({
   CORS_ORIGINS: z
     .string()
     .default("http://localhost:3000")
-    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean))
+    // A comparação é exata: "*", caminho ou barra no fim nunca casariam com o que o navegador envia.
+    .refine((v) => v.every((o) => URL.canParse(o) && new URL(o).origin === o), "use só origens completas, sem barra no fim (ex.: https://site.exemplo.com.br)"),
 
   RATE_LIMIT_GLOBAL_MAX: z.coerce.number().int().positive().default(300),
   RATE_LIMIT_GLOBAL_WINDOW: z.string().default("1 minute"),
   RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().positive().default(5),
   RATE_LIMIT_LOGIN_WINDOW: z.string().default("1 minute"),
+  // Senhas erradas por CONTA, somando todos os IPs. Aparelho que já entrou tem contagem própria.
+  LOGIN_CONTA_MAX_FALHAS: z.coerce.number().int().positive().default(10),
+  LOGIN_CONTA_JANELA_MINUTOS: z.coerce.number().int().positive().max(1440).default(15),
 
   // Proxies na frente da API (IP ou CIDR, separados por vírgula). Vazio = conexão direta: nenhum
   // cabeçalho de IP é aceito. Só quem está nesta lista pode dizer qual é o IP do cliente.
@@ -67,6 +74,8 @@ const envSchema = z.object({
 }).refine((e) => !e.CABECALHO_IP_CLIENTE || e.PROXIES_CONFIAVEIS.length > 0, {
   path: ["CABECALHO_IP_CLIENTE"],
   message: "exige PROXIES_CONFIAVEIS: sem proxy confiável o cabeçalho poderia ser forjado",
+}).superRefine((e, ctx) => {
+  for (const p of problemasDeProducao(e)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [p.variavel], message: p.mensagem });
 });
 
 const resultado = envSchema.safeParse(process.env);

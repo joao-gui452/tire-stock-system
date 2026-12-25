@@ -8,6 +8,8 @@ const payloadSchema = z.object({
   sub: z.string().uuid(),
   papel: z.enum(PAPEIS),
   nome: z.string(),
+  /** Ver `marcaDaSenha`. */
+  marca: z.string(),
 });
 export type PayloadAcesso = z.infer<typeof payloadSchema>;
 

@@ -1,4 +1,4 @@
-import Fastify from "fastify";
+import Fastify, { type RouteOptions } from "fastify";
 import cookie from "@fastify/cookie";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
@@ -9,7 +9,9 @@ import { sql } from "./lib/db.js";
 import { chaveDoCliente, ehProxyConfiavel } from "./lib/cliente.js";
 import { logger } from "./lib/logger.js";
 import { ErroAplicacao } from "./lib/erros.js";
+import { conferirOrigem } from "./auth/origem.js";
 import authPlugin from "./auth/plugin.js";
+import { recusarSenhaDeExemplo } from "./auth/senha-exemplo.js";
 import authRoutes from "./routes/auth.routes.js";
 import produtosRoutes from "./routes/produtos.routes.js";
 import categoriasRoutes from "./routes/categorias.routes.js";
@@ -23,16 +25,34 @@ import comprasRoutes from "./routes/compras.routes.js";
 import notasFiscaisRoutes from "./routes/notas-fiscais.routes.js";
 import type {} from "./types/fastify.js";
 
-export async function buildServer() {
-  const app = Fastify({ loggerInstance: logger, trustProxy: ehProxyConfiavel, bodyLimit: 1024 * 1024 }).withTypeProvider<ZodTypeProvider>();
+/** O maior pedido comum (200 itens de compra) passa longe disto. Rota que precisa de mais declara o seu `bodyLimit`. */
+const CORPO_MAXIMO = 128 * 1024;
+/** Quem está digitando corrige os primeiros erros; devolver milhares só serviria para gastar a memória da API. */
+const MAX_DETALHES = 20;
+
+/** `aoRegistrarRota`: os testes de permissão percorrem todas as rotas, para nenhuma nova escapar da matriz. */
+export async function buildServer(aoRegistrarRota?: (rota: RouteOptions) => void) {
+  const app = Fastify({ loggerInstance: logger, trustProxy: ehProxyConfiavel, bodyLimit: CORPO_MAXIMO }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
-  await app.register(helmet);
+  if (aoRegistrarRota) app.addHook("onRoute", aoRegistrarRota);
+  await app.register(helmet, {
+    // A API só devolve JSON: nada nela precisa carregar recurso nem ser mostrado em quadro.
+    contentSecurityPolicy: { useDefaults: false, directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    // Só este endereço: o domínio pai é dividido com outro sistema, que não pode ser afetado por nós.
+    strictTransportSecurity: { maxAge: 31_536_000, includeSubDomains: false },
+    referrerPolicy: { policy: "no-referrer" },
+  });
   await app.register(cors, {
     origin: (origin, cb) => cb(null, !origin || env.CORS_ORIGINS.includes(origin)),
     credentials: true,
+    methods: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"],
+    maxAge: 600,
   });
+  app.addHook("onRequest", conferirOrigem);
+  // Estoque, clientes e sessão não ficam guardados em navegador nem em proxy.
+  app.addHook("onSend", async (_request, reply) => void reply.header("cache-control", "no-store"));
   await app.register(cookie);
   await app.register(rateLimit, { max: env.RATE_LIMIT_GLOBAL_MAX, timeWindow: env.RATE_LIMIT_GLOBAL_WINDOW, keyGenerator: chaveDoCliente });
   await app.register(authPlugin);
@@ -42,7 +62,7 @@ export async function buildServer() {
       return reply.status(err.statusHttp).send({ erro: { codigo: err.codigo, mensagem: err.mensagem, detalhes: err.detalhes } });
     }
     if (hasZodFastifySchemaValidationErrors(err)) {
-      return reply.status(400).send({ erro: { codigo: "VALIDACAO", mensagem: "Dados inválidos", detalhes: err.validation } });
+      return reply.status(400).send({ erro: { codigo: "VALIDACAO", mensagem: "Dados inválidos", detalhes: err.validation.slice(0, MAX_DETALHES) } });
     }
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) request.log.error({ err }, "erro não tratado");
@@ -77,6 +97,7 @@ export async function buildServer() {
 }
 
 async function main(): Promise<void> {
+  if (emProducao) await recusarSenhaDeExemplo();
   const app = await buildServer();
   const encerrar = async (): Promise<void> => {
     await app.close();

@@ -166,7 +166,7 @@ export default function EntradaRapidaPage() {
             </div>
             <div className="shrink-0 text-right text-sm">
               <p className="font-semibold">{c.totalUnidades} un</p>
-              {ehDono && c.valorTotal > 0 && <p className="text-xs text-neutral-500">{formatarMoeda(c.valorTotal)}</p>}
+              {ehDono && c.valorTotal !== null && c.valorTotal > 0 && <p className="text-xs text-neutral-500">{formatarMoeda(c.valorTotal)}</p>}
             </div>
           </Cartao>
         ))}

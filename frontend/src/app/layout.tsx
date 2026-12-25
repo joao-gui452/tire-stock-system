@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { COR_DA_BARRA } from "@/lib/paleta";
 import { Providers } from "@/lib/providers";
@@ -24,12 +25,15 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  // O nonce libera o script do tema na CSP (src/middleware.ts). Ler o cabeçalho também torna as páginas dinâmicas,
+  // e isso é necessário: numa página gerada no build os scripts do Next sairiam sem o nonce e seriam bloqueados.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     // O script abaixo põe a classe do tema antes do React: a diferença no <html> é esperada.
     <html lang="pt-BR" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: scriptInicialTema() }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: scriptInicialTema() }} />
       </head>
       <body>
         <Providers>{children}</Providers>

@@ -8,8 +8,10 @@ import { Botao, Campo, Cartao, Selo } from "@/components/ui";
 import { useVendas } from "@/hooks/use-vendas";
 import { formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { dataLocalISO } from "@/lib/venda-calculos";
+import { useAuthStore } from "@/store/auth-store";
 
 export default function VendasPage() {
+  const ehDono = useAuthStore((s) => s.usuario?.papel === "DONO");
   const hoje = dataLocalISO();
   const [de, setDe] = useState(hoje);
   const [ate, setAte] = useState(hoje);
@@ -23,7 +25,7 @@ export default function VendasPage() {
     return {
       quantidade: validas.length,
       faturamento: validas.reduce((s, v) => s + v.total, 0),
-      lucro: validas.reduce((s, v) => s + v.lucro, 0),
+      lucro: validas.reduce((s, v) => s + (v.lucro ?? 0), 0),
     };
   }, [data]);
 
@@ -40,10 +42,10 @@ export default function VendasPage() {
       </div>
       {!intervaloValido ? <p className="text-sm font-medium text-red-600">Escolha um período válido (a data inicial não pode passar da final).</p> : null}
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className={ehDono ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-2"}>
         <Cartao className="p-3"><p className="text-xs text-neutral-500">Vendas</p><p className="text-xl font-extrabold">{totais.quantidade}</p></Cartao>
         <Cartao className="p-3"><p className="text-xs text-neutral-500">Faturamento</p><p className="text-lg font-extrabold">{formatarMoeda(totais.faturamento)}</p></Cartao>
-        <Cartao className="p-3"><p className="text-xs text-neutral-500">Lucro</p><p className="text-lg font-extrabold text-emerald-700">{formatarMoeda(totais.lucro)}</p></Cartao>
+        {ehDono ? <Cartao className="p-3"><p className="text-xs text-neutral-500">Lucro</p><p className="text-lg font-extrabold text-emerald-700">{formatarMoeda(totais.lucro)}</p></Cartao> : null}
       </div>
 
       {isLoading ? <p className="text-neutral-500">Carregando…</p> : null}

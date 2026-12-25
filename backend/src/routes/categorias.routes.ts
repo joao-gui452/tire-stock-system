@@ -11,15 +11,15 @@ export default async function categoriasRoutes(app: FastifyInstance): Promise<vo
   const r = app.withTypeProvider<ZodTypeProvider>();
 
   // Funcionário também lista: a tela de produtos e a de vendas precisam das colunas.
-  r.get("/categorias", { preHandler: exigirUsuario, schema: { response: { 200: z.array(categoriaSchema) } } }, async () => listarCategorias());
+  r.get("/categorias", { preParsing: exigirUsuario, schema: { response: { 200: z.array(categoriaSchema) } } }, async () => listarCategorias());
 
-  r.post("/categorias", { preHandler: exigirDono, schema: { body: categoriaInputSchema, response: { 201: categoriaSchema } } },
+  r.post("/categorias", { preParsing: exigirDono, schema: { body: categoriaInputSchema, response: { 201: categoriaSchema } } },
     async (request, reply) => reply.status(201).send(await criarCategoria(request.body, request.usuario!.id)));
 
-  r.patch("/categorias/:id", { preHandler: exigirDono, schema: { params: idParams, body: categoriaPatchSchema, response: { 200: categoriaSchema } } },
+  r.patch("/categorias/:id", { preParsing: exigirDono, schema: { params: idParams, body: categoriaPatchSchema, response: { 200: categoriaSchema } } },
     async (request) => atualizarCategoria(request.params.id, request.body, request.usuario!.id));
 
-  r.delete("/categorias/:id", { preHandler: exigirDono, schema: { params: idParams, body: z.object({ motivo: motivoSchema }) } },
+  r.delete("/categorias/:id", { preParsing: exigirDono, schema: { params: idParams, body: z.object({ motivo: motivoSchema }) } },
     async (request, reply) => {
       await apagarCategoria(request.params.id, request.body.motivo, request.usuario!.id);
       return reply.status(204).send();

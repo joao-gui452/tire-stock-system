@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada } from "./limites.js";
 import { categoriaNomeSchema, motivoSchema } from "./schemas.js";
 
 /** Categorias criadas na migration 007 (seed/fallback). As categorias reais vêm de `GET /categorias`. */
@@ -18,7 +19,7 @@ export const atributoChaveSchema = z
   .regex(/^[a-z][a-z0-9_]{0,39}$/, "A chave deve começar com letra minúscula e ter só letras minúsculas, números e _");
 
 const rotuloSchema = z.string().trim().min(1, "Informe o rótulo").max(40);
-const opcoesSchema = z.array(z.string().trim().min(1).max(40)).min(1, "Informe ao menos uma opção").max(50);
+const opcoesSchema = listaLimitada(z.string().trim().min(1).max(40), { min: 1, max: 50, mensagemMin: "Informe ao menos uma opção" });
 const sufixoSchema = z.string().max(12).nullable();
 
 export const categoriaAtributoSchema = z.object({
@@ -91,7 +92,7 @@ export const categoriaInputSchema = z
   .object({
     nome: categoriaNomeSchema,
     grupo: z.string().trim().min(2).max(60).nullable().default(null),
-    atributos: z.array(atributoEntradaSchema).max(30).default([]),
+    atributos: listaLimitada(atributoEntradaSchema, { max: 30 }).default([]),
     motivo: motivoSchema,
   })
   .superRefine((v, ctx) => {
@@ -110,9 +111,9 @@ export const categoriaPatchSchema = z
     ordem: z.number().int().min(0).max(1000).optional(),
     ativa: z.boolean().optional(),
     /** Atributos novos (chave ainda inexistente na categoria). */
-    novosAtributos: z.array(atributoEntradaSchema).max(30).optional(),
+    novosAtributos: listaLimitada(atributoEntradaSchema, { max: 30 }).optional(),
     /** Alterações em atributos existentes (rótulo, opções, ordem, ocultar/exibir…). */
-    atributos: z.array(atributoEdicaoSchema).max(30).optional(),
+    atributos: listaLimitada(atributoEdicaoSchema, { max: 30 }).optional(),
     motivo: motivoSchema,
   })
   .refine((v) => Object.keys(v).some((k) => k !== "motivo"), { message: "Informe ao menos um campo para alterar" });

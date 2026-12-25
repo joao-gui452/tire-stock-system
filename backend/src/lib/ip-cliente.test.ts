@@ -18,7 +18,7 @@ async function servidorCom(ambiente: Record<string, string>) {
 
 /** Corpo inválido de propósito: o limite conta antes da validação, então não precisa de banco. */
 async function tentarLogin(app: Awaited<ReturnType<typeof servidorCom>>, conexao: string, headers: Record<string, string>): Promise<number> {
-  const r = await app.inject({ method: "POST", url: "/api/v1/auth/login", remoteAddress: conexao, headers, payload: {} });
+  const r = await app.inject({ method: "POST", url: "/api/v1/auth/login", remoteAddress: conexao, headers: { origin: "http://localhost:3000", ...headers }, payload: {} });
   return r.statusCode;
 }
 

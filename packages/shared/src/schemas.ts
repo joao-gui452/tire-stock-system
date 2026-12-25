@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada, registroLimitado } from "./limites.js";
 import {
   MOTIVO_MAX_CHARS,
   MOTIVO_MIN_CHARS,
@@ -21,11 +22,11 @@ export const categoriaNomeSchema = z.string().trim().min(2, "Informe o nome da c
 
 // ─── Valores dos atributos de um produto ───────────────────────────────
 /** Valor de um atributo: número, texto, ou null (= sem valor; na entrada remove o atributo). */
-export const valorAtributoSchema = z.union([z.string(), z.number(), z.null()]);
+export const valorAtributoSchema = z.union([z.string().max(200), z.number(), z.null()]);
 export type ValorAtributo = z.infer<typeof valorAtributoSchema>;
 
 /** chave do atributo → valor. Na saída (API) só aparecem as chaves que têm valor. */
-export const atributosProdutoSchema = z.record(z.string(), valorAtributoSchema);
+export const atributosProdutoSchema = registroLimitado(valorAtributoSchema, { max: 200, chaveMax: 100 });
 export type AtributosProduto = z.infer<typeof atributosProdutoSchema>;
 
 const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
@@ -33,7 +34,7 @@ const nomeProduto = z.string().trim().min(2).max(120);
 
 // ─── Auth ──────────────────────────────────────────────────────────────
 export const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
+  email: z.string().trim().toLowerCase().max(254).email(),
   senha: z.string().min(1).max(200),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
@@ -99,7 +100,7 @@ export const produtoSchema = produtoInputSchema.extend({
   medida: z.string().nullable(),
   ativo: z.boolean(),
   saldo: z.number().int(),
-  /** Margem = (preço − custo) / preço; null se faltar preço ou custo. */
+  /** Margem = (preço − custo) / preço; null se faltar preço ou custo. Para o funcionário, custo e margem são sempre null. */
   margem: z.number().nullable(),
   /** Dados que faltam para o produto poder ser vendido/analisado. */
   pendencias: z.array(z.enum(["CUSTO", "PRECO"])),
@@ -147,7 +148,7 @@ export type MovimentoItem = z.infer<typeof movimentoItemSchema>;
 /** Um lançamento = N itens com UM motivo comum (base da entrada por lista de compras). */
 export const movimentoLoteSchema = z.object({
   motivo: motivoSchema,
-  itens: z.array(movimentoItemSchema).min(1).max(200),
+  itens: listaLimitada(movimentoItemSchema, { min: 1, max: 200 }),
 });
 export type MovimentoLote = z.infer<typeof movimentoLoteSchema>;
 
