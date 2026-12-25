@@ -17,17 +17,25 @@ x-comum: &comum
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
+  # Nenhum processo ganha mais permissão do que tinha ao nascer. No PC com Docker instalado por snap isto
+  # impede o container de subir: lá, e só lá, ponha SEM_NOVOS_PRIVILEGIOS=false no .env (veja docs/DEPLOY.md).
+  security_opt: ["no-new-privileges:${SEM_NOVOS_PRIVILEGIOS:-true}"]
+  pids_limit: 200
 
-# Os nossos containers já rodam sem root; aqui perdem também as permissões especiais do Linux.
+# Os nossos containers já rodam sem root; aqui perdem também as permissões especiais do Linux e só conseguem
+# escrever em /tmp, que fica na memória e some ao reiniciar.
 x-app: &app
   <<: *comum
   cap_drop: [ALL]
+  read_only: true
+  tmpfs: ["/tmp:size=64m,mode=1777"]
 
 # Configuração do backend. Lista explícita: cada container recebe só o que usa.
 # Linha sem valor = repassa a do .env se existir; se não, vale o padrão de backend/src/config/env.ts.
 x-ambiente-api: &ambiente-api
   NODE_ENV: production
-  DATABASE_URL: "postgres://${POSTGRES_USER:-borracharia}:${POSTGRES_PASSWORD:?defina no .env}@borracharia-db:5432/${POSTGRES_DB:-borracharia}"
+  # Usuário SEM poder de dono: não apaga tabela nem altera o livro de estoque. A senha do dono não entra aqui.
+  DATABASE_URL: "postgres://${DB_API_USER:-borracharia_api}:${DB_API_PASSWORD:?defina no .env}@borracharia-db:5432/${POSTGRES_DB:-borracharia}"
   JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?defina no .env}
   JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?defina no .env}
   BCRYPT_COST:
@@ -53,15 +61,20 @@ services:
       retries: 6
       start_period: 30s
 
-  # Roda uma vez e sai. A API só sobe se ele terminar bem.
+  # Roda uma vez e sai: aplica as migrations como dono do banco e prepara o usuário limitado da API.
+  # A API só sobe se ele terminar bem.
   borracharia-migracao:
     <<: *app
     image: borracharia-api:${IMAGE_TAG:-atual}
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-migracao
     restart: "no"
-    command: ["node", "backend/scripts/migrar.mjs", "up"]
-    environment: *ambiente-api
+    command: ["sh", "-c", "node backend/scripts/migrar.mjs up && node backend/dist/cli/conceder-acesso.js"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: "postgres://${POSTGRES_USER:-borracharia}:${POSTGRES_PASSWORD:?defina no .env}@borracharia-db:5432/${POSTGRES_DB:-borracharia}"
+      DB_API_USER: ${DB_API_USER:-borracharia_api}
+      DB_API_PASSWORD: ${DB_API_PASSWORD:?defina no .env}
     depends_on:
       borracharia-db: { condition: service_healthy }
     networks: [interna]
@@ -109,6 +122,8 @@ services:
       RATE_LIMIT_GLOBAL_WINDOW:
       RATE_LIMIT_LOGIN_MAX:
       RATE_LIMIT_LOGIN_WINDOW:
+      LOGIN_CONTA_MAX_FALHAS:
+      LOGIN_CONTA_JANELA_MINUTOS:
       ANALISE_FOLGA_DIAS:
       ANALISE_PRAZO_PADRAO_DIAS:
       ANTHROPIC_API_KEY:
