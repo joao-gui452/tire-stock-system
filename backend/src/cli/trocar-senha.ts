@@ -6,7 +6,7 @@
 import { text } from "node:stream/consumers";
 import { z } from "zod";
 import { motivoSchema } from "@borracharia/shared";
-import { hashSenha } from "../auth/senha.js";
+import { hashSenha, senhaNovaSchema } from "../auth/senha.js";
 import { registrarAuditoria } from "../lib/audit.js";
 import { sql } from "../lib/db.js";
 
@@ -14,8 +14,7 @@ const entrada = z
   .object({
     email: z.string().trim().toLowerCase().email("e-mail inválido"),
     motivo: motivoSchema,
-    // O bcrypt ignora o que passa de 72 bytes: recusar é melhor do que cortar calado.
-    senha: z.string().min(10, "a senha deve ter ao menos 10 caracteres").refine((s) => Buffer.byteLength(s) <= 72, "a senha é longa demais (máximo 72 bytes)"),
+    senha: senhaNovaSchema,
   })
   .safeParse({ email: process.argv[2], motivo: process.argv[3], senha: (await text(process.stdin)).replace(/\r?\n$/, "") });
 
