@@ -17,6 +17,8 @@ describe("itemAtivo", () => {
     ["/produtos?abaixoMinimo=1", "abaixo-minimo"],
     ["/produtos?tipo=pneu&abaixoMinimo=1", "abaixo-minimo"],
     ["/produtos?abaixoMinimo=0", "produtos"],
+    ["/produtos/incompletos", "cadastros-incompletos"],
+    ["/produtos/incompletos?tipo=pneu", "cadastros-incompletos"],
     ["/produtos/novo", "produtos"],
     ["/produtos/123", "produtos"],
     ["/produtos/123?abaixoMinimo=1", "produtos"],
@@ -40,8 +42,8 @@ describe("menuDoPapel", () => {
   const ids = (papel: "DONO" | "FUNCIONARIO" | undefined) => itensDoMenu(menuDoPapel(MENU, papel)).map((i) => i.id);
 
   it("dono vê tudo", () => expect(ids("DONO")).toEqual(itensDoMenu(MENU).map((i) => i.id)));
-  it("funcionário (ou papel desconhecido) não vê compras nem análises", () => {
-    const esperado = itensDoMenu(MENU).map((i) => i.id).filter((id) => id !== "comprar" && id !== "analises");
+  it("funcionário (ou papel desconhecido) não vê compras, análises nem cadastros incompletos", () => {
+    const esperado = itensDoMenu(MENU).map((i) => i.id).filter((id) => !["comprar", "analises", "cadastros-incompletos"].includes(id));
     expect(ids("FUNCIONARIO")).toEqual(esperado);
     expect(ids(undefined)).toEqual(esperado);
   });
@@ -70,7 +72,7 @@ describe("celular", () => {
   it("agrupa por título e junta os itens soltos em Outros", () => {
     expect(secoesDaFolha(MENU, ATALHOS_CELULAR).map((s) => [s.titulo, s.itens.map((i) => i.id)])).toEqual([
       ["Vendas", ["nova-venda"]],
-      ["Estoque", ["abaixo-minimo", "entrada", "notas-fiscais", "comprar"]],
+      ["Estoque", ["abaixo-minimo", "cadastros-incompletos", "entrada", "notas-fiscais", "comprar"]],
       ["Outros", ["clientes", "analises"]],
     ]);
   });
