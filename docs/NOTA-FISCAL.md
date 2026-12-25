@@ -342,7 +342,7 @@ Fatos de captura e SEFAZ (a maioria são **fontes de terceiros**; o texto oficia
 
 - Telas: `/estoque/notas-fiscais` (envio de XML e lista) e `/estoque/notas-fiscais/[id]` (revisão). Só o DONO, também na API.
 - Código: `backend/src/nota-fiscal/` (puro: leitura, contas, casamento, revisão), `backend/src/services/notas-fiscais.service.ts`, contrato em `packages/shared/src/nota-fiscal.ts`, migration `008_nota_fiscal.sql`.
-- O XML é conferido na estrutura, na chave de acesso e no protocolo que vem no arquivo (situação 100). **Não** há consulta à SEFAZ nem validação da assinatura digital.
+- O XML é conferido na estrutura, na chave de acesso e no protocolo que vem no arquivo (situação 100, ou 150: autorizada fora do prazo de envio, conforme as NT 2025.001 e 2026.002; as demais são recusadas). **Não** há consulta à SEFAZ nem validação da assinatura digital.
 - Revisar é rascunho: não mexe em estoque nem cadastro. Confirmar cria fornecedor e produtos novos, a compra, os movimentos (`origem = 'nfe'`), o custo, os apelidos e a auditoria em uma transação, com o mesmo motivo.
 - Nota lançada ou descartada é imutável (trigger). A descartada pode ser enviada de novo: vira outra nota, e a antiga fica no histórico.
 - Frete, desconto e impostos que vêm em cada item são respeitados; só a diferença para o total da nota é rateada pelo valor. Item ignorado fica com a parte dele, que não entra no custo dos outros.
