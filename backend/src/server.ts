@@ -6,6 +6,7 @@ import rateLimit from "@fastify/rate-limit";
 import { serializerCompiler, validatorCompiler, hasZodFastifySchemaValidationErrors, type ZodTypeProvider } from "fastify-type-provider-zod";
 import { env, emProducao } from "./config/env.js";
 import { sql } from "./lib/db.js";
+import { chaveDoCliente, ehProxyConfiavel } from "./lib/cliente.js";
 import { logger } from "./lib/logger.js";
 import { ErroAplicacao } from "./lib/erros.js";
 import authPlugin from "./auth/plugin.js";
@@ -22,7 +23,7 @@ import comprasRoutes from "./routes/compras.routes.js";
 import type {} from "./types/fastify.js";
 
 export async function buildServer() {
-  const app = Fastify({ loggerInstance: logger, trustProxy: true, bodyLimit: 1024 * 1024 }).withTypeProvider<ZodTypeProvider>();
+  const app = Fastify({ loggerInstance: logger, trustProxy: ehProxyConfiavel, bodyLimit: 1024 * 1024 }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -32,7 +33,7 @@ export async function buildServer() {
     credentials: true,
   });
   await app.register(cookie);
-  await app.register(rateLimit, { max: env.RATE_LIMIT_GLOBAL_MAX, timeWindow: env.RATE_LIMIT_GLOBAL_WINDOW });
+  await app.register(rateLimit, { max: env.RATE_LIMIT_GLOBAL_MAX, timeWindow: env.RATE_LIMIT_GLOBAL_WINDOW, keyGenerator: chaveDoCliente });
   await app.register(authPlugin);
 
   app.setErrorHandler((err, request, reply) => {

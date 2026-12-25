@@ -12,3 +12,5 @@ npm run db:seed          # cria o usuário dono
 ```
 
 Regras e padrões: veja [CLAUDE.md](CLAUDE.md).
+
+Produção (VPS, backup, restauração): veja [docs/DEPLOY.md](docs/DEPLOY.md).
