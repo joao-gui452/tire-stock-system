@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { Botao, Campo, Cartao, Input, Selo } from "@/components/ui";
+import { CampoData } from "@/components/campo-data";
+import { Botao, Campo, Cartao, Selo } from "@/components/ui";
 import { useVendas } from "@/hooks/use-vendas";
 import { formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { dataLocalISO } from "@/lib/venda-calculos";
@@ -34,8 +35,8 @@ export default function VendasPage() {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Campo rotulo="De"><Input type="date" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} /></Campo>
-        <Campo rotulo="Até"><Input type="date" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} /></Campo>
+        <Campo rotulo="De"><CampoData valor={de} max={ate || undefined} onChange={setDe} /></Campo>
+        <Campo rotulo="Até"><CampoData valor={ate} min={de || undefined} onChange={setAte} /></Campo>
       </div>
       {!intervaloValido ? <p className="text-sm font-medium text-red-600">Escolha um período válido (a data inicial não pode passar da final).</p> : null}
 
