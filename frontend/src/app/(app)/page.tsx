@@ -64,7 +64,7 @@ export default function InicioPage() {
           <Link href="/produtos?abaixoMinimo=1" className="text-sm font-medium text-marca">Ver todos</Link>
         </div>
         {baixos.isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
-        {baixos.data?.length === 0 ? <p className="text-neutral-500">Nenhum item abaixo do mínimo. 👍</p> : null}
+        {baixos.data?.length === 0 ? <p className="text-neutral-500">Nenhum item abaixo do mínimo.</p> : null}
         <ul className="divide-y">
           {baixos.data?.slice(0, 8).map((p) => (
             <li key={p.id}>
@@ -80,7 +80,7 @@ export default function InicioPage() {
       {pendentes.length > 0 ? (
         <Cartao>
           <h2 className="font-bold">Cadastros incompletos</h2>
-          <p className="text-sm text-neutral-500">{pendentes.length} produtos sem preço ou custo — a margem só aparece depois de preencher.</p>
+          <p className="text-sm text-neutral-500">{dono ? `${pendentes.length} produtos sem preço ou custo — a margem só aparece depois de preencher.` : `${pendentes.length} produtos sem preço de tabela. Peça ao dono para preencher.`}</p>
         </Cartao>
       ) : null}
     </div>

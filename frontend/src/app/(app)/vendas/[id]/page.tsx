@@ -81,7 +81,7 @@ export default function VendaPage({ params }: { params: Promise<{ id: string }> 
                     <p>Motivo: {i.motivoPreco ?? "—"}</p>
                   </div>
                 ) : null}
-                {i.custo === null ? <Selo tom="alerta">Sem custo na época</Selo> : <p className="text-xs text-neutral-500">Custo {formatarMoeda(i.custo)} por unidade</p>}
+                {!ehDono ? null : i.custo === null ? <Selo tom="alerta">Sem custo na época</Selo> : <p className="text-xs text-neutral-500">Custo {formatarMoeda(i.custo)} por unidade</p>}
               </Cartao>
             </li>
           );
@@ -93,11 +93,11 @@ export default function VendaPage({ params }: { params: Promise<{ id: string }> 
           <p className="text-xs text-neutral-500">Total</p>
           <p className="text-3xl font-extrabold">{formatarMoeda(venda.total)}</p>
         </div>
-        <div className="text-right text-sm">
+        {ehDono ? <div className="text-right text-sm">
           <p className="text-neutral-500">Lucro</p>
           <p className="font-bold text-emerald-700">{formatarMoeda(venda.lucro)}</p>
           {venda.itensSemCusto > 0 ? <p className="text-xs text-amber-700">{venda.itensSemCusto} item(ns) sem custo: lucro subestimado</p> : null}
-        </div>
+        </div> : null}
       </Cartao>
 
       {ehDono && !cancelada ? <Botao variante="perigo" className="w-full" onClick={() => setCancelando(true)}>Cancelar venda</Botao> : null}
