@@ -1,5 +1,6 @@
 import { cnpjValido, normalizarCnpj } from "@borracharia/shared";
 import { z } from "zod";
+import { lerRede } from "../lib/ip-cliente.js";
 
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -44,6 +45,28 @@ const envSchema = z.object({
   RATE_LIMIT_GLOBAL_WINDOW: z.string().default("1 minute"),
   RATE_LIMIT_LOGIN_MAX: z.coerce.number().int().positive().default(5),
   RATE_LIMIT_LOGIN_WINDOW: z.string().default("1 minute"),
+
+  // Proxies na frente da API (IP ou CIDR, separados por vírgula). Vazio = conexão direta: nenhum
+  // cabeçalho de IP é aceito. Só quem está nesta lista pode dizer qual é o IP do cliente.
+  PROXIES_CONFIAVEIS: z
+    .string()
+    .default("")
+    .transform((v, ctx) =>
+      v.split(",").map((s) => s.trim()).filter(Boolean).flatMap((texto) => {
+        const rede = lerRede(texto);
+        if (rede) return [rede];
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: `"${texto}" não é um IP nem um CIDR válido (e /0 não é aceito)` });
+        return [];
+      }),
+    ),
+  // Cabeçalho em que a borda informa o IP real (Cloudflare: cf-connecting-ip). Só vale vindo dos proxies acima.
+  CABECALHO_IP_CLIENTE: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.string().trim().toLowerCase().regex(/^[a-z0-9-]+$/, "nome de cabeçalho inválido").optional(),
+  ),
+}).refine((e) => !e.CABECALHO_IP_CLIENTE || e.PROXIES_CONFIAVEIS.length > 0, {
+  path: ["CABECALHO_IP_CLIENTE"],
+  message: "exige PROXIES_CONFIAVEIS: sem proxy confiável o cabeçalho poderia ser forjado",
 });
 
 const resultado = envSchema.safeParse(process.env);

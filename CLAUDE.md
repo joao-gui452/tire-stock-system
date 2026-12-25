@@ -9,6 +9,7 @@ Sistema de estoque, vendas e análises de uma borracharia (loja única). Mesmos 
 - **TypeScript `strict`** em todos os workspaces. Tipos e schemas Zod vêm de `@borracharia/shared`.
 - **Erros de negócio** com `ErroAplicacao` (nunca `new Error()` em rotas). Logs com `pino`, sem `console.log`.
 - **Dependências:** só quando necessário, e justifique.
+- **Sem emojis** na interface, nas mensagens e nos documentos: use ícones do `lucide-react` ou texto.
 - Português para o domínio, inglês para infra.
 
 ## Regras do negócio (inegociáveis)

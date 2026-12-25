@@ -1,0 +1,168 @@
+# Produção da borracharia. Passo a passo em docs/DEPLOY.md; no dia a dia use scripts/ops/deploy.sh.
+#
+# Divide a VPS (e o Traefik) com a Sirius, então TUDO aqui tem nome próprio:
+#   - projeto `borracharia-prod` (containers, volume e rede interna herdam esse prefixo);
+#   - serviços `borracharia-*`: na rede do Traefik o nome do serviço vira endereço de rede. Dois projetos
+#     com um serviço `api` dividiriam o endereço `api`, e um receberia as chamadas do outro;
+#   - routers/services do Traefik `borracharia-*`.
+#
+# HTTPS: igual à Sirius, o certificado fica na Cloudflare. O caminho é
+#   navegador --https--> Cloudflare --túnel--> Traefik (entrada `web`) --> container
+# Por isso nenhuma porta é publicada no servidor.
+name: borracharia-prod
+
+x-comum: &comum
+  restart: unless-stopped
+  # Sem isto o log cresce até encher o disco (que é compartilhado).
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+# Os nossos containers já rodam sem root; aqui perdem também as permissões especiais do Linux.
+x-app: &app
+  <<: *comum
+  cap_drop: [ALL]
+
+# Configuração do backend. Lista explícita: cada container recebe só o que usa.
+# Linha sem valor = repassa a do .env se existir; se não, vale o padrão de backend/src/config/env.ts.
+x-ambiente-api: &ambiente-api
+  NODE_ENV: production
+  DATABASE_URL: "postgres://${POSTGRES_USER:-borracharia}:${POSTGRES_PASSWORD:?defina no .env}@borracharia-db:5432/${POSTGRES_DB:-borracharia}"
+  JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?defina no .env}
+  JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:?defina no .env}
+  BCRYPT_COST:
+
+services:
+  borracharia-db:
+    <<: *comum
+    image: postgres:16-alpine
+    container_name: ${COMPOSE_PROJECT_NAME}-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-borracharia}
+      POSTGRES_USER: ${POSTGRES_USER:-borracharia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina no .env}
+    volumes: ["pg_data:/var/lib/postgresql/data"]
+    networks: [interna]
+    mem_limit: 512m
+    stop_grace_period: 60s
+    healthcheck:
+      # -h 127.0.0.1: na 1ª subida a imagem abre um servidor provisório só por socket; ele não conta.
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  # Roda uma vez e sai. A API só sobe se ele terminar bem.
+  borracharia-migracao:
+    <<: *app
+    image: borracharia-api:${IMAGE_TAG:-atual}
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-migracao
+    restart: "no"
+    command: ["node", "backend/scripts/migrar.mjs", "up"]
+    environment: *ambiente-api
+    depends_on:
+      borracharia-db: { condition: service_healthy }
+    networks: [interna]
+    mem_limit: 256m
+    healthcheck: { disable: true }
+
+  # Cria o usuário dono. Só roda quando chamado: docker compose run --rm borracharia-seed
+  borracharia-seed:
+    <<: *app
+    image: borracharia-api:${IMAGE_TAG:-atual}
+    pull_policy: never
+    profiles: [ferramentas]
+    restart: "no"
+    command: ["node", "backend/dist/cli/seed.js"]
+    environment:
+      <<: *ambiente-api
+      SEED_DONO_NOME:
+      SEED_DONO_EMAIL:
+      SEED_DONO_SENHA:
+    depends_on:
+      borracharia-migracao: { condition: service_completed_successfully }
+    networks: [interna]
+    mem_limit: 256m
+    healthcheck: { disable: true }
+
+  borracharia-api:
+    <<: *app
+    image: borracharia-api:${IMAGE_TAG:-atual}
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-api
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      labels: { borracharia.versao: "${IMAGE_TAG:-atual}" }
+    environment:
+      <<: *ambiente-api
+      API_PORT: 3001
+      CORS_ORIGINS: https://${SITE_HOST:?defina no .env}
+      PROXIES_CONFIAVEIS: ${PROXIES_CONFIAVEIS:?defina no .env (veja docs/DEPLOY.md)}
+      CABECALHO_IP_CLIENTE: ${CABECALHO_IP_CLIENTE-cf-connecting-ip}
+      JWT_ACCESS_TTL:
+      REFRESH_TTL_DIAS:
+      APP_FUSO_HORARIO:
+      RATE_LIMIT_GLOBAL_MAX:
+      RATE_LIMIT_GLOBAL_WINDOW:
+      RATE_LIMIT_LOGIN_MAX:
+      RATE_LIMIT_LOGIN_WINDOW:
+      ANALISE_FOLGA_DIAS:
+      ANALISE_PRAZO_PADRAO_DIAS:
+      ANTHROPIC_API_KEY:
+      ANTHROPIC_MODELO_RAPIDO:
+      ANTHROPIC_MODELO_ANALISE:
+      ASSISTENTE_LIMITE_DIARIO_USD:
+      ASSISTENTE_RATE_MAX:
+      ASSISTENTE_RATE_WINDOW:
+    depends_on:
+      borracharia-db: { condition: service_healthy }
+      borracharia-migracao: { condition: service_completed_successfully }
+    networks: [interna, proxy]
+    mem_limit: 384m
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:-proxy-net}"
+      - "traefik.http.routers.borracharia-api.rule=Host(`${API_HOST:?defina no .env}`)"
+      - "traefik.http.routers.borracharia-api.entrypoints=${TRAEFIK_ENTRYPOINT:-web}"
+      - "traefik.http.routers.borracharia-api.service=borracharia-api"
+      - "traefik.http.services.borracharia-api.loadbalancer.server.port=3001"
+
+  # Exposto à internet: não recebe nenhum segredo.
+  borracharia-web:
+    <<: *app
+    image: borracharia-web:${IMAGE_TAG:-atual}
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-web
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      labels: { borracharia.versao: "${IMAGE_TAG:-atual}" }
+      args:
+        NEXT_PUBLIC_API_URL: https://${API_HOST:?defina no .env}/api/v1
+        NEXT_PUBLIC_FUSO_HORARIO: ${APP_FUSO_HORARIO:-America/Sao_Paulo}
+    depends_on:
+      borracharia-api: { condition: service_healthy }
+    networks: [proxy]
+    mem_limit: 384m
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${PROXY_NETWORK:-proxy-net}"
+      - "traefik.http.routers.borracharia-web.rule=Host(`${SITE_HOST:?defina no .env}`)"
+      - "traefik.http.routers.borracharia-web.entrypoints=${TRAEFIK_ENTRYPOINT:-web}"
+      - "traefik.http.routers.borracharia-web.service=borracharia-web"
+      - "traefik.http.services.borracharia-web.loadbalancer.server.port=3000"
+
+networks:
+  # Banco + API. internal: sem entrada nem saída para a internet.
+  interna:
+    internal: true
+  # Rede do Traefik, que já existe na VPS.
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy-net}
+
+volumes:
+  pg_data:

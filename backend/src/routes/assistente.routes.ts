@@ -12,6 +12,7 @@ import {
 import { exigirUsuario } from "../auth/plugin.js";
 import { verificarAcesso } from "../auth/jwt.js";
 import { env } from "../config/env.js";
+import { chaveDoCliente } from "../lib/cliente.js";
 import { ErroAplicacao } from "../lib/erros.js";
 import type { ClienteIA } from "../assistente/cliente-ia.js";
 import { consumoPostgres } from "../assistente/consumo.js";
@@ -34,7 +35,7 @@ function chaveRateLimit(req: FastifyRequest): string {
       // token inválido: cai no IP e a autenticação recusa depois
     }
   }
-  return `ip:${req.ip}`;
+  return `ip:${chaveDoCliente(req)}`;
 }
 
 const usuarioDe = (request: FastifyRequest): UsuarioIA => {

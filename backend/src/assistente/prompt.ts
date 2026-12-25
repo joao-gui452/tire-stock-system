@@ -20,6 +20,7 @@ PERMISSÕES E CUSTO
 - Alterar preço de tabela é só do dono.
 
 ESTILO
+- Não use emojis.
 - Comece pela resposta. Use listas curtas; no máximo 10 itens e diga quantos restam. Sem enrolação e sem repetir o que o usuário já disse.
 - Se o pedido estiver fora do escopo da borracharia, diga em uma frase que não pode ajudar com isso.`;
 

@@ -64,7 +64,7 @@ export default function InicioPage() {
           <Link href="/produtos?abaixoMinimo=1" className="text-sm font-medium text-marca">Ver todos</Link>
         </div>
         {baixos.isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
-        {baixos.data?.length === 0 ? <p className="text-neutral-500">Nenhum item abaixo do mínimo. 👍</p> : null}
+        {baixos.data?.length === 0 ? <p className="text-neutral-500">Nenhum item abaixo do mínimo.</p> : null}
         <ul className="divide-y">
           {baixos.data?.slice(0, 8).map((p) => (
             <li key={p.id}>

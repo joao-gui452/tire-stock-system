@@ -73,6 +73,7 @@ h2.tit{font-size:22px;font-weight:800;margin:0 0 2px}
 .cart+.cart{margin-top:12px}
 .cart.alerta{border-color:#fcd34d;background:#fffbeb}.cart.erro{border-color:#fca5a5;background:#fef2f2}.cart.okc{border-color:#6ee7b7;background:#ecfdf5}
 .selo{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.selo svg.i{width:14px;height:14px}.chip svg.i,.passo .st svg.i{width:16px;height:16px;stroke-width:2.5}
 .selo.neutro{background:var(--n100);color:var(--n700)}.selo.ok{background:var(--ok-bg);color:var(--ok)}.selo.alerta{background:var(--al-bg);color:var(--al)}.selo.pe{background:var(--pe-bg);color:var(--pe)}.selo.in{background:var(--in-bg);color:var(--in)}
 .campo{display:block;margin:0 0 12px}
 .campo>span{display:block;font-size:14px;font-weight:500;color:var(--n700);margin-bottom:4px}
@@ -173,7 +174,7 @@ table.pl small{display:block;color:var(--n500);font-size:12px;font-weight:400}
 .painel .fo{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0}
 .fo>header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:12px 16px;border-bottom:1px solid var(--n200);flex:none}
 .fo>header h2{margin:0;font-size:18px;font-weight:800}.fo>header p{margin:0;font-size:12px;color:var(--n500)}
-.fo .x{width:48px;height:48px;border-radius:99px;border:0;background:none;font-size:20px;color:var(--n600);cursor:pointer;flex:none;margin:-6px -8px -6px 0}
+.fo .x{display:grid;place-items:center;width:48px;height:48px;border-radius:99px;border:0;background:none;font-size:20px;color:var(--n600);cursor:pointer;flex:none;margin:-6px -8px -6px 0}
 .fo .x:active{background:var(--n200)}
 .fo-corpo{flex:1;overflow-y:auto;padding:14px 16px}
 .fo-pe{flex:none;border-top:1px solid var(--n200);padding:10px 16px;display:flex;gap:8px;background:#fff}
@@ -249,7 +250,7 @@ table.pl small{display:block;color:var(--n500);font-size:12px;font-weight:400}
     <ul>
       <li>Fluxo de 4 passos com <b>revisão antes de gravar</b>: ler, revisar, confirmar, lançar. Nada muda no estoque antes do botão final (mesma regra da IA: proposta que o usuário confirma).</li>
       <li>Revisão usa a <b>tabela estilo planilha</b> do projeto: filtro no nome de cada coluna (valores marcáveis, ordenar A→Z), nada de filtros soltos.</li>
-      <li>Linhas só pedem atenção quando precisam: casadas ficam calmas; <b>⚠ confirmar</b> e <b>🆕 novo</b> bloqueiam o botão final até serem resolvidas ou ignoradas.</li>
+      <li>Linhas só pedem atenção quando precisam: casadas ficam calmas; <b>confirmar</b> e <b>novo</b> bloqueiam o botão final até serem resolvidas ou ignoradas.</li>
       <li>Cada linha abre uma <b>folha com zoom</b> que nasce da própria linha (mesmo padrão do popup das Análises).</li>
       <li>Status nunca depende só de cor: ícone + texto em toda linha.</li>
       <li>Custo mostrado já <b>com frete rateado</b> (proporcional ao valor de cada linha), com interruptor para desligar.</li>
@@ -298,7 +299,8 @@ const ICONES={
  up:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',kb:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
  lista:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',busca:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
  volta:'<path d="m15 18-6-6 6-6"/>',ck:'<path d="m5 12 5 5 9-10"/>',users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 5a3.5 3.5 0 0 1 0 6M22 20c0-3-1.5-5-4-5.5"/>',
- cesta:'<path d="M3 9h18l-2 11H5zM8 9l3-5M16 9l-3-5"/>',graf:'<path d="M3 3v18h18M8 17v-6M13 17V7M18 17v-4"/>',sai:'<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>'
+ cesta:'<path d="M3 9h18l-2 11H5zM8 9l3-5M16 9l-3-5"/>',graf:'<path d="M3 3v18h18M8 17v-6M13 17V7M18 17v-4"/>',sai:'<path d="M9 21H5V3h4M16 17l5-5-5-5M21 12H9"/>',
+ x:'<path d="M18 6 6 18M6 6l12 12"/>',alerta:'<path d="M12 4 2.5 20h19z"/><path d="M12 10v4M12 17h.01"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',novo:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>'
 };
 const ic=(n,cl='')=>`<svg class="i ${cl}" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 
@@ -354,8 +356,9 @@ const custoEf=it=>custoNota(it)*mult();
 const totalNota=()=>S.itens.reduce((s,i)=>s+i.qtd*i.vUn,0)+NOTA.frete;
 const pendente=it=>it.status==='confirmar'||(it.status==='novo'&&!(it.novo&&it.novo.pronto));
 const pendencias=()=>S.itens.filter(pendente);
-const rotuloStatus=it=>({casado:'✅ Casado',confirmar:'⚠ Confirmar',novo:it.novo&&it.novo.pronto?'🆕 Novo (pronto)':'🆕 Novo produto',ignorado:'✖ Ignorado'})[it.status];
-const seloStatus=it=>{const t={casado:'ok',confirmar:'alerta',novo:'in',ignorado:'neutro'}[it.status];return`<span class="selo ${t}">${esc(rotuloStatus(it))}</span>`};
+const rotuloStatus=it=>({casado:'Casado',confirmar:'Confirmar',novo:it.novo&&it.novo.pronto?'Novo (pronto)':'Novo produto',ignorado:'Ignorado'})[it.status];
+const ICONE_STATUS={casado:'ck',confirmar:'alerta',novo:'novo',ignorado:'x'};
+const seloStatus=it=>{const t={casado:'ok',confirmar:'alerta',novo:'in',ignorado:'neutro'}[it.status];return`<span class="selo ${t}">${ic(ICONE_STATUS[it.status])}${esc(rotuloStatus(it))}</span>`};
 const estAtual=it=>{const p=prodDe(it);return p?p.estoque:null};
 
 /* ============ chave de acesso ============ */
@@ -427,7 +430,7 @@ entrada(){
 
 lendo(){
  const L=S.lendo;const f=L.fim;
- const passo=p=>`<li class="passo ${p.s}"><span class="st" aria-hidden="true">${p.s==='ok'?'✓':p.s==='er'?'✕':p.s==='av'?'!':''}</span><span><b>${esc(p.t)}</b><small>${esc(p.d||'')}</small></span></li>`;
+ const passo=p=>`<li class="passo ${p.s}"><span class="st" aria-hidden="true">${p.s==='ok'?ic('ck'):p.s==='er'?ic('x'):p.s==='av'?'!':''}</span><span><b>${esc(p.t)}</b><small>${esc(p.d||'')}</small></span></li>`;
  let fim='';
  if(f==='fornecedorNovo')fim=`<div class="cart alerta" style="margin-top:14px"><b>Fornecedor novo: cadastrar</b><p class="mut" style="margin:4px 0 10px">O CNPJ ${FORN_NOVO.cnpj} ainda não está no sistema. Os dados abaixo vieram da nota; confira.</p>
   <label class="campo"><span>Razão social</span><input class="inp" id="fn-nome" value="${esc(FORN_NOVO.nome)}"></label>
@@ -448,17 +451,17 @@ revisao(){
  const itens=S.itens;const nPend=pendencias().length;
  const cont=s=>itens.filter(i=>i.status===s).length;
  const unid=itens.filter(ativo).reduce((s,i)=>s+qtdUn(i),0);
- const chip=(k,t,n)=>`<button class="chip" data-a="chipStatus" data-s="${k}" aria-pressed="${S.filtroStatus===k}">${t} <b>${n}</b></button>`;
+ const chip=(k,t,n)=>`<button class="chip" data-a="chipStatus" data-s="${k}" aria-pressed="${S.filtroStatus===k}">${ic(ICONE_STATUS[k])}${t} <b>${n}</b></button>`;
  return`<div class="linha" style="margin-bottom:8px"><button class="btn fan peq" data-a="nav" data-t="entrada">${ic('volta')} Voltar</button></div>
  <h2 class="tit">Revisão da nota</h2><p class="sub">Confira os itens. Só grava quando você confirmar no próximo passo.</p>
  <div class="cab-nota"><div class="cart"><div class="forn">${esc(S.forn.nome)}</div><div class="mut">CNPJ ${S.forn.cnpj} ${S.forn.novoCad?'· <span class="selo in">recém-cadastrado</span>':'· <span class="selo ok">reconhecido</span>'}</div>
   <dl class="kv"><dt>NF-e nº</dt><dd>${NOTA.numero} · série ${NOTA.serie}</dd><dt>Emissão</dt><dd>${NOTA.emissao}</dd><dt>Chave</dt><dd class="chave-in" style="font-size:12px">3526 1212 3456 … ${chaveExemplo().slice(-8,-4)} ${chaveExemplo().slice(-4)}</dd></dl></div>
   <div class="cart"><span class="mut">Valor total da nota</span><div class="total">${brl(totalNota())}</div>
    <label class="sw"><input type="checkbox" data-c="frete" ${S.frete?'checked':''}><span><b>Ratear frete no custo</b><br><span class="mut">Frete ${brl(NOTA.frete)} dividido pelo valor de cada linha</span></span></label></div></div>
- <div class="chips" role="group" aria-label="Atalhos por status">${chip('casado','✅ Casados',cont('casado'))}${chip('confirmar','⚠ Confirmar',cont('confirmar'))}${chip('novo','🆕 Novos',cont('novo'))}${chip('ignorado','✖ Ignorados',cont('ignorado'))}</div>
+ <div class="chips" role="group" aria-label="Atalhos por status">${chip('casado','Casados',cont('casado'))}${chip('confirmar','Confirmar',cont('confirmar'))}${chip('novo','Novos',cont('novo'))}${chip('ignorado','Ignorados',cont('ignorado'))}</div>
  ${tabelaHtml('rev',colsRevisao(),itens,{rowAttr:rowItem,un:'itens',rotulo:'Itens da nota',foot:vis=>`<td colspan="3">Total (${vis.length} linhas visíveis)</td><td class="num">${inteiro(vis.filter(ativo).reduce((s,i)=>s+qtdUn(i),0))}</td><td class="num">${brl(vis.filter(ativo).reduce((s,i)=>s+i.qtd*i.vUn,0))}</td><td></td>`})}
  <p class="mut" style="margin:8px 0 0">Toque numa linha para abrir. Total geral: ${inteiro(unid)} unidades.</p>
- <div class="rodape-fixo">${nPend?`<button class="btn blk" data-a="resolverPend">⚠ Resolver ${nPend} pendência${nPend>1?'s':''} para continuar</button>`:`<button class="btn blk" data-a="irConfirmar">Revisar e confirmar</button>`}</div>`},
+ <div class="rodape-fixo">${nPend?`<button class="btn blk" data-a="resolverPend">${ic('alerta')} Resolver ${nPend} pendência${nPend>1?'s':''} para continuar</button>`:`<button class="btn blk" data-a="irConfirmar">Revisar e confirmar</button>`}</div>`},
 
 confirmar(){
  const at=S.itens.filter(ativo);const unid=at.reduce((s,i)=>s+qtdUn(i),0);
@@ -468,10 +471,10 @@ confirmar(){
  const mot=S.motivo.trim();
  return`<div class="linha" style="margin-bottom:8px"><button class="btn fan peq" data-a="nav" data-t="revisao">${ic('volta')} Voltar à revisão</button></div>
  <h2 class="tit">Confirmar entrada</h2><p class="sub">NF-e nº ${NOTA.numero} · ${esc(S.forn.nome)} · ${NOTA.emissao}</p>
- <div class="aviso in" role="note"><span aria-hidden="true">ℹ</span><span><b>Nada foi gravado ainda.</b> O estoque só muda quando você tocar em “Confirmar entrada”. Depois disso, a correção é feita com um novo AJUSTE com motivo.</span></div>
+ <div class="aviso in" role="note">${ic('info')}<span><b>Nada foi gravado ainda.</b> O estoque só muda quando você tocar em “Confirmar entrada”. Depois disso, a correção é feita com um novo AJUSTE com motivo.</span></div>
  <div class="sumario" style="margin-top:12px"><div class="cart"><b>${at.length}</b><span>itens na entrada</span></div><div class="cart"><b>${inteiro(unid)}</b><span>unidades entram no estoque</span></div><div class="cart"><b>${brl(custoTot)}</b><span>custo total${S.frete?' (com frete)':''}</span></div><div class="cart"><b>${alt.length+novos.length}</b><span>produtos com custo novo ou criados</span></div></div>
  <p class="sec-t">Custo alterado</p>
- <div class="cart" style="padding:4px 16px">${alt.map(({i,p})=>{const a=p.custo,n=custoEf(i),dv=(n-a)/a*100;return`<div class="mov"><span><b>${esc(p.nome)}</b><br><span class="mut">entram ${inteiro(qtdUn(i))} un.</span></span><span class="seta-custo"><span style="text-decoration:line-through;color:var(--n500)">${brl(a)}</span> → <b>${brl(n)}</b> <span class="${dv>0?'sb':'bx'}">${dv>0?'▲':'▼'} ${fmt(Math.abs(dv))}%</span></span></div>`}).join('')||'<p class="mut">Nenhum custo mudou.</p>'}${novos.map(i=>`<div class="mov"><span><b>${esc(i.novo.nome)}</b><br><span class="mut">produto novo · entram ${inteiro(qtdUn(i))} un.</span></span><span class="seta-custo"><span class="selo in">🆕 custo inicial</span> <b>${brl(custoEf(i))}</b></span></div>`).join('')}</div>
+ <div class="cart" style="padding:4px 16px">${alt.map(({i,p})=>{const a=p.custo,n=custoEf(i),dv=(n-a)/a*100;return`<div class="mov"><span><b>${esc(p.nome)}</b><br><span class="mut">entram ${inteiro(qtdUn(i))} un.</span></span><span class="seta-custo"><span style="text-decoration:line-through;color:var(--n500)">${brl(a)}</span> → <b>${brl(n)}</b> <span class="${dv>0?'sb':'bx'}">${dv>0?'▲':'▼'} ${fmt(Math.abs(dv))}%</span></span></div>`}).join('')||'<p class="mut">Nenhum custo mudou.</p>'}${novos.map(i=>`<div class="mov"><span><b>${esc(i.novo.nome)}</b><br><span class="mut">produto novo · entram ${inteiro(qtdUn(i))} un.</span></span><span class="seta-custo"><span class="selo in">${ic('novo')}custo inicial</span> <b>${brl(custoEf(i))}</b></span></div>`).join('')}</div>
  <p class="sec-t">Motivo da entrada <span style="color:#dc2626">*</span></p>
  <label class="campo"><span class="sr">Motivo (obrigatório, mínimo 3 caracteres)</span><textarea class="inp ${mot.length<3?'er':''}" id="motivo" data-i="motivo" aria-describedby="mot-d" aria-required="true">${esc(S.motivo)}</textarea><small id="mot-d" class="${mot.length<3?'er':''}" role="status">${mot.length<3?'Informe um motivo com pelo menos 3 caracteres.':'Fica registrado em cada movimento de estoque. Você pode editar.'}</small></label>
  <div class="linha" style="flex-wrap:wrap"><button class="btn sec" style="flex:1" data-a="nav" data-t="revisao">Voltar</button><button class="btn" style="flex:2" id="b-conf" data-a="confirmarEntrada" ${mot.length<3?'disabled':''}>Confirmar entrada de ${inteiro(unid)} un.</button></div>`},
@@ -494,7 +497,7 @@ function notasTabela(){
  const cols=[
   {k:'nf',t:'NF-e',v:r=>r.nf,h:r=>`<b>${r.nf}</b>`},{k:'f',t:'Fornecedor',v:r=>r.forn},{k:'e',t:'Emissão',v:r=>r.emi,o:r=>r.emiO},
   {k:'v',t:'Valor',num:1,v:r=>brl(r.valor),o:r=>r.valor},{k:'l',t:'Lançada em',v:r=>r.quando,o:r=>r.quandoO},{k:'p',t:'Por',v:r=>r.por},
-  {k:'s',t:'Status',v:r=>r.status,h:r=>`<span class="selo ${r.status==='Lançada'?'ok':'pe'}">${r.status==='Lançada'?'✅ Lançada':'✖ Recusada'}</span>`}];
+  {k:'s',t:'Status',v:r=>r.status,h:r=>`<span class="selo ${r.status==='Lançada'?'ok':'pe'}">${r.status==='Lançada'?ic('ck')+'Lançada':ic('x')+'Recusada'}</span>`}];
  return tabelaHtml('notas',cols,rows,{un:'notas',rotulo:'Notas lançadas',rowAttr:r=>`data-a="verNota" data-id="${r.id}" tabindex="0" aria-label="Nota ${r.nf}, ${esc(r.forn)}, ${r.status}. Toque para detalhes."`});
 }
 
@@ -535,7 +538,7 @@ function abrirFolha(cfg){
  const o=cfg.origem&&cfg.origem.getBoundingClientRect();
  const de=o&&o.width?{x:o.left-fr.left,y:o.top-fr.top,w:Math.max(o.width,1),h:Math.max(o.height,1)}:{x:fr.width/2-1,y:fr.height/2-1,w:2,h:2};
  const ov=document.createElement('div');ov.className='ov';
- ov.innerHTML=`<button class="ov-fundo" aria-label="Fechar" tabindex="-1" data-a="fechaFolha"></button><div class="painel" role="dialog" aria-modal="true" aria-label="${esc(cfg.titulo)}" style="left:${al.x}px;top:${al.y}px;width:${al.w}px;height:${al.h}px"><div class="fo"><header><div><h2>${esc(cfg.titulo)}</h2><p>${esc(cfg.sub||'')}</p></div><button class="x" data-a="fechaFolha" aria-label="Fechar">✕</button></header><div class="fo-corpo"></div><div class="fo-pe"></div></div></div>`;
+ ov.innerHTML=`<button class="ov-fundo" aria-label="Fechar" tabindex="-1" data-a="fechaFolha"></button><div class="painel" role="dialog" aria-modal="true" aria-label="${esc(cfg.titulo)}" style="left:${al.x}px;top:${al.y}px;width:${al.w}px;height:${al.h}px"><div class="fo"><header><div><h2>${esc(cfg.titulo)}</h2><p>${esc(cfg.sub||'')}</p></div><button class="x" data-a="fechaFolha" aria-label="Fechar">${ic('x')}</button></header><div class="fo-corpo"></div><div class="fo-pe"></div></div></div>`;
  cam.appendChild(ov);
  const pn=$('.painel',ov),fo=$('.fo',ov),fd=$('.ov-fundo',ov);
  const rec=`translate(${de.x-al.x}px,${de.y-al.y}px) scale(${de.w/al.w},${de.h/al.h})`;
@@ -590,7 +593,7 @@ function folhaItem(){
   const lido='<span class="tag-lido">lido da descrição</span>';
   const parecidos=CAT.filter(p=>p.medida===n.medida&&n.cat==='Pneu');
   return{body:`${nota}
-  ${parecidos.length?`<div class="aviso al" style="margin-bottom:12px"><span aria-hidden="true">⚠</span><span>Já existe produto com esta medida: <b>${esc(parecidos[0].nome)}</b>. Se for o mesmo, <button class="btn fan peq" style="min-height:48px;padding:0 6px;text-decoration:underline" data-a="modoLista">escolha-o na lista</button>.</span></div>`:''}
+  ${parecidos.length?`<div class="aviso al" style="margin-bottom:12px">${ic('alerta')}<span>Já existe produto com esta medida: <b>${esc(parecidos[0].nome)}</b>. Se for o mesmo, <button class="btn fan peq" style="min-height:48px;padding:0 6px;text-decoration:underline" data-a="modoLista">escolha-o na lista</button>.</span></div>`:''}
   <label class="campo"><span>Nome do produto</span><input class="inp ${dup||vazio?'er':''}" id="n-nome" data-i="n-nome" value="${esc(n.nome)}" autocomplete="off">${dup?`<small class="er">Já existe um produto com este nome (“${esc(dup.nome)}”). O nome precisa ser único.</small>`:vazio?'<small class="er">Informe o nome (mín. 3 caracteres).</small>':'<small>Nome único, sem diferenciar maiúsculas e espaços.</small>'}</label>
   <label class="campo"><span>Categoria</span><select class="inp" id="n-cat" data-c="n-cat">${['Pneu','Bateria','Óleo','Outros'].map(c=>`<option ${n.cat===c?'selected':''}>${c}</option>`).join('')}</select></label>
   ${n.cat==='Pneu'?`<label class="campo"><span>Medida ${n.medida?lido:''}</span><input class="inp" data-i="n-medida" value="${esc(n.medida)}" placeholder="205/55 R16"><small>Aro ${(n.medida.match(/R\s?(\d{2})/)||[])[1]||'?'} (lido da medida)</small></label>`:''}
@@ -604,7 +607,7 @@ function folhaItem(){
  const p=prodDe(it);
  const ign=it.status==='ignorado';
  return{body:`${nota}
- ${ign?`<div class="aviso al" style="margin-bottom:12px"><span aria-hidden="true">✖</span><span>Esta linha está <b>ignorada</b> e não entra no estoque. Escolha um produto abaixo para voltar a considerá-la.</span></div>`:''}
+ ${ign?`<div class="aviso al" style="margin-bottom:12px">${ic('x')}<span>Esta linha está <b>ignorada</b> e não entra no estoque. Escolha um produto abaixo para voltar a considerá-la.</span></div>`:''}
  ${p&&!ign?`<div class="cart ${it.status==='casado'?'okc':''}" style="margin-bottom:10px"><span class="mut">Produto escolhido</span><br><b>${esc(p.nome)}</b><br><span class="mut">${it.metodo?'casado por '+esc(it.metodo)+' · ':''}estoque atual ${inteiro(p.estoque)} → depois <b>${inteiro(p.estoque+qtdUn(it))}</b></span></div>`:''}
  <p class="sec-t" style="margin-top:0">${p&&!ign?'Trocar produto':'Escolher produto do sistema'}</p>
  <div class="linha"><div style="position:relative;flex:1"><span style="position:absolute;left:12px;top:14px;color:var(--n400)">${ic('busca')}</span><input class="inp" style="padding-left:40px" type="search" data-i="busca-prod" placeholder="Buscar produto, medida ou amperagem" value="${esc(F.busca)}" aria-label="Buscar produto" autocomplete="off"></div></div>
@@ -616,8 +619,8 @@ function folhaItem(){
  <p id="conv" role="status" style="margin:0;font-size:14px">${resumoConv(it)}</p>
  ${it.fator>1?'<p class="mut" style="margin:4px 0 0">Fator lido da descrição (“CX C/12”). Confira antes de continuar.</p>':''}
  <p class="sec-t">Outras ações</p>
- <button class="btn sec blk" data-a="modoNovo">🆕 Cadastrar como produto novo</button>`,
- foot:`${ign?'':`<button class="btn sec" data-a="ignorar">✖ Ignorar linha</button>`}<button class="btn" data-a="fechaFolha" ${(!p||ign)?'disabled':''}>${p&&!ign?'Pronto':'Escolha um produto'}</button>`};
+ <button class="btn sec blk" data-a="modoNovo">${ic('novo')} Cadastrar como produto novo</button>`,
+ foot:`${ign?'':`<button class="btn sec" data-a="ignorar">${ic('x')} Ignorar linha</button>`}<button class="btn" data-a="fechaFolha" ${(!p||ign)?'disabled':''}>${p&&!ign?'Pronto':'Escolha um produto'}</button>`};
 }
 
 /* ---- câmera simulada ---- */
@@ -629,7 +632,7 @@ function abrirCamera(origem){
 /* ---- detalhe de nota do histórico ---- */
 function abrirNota(id,origem){
  const h=S.hist.find(x=>x.id===id);
- abrirFolha({titulo:`NF-e nº ${h.nf}`,sub:h.forn,origem,max:[560,520],render:()=>({body:`<div class="aviso ${h.status==='Lançada'?'ok':'pe'}" role="note"><span aria-hidden="true">${h.status==='Lançada'?'✅':'✖'}</span><span><b>${h.status}</b>. ${esc(h.obs)}</span></div>
+ abrirFolha({titulo:`NF-e nº ${h.nf}`,sub:h.forn,origem,max:[560,520],render:()=>({body:`<div class="aviso ${h.status==='Lançada'?'ok':'pe'}" role="note">${ic(h.status==='Lançada'?'ck':'x')}<span><b>${h.status}</b>. ${esc(h.obs)}</span></div>
   <div class="cart" style="margin-top:12px"><div class="mov"><span>Emissão</span><b>${h.emi}</b></div><div class="mov"><span>Valor</span><b>${brl(h.valor)}</b></div><div class="mov"><span>${h.status==='Lançada'?'Lançada':'Tentativa'} em</span><b>${h.quando}</b></div><div class="mov" style="border:0"><span>Por</span><b>${esc(h.por)}</b></div></div>`,foot:`<button class="btn sec" data-a="fechaFolha">Fechar</button>${h.status==='Lançada'?'<button class="btn" data-a="nav" data-t="movs">Ver movimentos</button>':''}`})});
 }
 
@@ -733,7 +736,7 @@ function validaChave(){
  if(d.length<44){st.className='';st.textContent=`${d.length} de 44 dígitos`;return}
  if(dvChave(d.slice(0,43))!==Number(d[43])){i.classList.add('er');st.className='er';st.textContent='Dígito verificador não confere. Confira a digitação.';return}
  i.classList.add('ok');b.disabled=false;st.className='';st.style.color='#047857';st.style.fontWeight='600';
- st.textContent=`✓ Chave válida · UF ${d.slice(0,2)} · emitida em ${d.slice(4,6)}/20${d.slice(2,4)} · emitente ${cnpjFmt(d.slice(6,20))}`;
+ st.textContent=`Chave válida · UF ${d.slice(0,2)} · emitida em ${d.slice(4,6)}/20${d.slice(2,4)} · emitente ${cnpjFmt(d.slice(6,20))}`;
 }
 function toast(t){const o=$('.toast');o&&o.remove();const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.textContent=t;$('#camada').appendChild(e);setTimeout(()=>e.remove(),3200)}
 

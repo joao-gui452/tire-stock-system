@@ -61,7 +61,7 @@ export default function VendasPage() {
                   {v.itensSemCusto > 0 ? <div className="mt-1"><Selo tom="alerta">Lucro incompleto (item sem custo)</Selo></div> : null}
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className={v.status === "CANCELADA" ? "text-lg font-bold text-neutral-400 line-through" : "text-lg font-extrabold"}>{formatarMoeda(v.total)}</p>
+                  <p className={v.status === "CANCELADA" ? "text-lg font-bold text-neutral-500 line-through" : "text-lg font-extrabold"}>{formatarMoeda(v.total)}</p>
                   {v.status === "CANCELADA" ? <Selo tom="perigo">Cancelada</Selo> : null}
                 </div>
               </Cartao>

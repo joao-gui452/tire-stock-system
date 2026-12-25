@@ -1,13 +1,16 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { MargemCategoria, MargemProduto } from "@borracharia/shared";
+import { CampoData } from "@/components/campo-data";
 import { PopupZoom } from "@/components/popup-zoom";
 import { TabelaAnalise } from "@/components/tabela-analise";
+import { ChevronRight } from "lucide-react";
+import { IconeSemCusto, LegendaSemCusto } from "@/components/icone-sem-custo";
 import { Botao, Selo } from "@/components/ui";
 import { TabelaCategorias, TabelaDescontos, TabelaParados } from "@/components/tabelas-paineis";
 import { useDescontos, useGiro, useMargem, useResumo } from "@/hooks/use-analises";
-import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
+import { cn, formatarData, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import type { Metrica } from "@/lib/tabela-analise";
 import { dataLocalISO } from "@/lib/venda-calculos";
 import { useAuthStore } from "@/store/auth-store";
@@ -36,7 +39,7 @@ function CartaoIndicador({ rotulo, metrica, aoAbrir, children }: { rotulo: strin
       aria-label={`${rotulo}: ver detalhes por produto`}
       className="rounded-2xl border border-neutral-200 bg-white p-3 text-left shadow-sm transition active:scale-[0.98] active:bg-neutral-50 md:hover:border-marca"
     >
-      <p className="flex items-center justify-between text-xs text-neutral-500">{rotulo}<span aria-hidden>▸</span></p>
+      <p className="flex items-center justify-between text-xs text-neutral-500">{rotulo}<ChevronRight aria-hidden className="size-4 shrink-0" /></p>
       {children}
     </button>
   );
@@ -54,7 +57,7 @@ function Painel({ rotulo, aoAbrir, children }: { rotulo: string; aoAbrir: (orige
         aria-label={`${rotulo}: ver tabela com filtros`}
         className={cn(CLASSE_CARTAO, "block min-h-14 w-full text-left transition active:scale-[0.99] active:bg-neutral-50 md:hover:border-marca")}
       >
-        <span className="pointer-events-none absolute right-4 top-4 text-xs text-neutral-500" aria-hidden>▸</span>
+        <ChevronRight aria-hidden className="pointer-events-none absolute right-4 top-4 size-4 text-neutral-500" />
         {children}
       </button>
     </div>
@@ -94,11 +97,11 @@ function Barra({ valor, maximo, tom }: { valor: number; maximo: number; tom: str
   );
 }
 
-function LinhaMargem({ nome, linha, maximo }: { nome: string; linha: MargemCategoria | MargemProduto; maximo: number }) {
+function LinhaMargem({ nome, semCusto = false, linha, maximo }: { nome: string; semCusto?: boolean; linha: MargemCategoria | MargemProduto; maximo: number }) {
   return (
     <li className="space-y-1 py-2">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 truncate font-medium">{nome}</span>
+        <span className="flex min-w-0 items-center gap-1 font-medium"><span className="truncate">{nome}</span>{semCusto ? <IconeSemCusto /> : null}</span>
         <span className="shrink-0 text-sm">
           <b className="text-emerald-700">{formatarMoeda(linha.lucro)}</b>
           <span className="text-neutral-500"> · margem {formatarPercentual(linha.margem)}</span>
@@ -118,7 +121,10 @@ export default function AnalisesPage() {
   const [de, setDe] = useState(() => dataHaDias(PADRAO_DIAS));
   const [ate, setAte] = useState(() => dataLocalISO());
   const valido = de !== "" && ate !== "" && de <= ate;
-  const periodo = useMemo(() => (valido ? { de, ate } : {}), [valido, de, ate]);
+  // Digitar a data passa por valores incompletos (""): enquanto isso, segue o último período válido
+  // em vez de consultar o período padrão da API.
+  const [periodo, setPeriodo] = useState({ de, ate });
+  if (valido && (periodo.de !== de || periodo.ate !== ate)) setPeriodo({ de, ate });
 
   const [detalhe, setDetalhe] = useState<{ conteudo: Detalhe; origem: DOMRect } | null>(null);
 
@@ -167,10 +173,10 @@ export default function AnalisesPage() {
         ))}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <input type="date" aria-label="De" className="min-h-12 rounded-xl border border-neutral-300 px-3" value={de} max={ate || undefined} onChange={(e) => setDe(e.target.value)} />
-        <input type="date" aria-label="Até" className="min-h-12 rounded-xl border border-neutral-300 px-3" value={ate} min={de || undefined} onChange={(e) => setAte(e.target.value)} />
+        <CampoData aria-label="De" valor={de} max={ate || undefined} onChange={setDe} />
+        <CampoData aria-label="Até" valor={ate} min={de || undefined} onChange={setAte} />
       </div>
-      {!valido ? <p className="text-sm font-medium text-red-600">Escolha um período válido.</p> : null}
+      {!valido ? <p className="text-sm font-medium text-red-600">Escolha um período válido. Mostrando de {formatarData(periodo.de)} a {formatarData(periodo.ate)}.</p> : null}
       {resumo.isError || margem.isError || giro.isError ? <p className="text-red-600">Não foi possível carregar todas as análises.</p> : null}
 
       <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -213,10 +219,10 @@ export default function AnalisesPage() {
         <h2 className="font-bold">Produtos que mais dão lucro</h2>
         <ul className="divide-y">
           {produtos.map((p) => (
-            <LinhaMargem key={p.produtoId} nome={p.semCusto ? `${p.nome} ⚠` : p.nome} linha={p} maximo={maxProd} />
+            <LinhaMargem key={p.produtoId} nome={p.nome} semCusto={p.semCusto} linha={p} maximo={maxProd} />
           ))}
         </ul>
-        <p className="mt-2 text-xs text-neutral-500">⚠ tem venda sem custo cadastrado. Vendas do histórico importado usam o custo atual do produto.</p>
+        <p className="mt-2 text-xs text-neutral-500"><LegendaSemCusto>tem venda sem custo cadastrado. Vendas do histórico importado usam o custo atual do produto.</LegendaSemCusto></p>
       </Painel>
 
       <Painel rotulo="Dinheiro parado" aoAbrir={(o) => abrir({ tipo: "parados" }, o)}>
@@ -225,7 +231,7 @@ export default function AnalisesPage() {
           <Selo tom="alerta">{giro.data ? formatarMoeda(giro.data.totalCapitalParado) : "…"}</Selo>
         </div>
         <p className="text-sm text-neutral-500">Produtos com estoque que não venderam no período.</p>
-        {parados.length === 0 && giro.data ? <p className="mt-2 text-neutral-500">Nenhum produto parado. 👍</p> : null}
+        {parados.length === 0 && giro.data ? <p className="mt-2 text-neutral-500">Nenhum produto parado.</p> : null}
         <ul className="divide-y">
           {parados.map((i) => (
             <li key={i.produtoId} className="flex items-center justify-between gap-2 py-2 text-sm">
@@ -240,7 +246,7 @@ export default function AnalisesPage() {
         <PopupZoom
           origem={detalhe.origem}
           titulo={tituloDoDetalhe(detalhe.conteudo)}
-          subtitulo={`Período: ${de.split("-").reverse().join("/")} a ${ate.split("-").reverse().join("/")}`}
+          subtitulo={`Período: ${formatarData(periodo.de)} a ${formatarData(periodo.ate)}`}
           onFechado={() => setDetalhe(null)}
         >
           {conteudoDoDetalhe(detalhe.conteudo)}

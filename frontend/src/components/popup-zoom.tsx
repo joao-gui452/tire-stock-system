@@ -2,6 +2,7 @@
 
 import { useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { X } from "lucide-react";
 import { caixaFinal } from "@/lib/zoom-geometria";
 import { useZoom } from "./zoom-nucleo";
 
@@ -40,7 +41,7 @@ export function PopupZoom({ origem, titulo, subtitulo, onFechado, children }: {
         aria-label="Fechar"
         tabIndex={-1}
         onClick={fechar}
-        className="absolute inset-0 cursor-default bg-neutral-900/40 backdrop-blur-md"
+        className="absolute inset-0 cursor-default bg-veu/40 backdrop-blur-md"
         style={{ opacity: aberto ? 1 : 0, transition: anima ? `opacity ${dur}ms ease` : "none" }}
       />
       <div
@@ -73,9 +74,9 @@ export function PopupZoom({ origem, titulo, subtitulo, onFechado, children }: {
             <button
               onClick={fechar}
               aria-label="Fechar"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xl text-neutral-600 active:bg-neutral-200"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-neutral-600 active:bg-neutral-200"
             >
-              ✕
+              <X aria-hidden className="size-5" />
             </button>
           </header>
           <div className="min-h-0 flex-1">{children}</div>
