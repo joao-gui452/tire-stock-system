@@ -246,11 +246,15 @@ export const erroArquivoGrande = (): ErroAplicacao =>
 // ─── Revisar ───────────────────────────────────────────────────────────
 /** Trava a nota até o fim da transação: revisão, confirmação e descarte nunca correm juntos. */
 async function travarPendente(tx: Tx, id: string): Promise<void> {
-  const [n] = await tx<{ status: StatusNota; finalizadaEm: Date | null; compraNumero: number | null }[]>`
-    SELECT n.status, n.finalizada_em, (SELECT numero FROM compra WHERE id = n.compra_id) AS compra_numero FROM nota_fiscal n WHERE n.id = ${id} FOR UPDATE
+  const [n] = await tx<{ status: StatusNota; finalizadaEm: Date | null; compraId: string | null }[]>`
+    SELECT status, finalizada_em, compra_id FROM nota_fiscal WHERE id = ${id} FOR UPDATE
   `;
   if (!n) throw new ErroNaoEncontrado("Nota fiscal");
-  if (n.status === "CONFIRMADA" && n.finalizadaEm) throw new ErroConflito(`Esta nota já foi lançada em ${dataBr.format(n.finalizadaEm)} (entrada nº ${n.compraNumero})`);
+  if (n.status === "CONFIRMADA" && n.finalizadaEm) {
+    // Consulta à parte: quem esperou a trava não enxergaria, no mesmo comando, a compra recém-gravada.
+    const [c] = await tx<{ numero: number }[]>`SELECT numero FROM compra WHERE id = ${n.compraId}`;
+    throw new ErroConflito(`Esta nota já foi lançada em ${dataBr.format(n.finalizadaEm)} (entrada nº ${c?.numero})`);
+  }
   if (n.status === "DESCARTADA") throw new ErroConflito("Esta nota foi descartada. Envie o XML de novo se quiser lançá-la.");
 }
 

@@ -92,6 +92,9 @@ export function sugerirFator(i: Omit<ItemParaCasar, "codigoFornecedor">): FatorS
   return { fator: embalagem ?? 1, conferido: false };
 }
 
+/** Palavras para comparar nomes, com amperagem e viscosidade escritas de um jeito só ("60AH" = "60A", "5W-30" = "5W30"). */
+const palavras = (s: string): string[] => tokens(s.replace(/(?<!\d)(\d{2,3})\s?AH?\b/gi, "$1a").replace(/(?<!\d)(\d{1,2})\s?W\s?-?\s?(\d{2})(?!\d)/gi, "$1w$2"));
+
 // ─── Produto ───────────────────────────────────────────────────────────
 /**
  * Decide sozinho só com sinal forte: apelido do fornecedor, código de barras ou código interno. Medida de
@@ -115,18 +118,18 @@ export function casarItem(i: ItemParaCasar, produtos: readonly ProdutoCadastro[]
   if (serve(porEanTrib)) return { produtoId: porEanTrib.id, metodo: "EAN", ...fator };
 
   const porCodigo = produtos.find((p) => p.codigo !== null && p.codigo === i.codigoFornecedor);
-  if (serve(porCodigo) && pontuar(tokens(i.descricao), tokens(porCodigo.nome), false) >= SCORE_MINIMO) return { produtoId: porCodigo.id, metodo: "CODIGO", ...fator };
+  if (serve(porCodigo) && pontuar(palavras(i.descricao), palavras(porCodigo.nome), false) >= SCORE_MINIMO) return { produtoId: porCodigo.id, metodo: "CODIGO", ...fator };
   return null;
 }
 
 /** Produtos parecidos, do melhor para o pior. Mesma medida de pneu vem primeiro; medida diferente nunca aparece. */
 export function sugerirProdutos(descricao: string, produtos: readonly ProdutoCadastro[]): CandidatoProduto[] {
   const medida = medidaDePneu(descricao);
-  const doItem = tokens(descricao);
+  const doItem = palavras(descricao);
   const normalizado = normalizar(descricao);
   return produtos
     .filter((p) => !medidaConflita(descricao, p))
-    .map((p) => ({ p, mesmaMedida: medida !== null && medidaDoProduto(p) === medida, score: pontuar(doItem, tokens(p.nome), normalizar(p.nome) === normalizado) }))
+    .map((p) => ({ p, mesmaMedida: medida !== null && medidaDoProduto(p) === medida, score: pontuar(doItem, palavras(p.nome), normalizar(p.nome) === normalizado) }))
     .filter((c) => c.mesmaMedida || c.score >= SCORE_MINIMO)
     .sort((a, b) => Number(b.mesmaMedida) - Number(a.mesmaMedida) || b.score - a.score || a.p.nome.localeCompare(b.p.nome, "pt-BR"))
     .slice(0, MAX_SUGESTOES)
@@ -136,8 +139,8 @@ export function sugerirProdutos(descricao: string, produtos: readonly ProdutoCad
 /** O fornecedor reaproveitou o código para outra coisa? Menos da metade das palavras em comum. */
 export function descricaoMudou(antes: string, agora: string): boolean {
   if (medidaDePneu(antes) !== medidaDePneu(agora)) return true;
-  const a = new Set(tokens(antes));
-  const b = new Set(tokens(agora));
+  const a = new Set(palavras(antes));
+  const b = new Set(palavras(agora));
   const comuns = [...a].filter((t) => b.has(t)).length;
   return comuns < Math.min(a.size, b.size) / 2;
 }

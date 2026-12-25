@@ -77,6 +77,11 @@ describe("casamento", () => {
     expect(casarItem(item("PNEU 1757013"), [p13], semApelido)).toBeNull();
     expect(sugerirProdutos("PNEU 175/70R13 82T XL MARCA QUALQUER TOURING", [p14, p13]).map((s) => s.produtoId)).toEqual(["p13"]);
   });
+  it("sugere bateria e óleo mesmo com amperagem e viscosidade escritas de outro jeito", () => {
+    const cadastro = [produto("b", "Bateria Moura 60A"), produto("o", "Óleo 5W-30 sintético 1L"), produto("x", "Válvula")];
+    expect(sugerirProdutos("BATERIA 60AH 12V SELADA LIVRE MANUT", cadastro).map((s) => s.produtoId)).toEqual(["b"]);
+    expect(sugerirProdutos("OLEO MOTOR 5W30 SINTETICO 1L CX C/12", cadastro)[0]?.produtoId).toBe("o");
+  });
   it("medida diferente derruba apelido, EAN, código e sugestão", () => {
     const i = item("PNEU 175/70R13", { ean: "7890000000017" });
     expect(casarItem(i, [p14], new Map([["X1", { produtoId: "p14", fator: 1, unidade: "UN", descricao: "" }]]))).toBeNull();

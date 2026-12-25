@@ -215,7 +215,7 @@ describe.skipIf(!temBanco)("entrada por nota fiscal com banco real", () => {
     const n = await pronta();
     const r = await Promise.allSettled(Array.from({ length: 5 }, () => s.confirmarNota(n.id, "Compra", dono)));
     expect(r.filter((x) => x.status === "fulfilled")).toHaveLength(1);
-    for (const x of r) if (x.status === "rejected") expect(x.reason).toMatchObject({ statusHttp: 409 });
+    for (const x of r) if (x.status === "rejected") expect(x.reason).toMatchObject({ statusHttp: 409, mensagem: expect.stringContaining("entrada nº 1)") });
     expect(await contar()).toEqual({ movimentos: 1, compras: 1, produtos: 1, fornecedores: 1, apelidos: 1 });
   });
 
