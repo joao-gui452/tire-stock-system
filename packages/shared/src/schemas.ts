@@ -115,6 +115,43 @@ export const produtoPatchSchema = produtoInputSchema
   });
 export type ProdutoPatch = z.infer<typeof produtoPatchSchema>;
 
+/** Produtos por pedido na alteração em lote. */
+export const LOTE_PRODUTOS_MAX = 200;
+
+/** `de` é o valor que a pessoa viu: se o produto já tem outro, alguém mudou antes e o pedido é recusado. */
+const mudanca = <T extends z.ZodTypeAny>(valor: T) => z.object({ de: valor, para: valor });
+
+/** Alterações de um produto no lote. Em `atributos` vão só as chaves alteradas (as outras ficam como estão); `para: null` limpa. */
+export const produtoLoteItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    custo: mudanca(dinheiro.nullable()).optional(),
+    precoTabela: mudanca(dinheiro.nullable()).optional(),
+    estoqueMinimo: mudanca(produtoInputSchema.shape.estoqueMinimo.removeDefault()).optional(),
+    atributos: registroLimitado(mudanca(valorAtributoSchema), { max: 200, chaveMax: 100 }).optional(),
+  })
+  .refine((v) => v.custo ?? v.precoTabela ?? v.estoqueMinimo ?? Object.keys(v.atributos ?? {}).length > 0, { message: "Informe ao menos um campo para alterar" });
+export type ProdutoLoteItem = z.infer<typeof produtoLoteItemSchema>;
+
+/** Vários produtos com UM motivo: ou todos são gravados, ou nenhum. */
+export const produtoLoteSchema = z
+  .object({ motivo: motivoSchema, itens: listaLimitada(produtoLoteItemSchema, { min: 1, max: LOTE_PRODUTOS_MAX }) })
+  .refine((v) => new Set(v.itens.map((i) => i.id)).size === v.itens.length, { message: "Produto repetido no pedido", path: ["itens"] });
+export type ProdutoLote = z.infer<typeof produtoLoteSchema>;
+
+export const produtoLoteRespostaSchema = z.object({ atualizados: z.number().int() });
+export type ProdutoLoteResposta = z.infer<typeof produtoLoteRespostaSchema>;
+
+/**
+ * `detalhes` do erro do lote. `campo`: custo, precoTabela, estoqueMinimo ou `attr:<chave>`; null = o produto todo.
+ * Conflito (409): `atual` é o valor gravado agora. Valor inválido (422): `mensagem` diz o problema.
+ */
+export const produtoLoteDetalhesSchema = z.object({
+  conflitos: z.array(z.object({ id: z.string(), nome: z.string(), campo: z.string(), atual: valorAtributoSchema })).optional(),
+  invalidos: z.array(z.object({ id: z.string(), campo: z.string().nullable(), mensagem: z.string() })).optional(),
+});
+export type ProdutoLoteDetalhes = z.infer<typeof produtoLoteDetalhesSchema>;
+
 export const produtoSchema = produtoInputSchema.extend({
   id: z.string().uuid(),
   categoriaId: z.string().uuid(),

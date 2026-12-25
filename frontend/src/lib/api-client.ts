@@ -2,6 +2,7 @@
 
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
 import { CODIGOS_SENHA, erroApiSchema, loginRespostaSchema, type LoginResposta } from "@borracharia/shared";
+import type { z } from "zod";
 import { env } from "./env";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -94,4 +95,11 @@ export function mensagemDeErro(erro: unknown): string {
     if (!erro.response) return "Sem conexão com o servidor";
   }
   return "Algo deu errado. Tente de novo.";
+}
+
+/** `detalhes` do erro no formato que a rota promete; null se o erro é de outro tipo. */
+export function detalhesDoErro<T>(erro: unknown, formato: z.ZodType<T>): T | null {
+  const corpo = axios.isAxiosError(erro) ? erroApiSchema.safeParse(erro.response?.data) : null;
+  const detalhes = corpo?.success ? formato.safeParse(corpo.data.erro.detalhes) : null;
+  return detalhes?.success ? detalhes.data : null;
 }

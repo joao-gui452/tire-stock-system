@@ -9,6 +9,9 @@ input, select, textarea { font-size: 16px; }
 /* Campo sem classe de fundo usaria o cinza nativo do navegador no tema escuro. */
 @layer base { input, select, textarea { @apply bg-white; } }
 @layer utilities {
+  /* Fileira que rola de lado com o dedo ou a roda do mouse: a barra só roubaria altura. */
+  .sem-barra { scrollbar-width: none; }
+  .sem-barra::-webkit-scrollbar { display: none; }
   .pb-seguro { padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem); }
 }
 

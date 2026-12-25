@@ -14,9 +14,7 @@ describe("itemAtivo", () => {
     ["/vendas/123", "historico-vendas"],
     ["/produtos", "produtos"],
     ["/produtos?tipo=pneu", "produtos"],
-    ["/produtos?abaixoMinimo=1", "abaixo-minimo"],
-    ["/produtos?tipo=pneu&abaixoMinimo=1", "abaixo-minimo"],
-    ["/produtos?abaixoMinimo=0", "produtos"],
+    ["/produtos?abaixoMinimo=1", "produtos"],
     ["/produtos/incompletos", "cadastros-incompletos"],
     ["/produtos/incompletos?tipo=pneu", "cadastros-incompletos"],
     ["/produtos/novo", "produtos"],
@@ -65,9 +63,15 @@ describe("menuDoPapel", () => {
   });
 });
 
+it("destino com parâmetros é um filtro: só acende na tela exata e com eles presentes", () => {
+  const itens = [{ tipo: "link", id: "lista", rotulo: "Lista", href: "/lista" }, { tipo: "link", id: "filtro", rotulo: "Filtro", href: "/lista?f=1" }] as const;
+  const ativo = (url: string) => { const u = new URL(url, "http://loja"); return itemAtivo(itens, u.pathname, u.searchParams)?.id; };
+  expect(["/lista", "/lista?f=1", "/lista?a=2&f=1", "/lista?f=0", "/lista/1?f=1"].map(ativo)).toEqual(["lista", "filtro", "filtro", "lista", "lista"]);
+});
+
 describe("grupoDoItem", () => {
   it("acha o grupo do subitem; item solto não tem grupo", () => {
-    expect(grupoDoItem(MENU, "abaixo-minimo")).toBe("estoque");
+    expect(grupoDoItem(MENU, "produtos")).toBe("estoque");
     expect(grupoDoItem(MENU, "clientes")).toBeNull();
     expect(grupoDoItem(MENU, undefined)).toBeNull();
   });
@@ -83,7 +87,7 @@ describe("celular", () => {
   it("agrupa por título e junta os itens soltos em Outros", () => {
     expect(secoesDaFolha(MENU, ATALHOS_CELULAR).map((s) => [s.titulo, s.itens.map((i) => i.id)])).toEqual([
       ["Vendas", ["nova-venda"]],
-      ["Estoque", ["abaixo-minimo", "cadastros-incompletos", "entrada", "notas-fiscais", "comprar"]],
+      ["Estoque", ["cadastros-incompletos", "entrada", "notas-fiscais", "comprar"]],
       ["Outros", ["clientes", "analises"]],
     ]);
   });

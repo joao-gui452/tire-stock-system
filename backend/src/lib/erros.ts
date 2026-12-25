@@ -32,8 +32,8 @@ export class ErroNaoEncontrado extends ErroAplicacao {
   }
 }
 export class ErroConflito extends ErroAplicacao {
-  constructor(mensagem: string) {
-    super("CONFLITO", mensagem, 409);
+  constructor(mensagem: string, detalhes?: unknown) {
+    super("CONFLITO", mensagem, 409, detalhes);
   }
 }
 export class ErroRegraNegocio extends ErroAplicacao {

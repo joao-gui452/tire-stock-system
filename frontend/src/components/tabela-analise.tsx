@@ -13,7 +13,7 @@ import {
 /** Colunas do tipo: Produto, (Categoria só no resumo), atributos do tipo e os números. */
 function colunasDoTipo(tipo: Tipo): Array<Coluna<LinhaTabela>> {
   return [
-    { chave: "nome", rotulo: "Produto", tipo: "texto", valor: (l) => l.nome, classe: () => "font-medium", render: (l) => <>{l.nome}{l.semCusto ? <> <IconeSemCusto /></> : null}</> },
+    { chave: "nome", rotulo: "Produto", tipo: "texto", longa: true, valor: (l) => l.nome, classe: () => "font-medium", render: (l) => <>{l.nome}{l.semCusto ? <> <IconeSemCusto /></> : null}</> },
     ...(tipo.id === "resumo" ? [{ chave: "categoria", rotulo: "Categoria", tipo: "texto" as const, valor: (l: LinhaTabela) => l.categoria }] : []),
     ...tipo.atributos.map((a): Coluna<LinhaTabela> => ({
       chave: `attr:${a.chave}`, rotulo: a.rotulo, tipo: "texto", sufixo: a.sufixo,

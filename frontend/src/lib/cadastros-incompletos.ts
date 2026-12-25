@@ -32,12 +32,6 @@ export function produtosIncompletos(produtos: readonly Produto[], categorias: re
     .sort((a, b) => Number(b.saldo > 0) - Number(a.saldo > 0) || b.faltas.length - a.faltas.length || a.nome.localeCompare(b.nome, "pt-BR", { numeric: true }));
 }
 
-/** A célula desta coluna está vazia por falta de cadastro? A medida é montada com a largura e o aro. */
-export function celulaEmFalta(p: ProdutoIncompleto, chaveColuna: string): boolean {
-  const origens = chaveColuna === "medida" ? [chaveAtributo("largura"), chaveAtributo("aro")] : [chaveColuna];
-  return p.faltas.some((f) => origens.includes(f.chave));
-}
-
 // ─── Ida e volta entre a lista e o produto ─────────────────────────────
 
 const ORIGEM = "de";

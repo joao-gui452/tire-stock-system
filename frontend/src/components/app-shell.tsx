@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
-import { AlertTriangle, BarChart3, Bot, ChevronRight, ClipboardList, FileText, History, Home, LogOut, MoreHorizontal, Package, PackagePlus, Receipt, Settings, ShoppingBasket, ShoppingCart, Users, Warehouse, type LucideIcon } from "lucide-react";
+import { BarChart3, Bot, ChevronRight, ClipboardList, FileText, History, Home, LogOut, MoreHorizontal, Package, PackagePlus, Receipt, Settings, ShoppingBasket, ShoppingCart, Users, Warehouse, type LucideIcon } from "lucide-react";
+import { LembreteAoSair } from "@/components/produtos/barra-pendencias";
 import { useSair } from "@/hooks/use-sair";
 import { ATALHOS_CELULAR, ITEM_CONFIGURACOES, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type GrupoMenu, type ItemMenu } from "@/lib/menu";
 import { lerGrupos, salvarGrupo } from "@/lib/menu-grupos";
@@ -19,7 +20,6 @@ const ICONES: Record<IdMenu, LucideIcon> = {
   "historico-vendas": History,
   estoque: Warehouse,
   produtos: Package,
-  "abaixo-minimo": AlertTriangle,
   "cadastros-incompletos": ClipboardList,
   entrada: PackagePlus,
   "notas-fiscais": FileText,
@@ -55,8 +55,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-dvh md:flex">
       <Suspense fallback={<div className="hidden w-60 shrink-0 md:block" />}><MenuLateral onSair={sair} /></Suspense>
-      <main className="mx-auto w-full max-w-5xl flex-1 p-4 pb-[calc(var(--nav-h,4.25rem)+1.5rem)] md:p-8 md:pb-8">{children}</main>
+      {/* Tela de tabela (`data-tela-larga`) usa a largura toda; texto e formulário param em 5xl para não esticar. */}
+      <main className="mx-auto w-full min-w-0 max-w-5xl flex-1 has-[[data-tela-larga]]:max-w-[110rem] p-4 pb-[calc(var(--nav-h,4.25rem)+1.5rem)] md:p-8 md:pb-8">{children}</main>
       <Suspense fallback={null}><MenuCelular onSair={sair} /></Suspense>
+      <LembreteAoSair />
     </div>
   );
 }

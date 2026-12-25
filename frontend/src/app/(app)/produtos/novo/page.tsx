@@ -1,9 +1,12 @@
 "use client";
 
 import { Suspense, useEffect } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { ProdutoForm } from "@/components/produto-form";
+import { Cartao } from "@/components/ui";
 import { useCriarProduto } from "@/hooks/use-produtos";
 import { mensagemDeErro } from "@/lib/api-client";
 import { useAuthStore } from "@/store/auth-store";
@@ -19,9 +22,10 @@ function NovoProduto() {
   }, [papel, router]);
 
   return (
-    <div className="mx-auto max-w-xl space-y-4">
-      <h1 className="text-2xl font-bold">Novo produto</h1>
-      <ProdutoForm
+    <div className="mx-auto max-w-3xl space-y-3">
+      <Link href={`/produtos${tipo ? `?tipo=${tipo}` : ""}`} className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-neutral-600 hover:text-neutral-900"><ArrowLeft aria-hidden className="size-4" /> Produtos</Link>
+      <h1 className="text-xl font-bold">Novo produto</h1>
+      <Cartao className="shadow-none"><ProdutoForm
         categoriaInicialId={tipo}
         onSalvar={async (dados) => {
           try {
@@ -32,7 +36,7 @@ function NovoProduto() {
             toast.error(mensagemDeErro(e));
           }
         }}
-      />
+      /></Cartao>
     </div>
   );
 }
