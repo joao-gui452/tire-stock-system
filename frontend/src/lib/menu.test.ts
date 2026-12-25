@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ATALHOS_CELULAR, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type EntradaMenu } from "./menu";
+import { ATALHOS_CELULAR, ITEM_CONFIGURACOES, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type EntradaMenu } from "./menu";
 
 const ativoEm = (url: string, itens = itensDoMenu(MENU)) => {
   const u = new URL(url, "http://loja");
@@ -35,6 +35,15 @@ describe("itemAtivo", () => {
     expect(ativoEm("/vendas/nova", [...ATALHOS_CELULAR])).toBe("vendas");
     expect(ativoEm("/produtos?abaixoMinimo=1", [...ATALHOS_CELULAR])).toBe("produtos");
     expect(ativoEm("/estoque/entrada", [...ATALHOS_CELULAR])).toBeNull();
+  });
+});
+
+describe("Configurações", () => {
+  it("acende só na própria tela, e nenhum atalho da barra acende junto", () => {
+    const itens = [...itensDoMenu(MENU), ITEM_CONFIGURACOES];
+    expect(ativoEm("/configuracoes", itens)).toBe("configuracoes");
+    expect(ativoEm("/", itens)).toBe("inicio");
+    expect(ativoEm("/configuracoes", [...ATALHOS_CELULAR])).toBeNull();
   });
 });
 
