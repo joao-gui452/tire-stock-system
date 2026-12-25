@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { BarChart3, Home, LogOut, Bot, MoreHorizontal, Package, PackagePlus, ShoppingBasket, ShoppingCart, Users } from "lucide-react";
 import { api } from "@/lib/api-client";
+import { SeletorTema } from "@/components/seletor-tema";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -61,6 +62,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <div className="border-t pt-3 text-sm">
           <p className="font-medium">{usuario?.nome}</p>
           <p className="mb-2 text-xs text-neutral-500">{usuario?.papel === "DONO" ? "Dono" : "Funcionário"}</p>
+          <SeletorTema className="mb-2" />
           <button onClick={sair} className="flex min-h-10 items-center gap-2 text-neutral-600 hover:text-neutral-900"><LogOut className="size-4" /> Sair</button>
         </div>
       </aside>
@@ -76,6 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Icone className="size-5" /> {rotulo}
               </Link>
             ))}
+            <SeletorTema className="my-1" />
             <button onClick={sair} className="flex min-h-12 items-center gap-3 rounded-xl px-3 font-medium text-neutral-700"><LogOut className="size-5" /> Sair</button>
           </div>
         </div>
