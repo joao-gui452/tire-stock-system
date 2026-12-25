@@ -24,9 +24,14 @@ import vendasRoutes from "./routes/vendas.routes.js";
 import comprasRoutes from "./routes/compras.routes.js";
 import type {} from "./types/fastify.js";
 
+/** O maior pedido comum (200 itens de compra) passa longe disto. Rota que precisa de mais declara o seu `bodyLimit`. */
+const CORPO_MAXIMO = 128 * 1024;
+/** Quem está digitando corrige os primeiros erros; devolver milhares só serviria para gastar a memória da API. */
+const MAX_DETALHES = 20;
+
 /** `aoRegistrarRota`: os testes de permissão percorrem todas as rotas, para nenhuma nova escapar da matriz. */
 export async function buildServer(aoRegistrarRota?: (rota: RouteOptions) => void) {
-  const app = Fastify({ loggerInstance: logger, trustProxy: ehProxyConfiavel, bodyLimit: 1024 * 1024 }).withTypeProvider<ZodTypeProvider>();
+  const app = Fastify({ loggerInstance: logger, trustProxy: ehProxyConfiavel, bodyLimit: CORPO_MAXIMO }).withTypeProvider<ZodTypeProvider>();
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -56,7 +61,7 @@ export async function buildServer(aoRegistrarRota?: (rota: RouteOptions) => void
       return reply.status(err.statusHttp).send({ erro: { codigo: err.codigo, mensagem: err.mensagem, detalhes: err.detalhes } });
     }
     if (hasZodFastifySchemaValidationErrors(err)) {
-      return reply.status(400).send({ erro: { codigo: "VALIDACAO", mensagem: "Dados inválidos", detalhes: err.validation } });
+      return reply.status(400).send({ erro: { codigo: "VALIDACAO", mensagem: "Dados inválidos", detalhes: err.validation.slice(0, MAX_DETALHES) } });
     }
     const status = (err as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) request.log.error({ err }, "erro não tratado");

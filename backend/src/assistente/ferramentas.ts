@@ -1,6 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { categoriaNomeSchema, motivoSchema, periodoQuerySchema, vendaFiltroSchema, type Papel } from "@borracharia/shared";
+import { categoriaNomeSchema, listaLimitada, motivoSchema, periodoQuerySchema, vendaFiltroSchema, type Papel } from "@borracharia/shared";
 import { logger } from "../lib/logger.js";
 import { ErroAplicacao, ErroProibido } from "../lib/erros.js";
 import { margem, resumo, sugestoesDeCompra } from "../services/analises.service.js";
@@ -244,10 +244,7 @@ const RESPOSTA_PROPOSTA = (titulo: string, id: string) => ({
 const proporCompraEntrada = z.object({
   motivo: motivoSchema,
   fornecedorId: z.string().uuid().nullable().default(null),
-  itens: z
-    .array(z.object({ produtoId: z.string().uuid(), quantidade: z.number().int().min(1), custoUnitario: z.number().min(0).nullable().default(null) }))
-    .min(1)
-    .max(100),
+  itens: listaLimitada(z.object({ produtoId: z.string().uuid(), quantidade: z.number().int().min(1), custoUnitario: z.number().min(0).nullable().default(null) }), { min: 1, max: 100 }),
 });
 const proporCompra: Ferramenta = {
   nome: "propor_compra",

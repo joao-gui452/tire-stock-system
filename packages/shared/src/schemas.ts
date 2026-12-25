@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada, registroLimitado } from "./limites.js";
 import {
   MOTIVO_MAX_CHARS,
   MOTIVO_MIN_CHARS,
@@ -25,7 +26,7 @@ export const valorAtributoSchema = z.union([z.string().max(200), z.number(), z.n
 export type ValorAtributo = z.infer<typeof valorAtributoSchema>;
 
 /** chave do atributo → valor. Na saída (API) só aparecem as chaves que têm valor. */
-export const atributosProdutoSchema = z.record(z.string(), valorAtributoSchema);
+export const atributosProdutoSchema = registroLimitado(valorAtributoSchema, { max: 200, chaveMax: 100 });
 export type AtributosProduto = z.infer<typeof atributosProdutoSchema>;
 
 const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
@@ -147,7 +148,7 @@ export type MovimentoItem = z.infer<typeof movimentoItemSchema>;
 /** Um lançamento = N itens com UM motivo comum (base da entrada por lista de compras). */
 export const movimentoLoteSchema = z.object({
   motivo: motivoSchema,
-  itens: z.array(movimentoItemSchema).min(1).max(200),
+  itens: listaLimitada(movimentoItemSchema, { min: 1, max: 200 }),
 });
 export type MovimentoLote = z.infer<typeof movimentoLoteSchema>;
 

@@ -194,6 +194,29 @@ describe.skipIf(!temBanco)("matriz de permissões com banco real", () => {
     expect(r.statusCode).toBe(401); // 413 indicaria que o servidor chegou a olhar o corpo
   });
 
+  it("lista gigante de itens errados tem resposta curta, com ou sem login e nas rotas públicas", async () => {
+    const itens = `[${"{},".repeat(40_000)}{}]`; // cabe no limite do corpo: o que segura é o limite da lista
+    const mandar = (url: string, corpo: string, papel: "DONO" | null) =>
+      app.inject({ method: "POST", url: `/api/v1${url}`, payload: corpo, headers: { "content-type": "application/json", origin: ORIGEM, ...(papel ? { authorization: `Bearer ${token[papel]}` } : {}) } });
+    const casos = [
+      ["/vendas", `{"itens":${itens}}`, 400], ["/compras/confirmar", `{"motivo":"Teste","itens":${itens}}`, 400],
+      ["/estoque/movimentos", `{"motivo":"Teste","itens":${itens}}`, 400], ["/categorias", `{"nome":"Teste","motivo":"Teste","atributos":${itens}}`, 400],
+    ] as const;
+    for (const [url, corpo, status] of casos) {
+      expect((await mandar(url, corpo, null)).statusCode, url).toBe(401);
+      const r = await mandar(url, corpo, "DONO");
+      expect(r.statusCode, url).toBe(status);
+      expect(r.body.length, url).toBeLessThan(2000);
+    }
+    const login = await mandar("/auth/login", `{"email":${itens},"senha":1}`, null);
+    expect(login.statusCode).toBe(400);
+    expect(login.body.length).toBeLessThan(2000);
+    // Muitos erros legítimos (lista dentro do limite) também não viram uma resposta enorme.
+    const muitos = await mandar("/vendas", `{"itens":[${"{},".repeat(99)}{}]}`, "DONO");
+    expect(muitos.json().erro.detalhes).toHaveLength(20);
+    expect((await mandar("/vendas", `{"itens":"${"a".repeat(200 * 1024)}"}`, "DONO")).statusCode).toBe(413);
+  });
+
   it("cabeçalhos: sem cache, sem quadro e HSTS só deste endereço", async () => {
     const r = await pedir("FUNCIONARIO", "GET", "/clientes");
     expect(r.headers["cache-control"]).toBe("no-store");

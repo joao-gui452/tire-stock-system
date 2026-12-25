@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada } from "./limites.js";
 import { motivoSchema } from "./schemas.js";
 
 const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
@@ -21,7 +22,7 @@ export const vendaInputSchema = z.object({
   clienteId: z.string().uuid().nullable().default(null),
   /** Legado: nome livre, usado só quando não há `clienteId`. */
   clienteNome: z.string().trim().min(2).max(120).nullable().default(null),
-  itens: z.array(vendaItemInputSchema).min(1).max(100),
+  itens: listaLimitada(vendaItemInputSchema, { min: 1, max: 100 }),
 });
 export type VendaInput = z.infer<typeof vendaInputSchema>;
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { listaLimitada } from "./limites.js";
 import { motivoSchema } from "./schemas.js";
 
 /**
@@ -16,10 +17,7 @@ export const payloadPropostaSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("LANCAR_COMPRA"),
     motivo: motivoSchema,
     fornecedorId: z.string().uuid().nullable(),
-    itens: z
-      .array(z.object({ produtoId: z.string().uuid(), quantidade: z.number().int().min(1), custoUnitario: z.number().min(0).nullable() }))
-      .min(1)
-      .max(100),
+    itens: listaLimitada(z.object({ produtoId: z.string().uuid(), quantidade: z.number().int().min(1), custoUnitario: z.number().min(0).nullable() }), { min: 1, max: 100 }),
   }),
   z.object({
     tipo: z.literal("AJUSTAR_ESTOQUE"),
