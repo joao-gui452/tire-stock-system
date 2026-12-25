@@ -5,6 +5,7 @@ import {
   MOTIVO_MIN_CHARS,
   PAPEIS,
   TIPOS_MOVIMENTO,
+  TIPOS_MOVIMENTO_MANUAL,
   UNIDADES,
   VEICULOS,
   type TipoMovimento,
@@ -131,17 +132,23 @@ export function sinalPermitido(tipo: TipoMovimento, quantidade: number): boolean
   }
 }
 
+/** Item do lançamento MANUAL. Venda, compra e nota fiscal gravam pelos próprios services, não por aqui. */
 export const movimentoItemSchema = z
   .object({
     produtoId: z.string().uuid(),
-    tipo: z.enum(TIPOS_MOVIMENTO),
+    tipo: z.enum(TIPOS_MOVIMENTO_MANUAL),
     /** Delta com sinal: entrada positiva, saída negativa. */
     quantidade: z.number().int().min(-100_000).max(100_000),
+    /** Custo pago; só existe na COMPRA. */
     precoUnitario: dinheiro.nullable().default(null),
   })
   .refine((v) => sinalPermitido(v.tipo, v.quantidade), {
     message: "Quantidade inválida para o tipo de movimento",
     path: ["quantidade"],
+  })
+  .refine((v) => v.tipo === "COMPRA" || v.precoUnitario === null, {
+    message: "Só a entrada por compra aceita custo",
+    path: ["precoUnitario"],
   });
 export type MovimentoItem = z.infer<typeof movimentoItemSchema>;
 

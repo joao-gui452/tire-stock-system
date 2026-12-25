@@ -3,13 +3,13 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { motivoSchema, type Produto, type TipoMovimento } from "@borracharia/shared";
+import { motivoSchema, type Produto, type TipoMovimentoManual } from "@borracharia/shared";
 import { useRegistrarMovimentos } from "@/hooks/use-produtos";
 import { mensagemDeErro } from "@/lib/api-client";
 import { Botao, Campo, Folha, Input, Select, Textarea } from "@/components/ui";
 
 type Opcao = "COMPRA" | "AJUSTE_MAIS" | "AJUSTE_MENOS" | "PERDA";
-const OPCOES: { valor: Opcao; rotulo: string; tipo: TipoMovimento; sinal: 1 | -1 }[] = [
+const OPCOES: { valor: Opcao; rotulo: string; tipo: TipoMovimentoManual; sinal: 1 | -1 }[] = [
   { valor: "COMPRA", rotulo: "Entrada (compra)", tipo: "COMPRA", sinal: 1 },
   { valor: "AJUSTE_MAIS", rotulo: "Ajuste: sobrou", tipo: "AJUSTE", sinal: 1 },
   { valor: "AJUSTE_MENOS", rotulo: "Ajuste: faltou", tipo: "AJUSTE", sinal: -1 },
