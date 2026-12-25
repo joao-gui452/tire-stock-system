@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DescontoLinha } from "@borracharia/shared";
-import { agruparMotivos, dataBR, percentualDesconto, somar } from "./tabelas-paineis";
+import { agruparMotivos, percentualDesconto, somar } from "./tabelas-paineis";
 
 const linha = (motivo: string, quantidade: number, precoTabela: number, desconto: number): DescontoLinha => ({
   vendaId: "00000000-0000-4000-8000-000000000001", data: "2026-12-01", produtoId: "00000000-0000-4000-8000-000000000002",
@@ -21,8 +21,7 @@ describe("auxiliares", () => {
     expect(percentualDesconto(30, 300)).toBeCloseTo(0.1);
     expect(percentualDesconto(5, 0)).toBeNull();
   });
-  it("soma e data", () => {
+  it("soma", () => {
     expect(somar([1, 2, 3.5])).toBe(6.5);
-    expect(dataBR("2026-12-24")).toBe("24/12/2026");
   });
 });

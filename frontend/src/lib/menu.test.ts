@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { ATALHOS_CELULAR, MENU, grupoDoItem, itemAtivo, itensDoMenu, menuDoPapel, secoesDaFolha, type EntradaMenu } from "./menu";
+
+const ativoEm = (url: string, itens = itensDoMenu(MENU)) => {
+  const u = new URL(url, "http://loja");
+  return itemAtivo(itens, u.pathname, u.searchParams)?.id ?? null;
+};
+
+describe("itemAtivo", () => {
+  it.each([
+    ["/", "inicio"],
+    ["/vendas", "historico-vendas"],
+    ["/vendas/nova", "nova-venda"],
+    ["/vendas/123", "historico-vendas"],
+    ["/produtos", "produtos"],
+    ["/produtos?tipo=pneu", "produtos"],
+    ["/produtos?abaixoMinimo=1", "abaixo-minimo"],
+    ["/produtos?tipo=pneu&abaixoMinimo=1", "abaixo-minimo"],
+    ["/produtos?abaixoMinimo=0", "produtos"],
+    ["/produtos/novo", "produtos"],
+    ["/produtos/123", "produtos"],
+    ["/produtos/123?abaixoMinimo=1", "produtos"],
+    ["/estoque/entrada", "entrada"],
+    ["/comprar", "comprar"],
+    ["/clientes/123", "clientes"],
+    ["/analises", "analises"],
+    ["/assistente", "assistente"],
+    ["/vendas-antigas", null],
+    ["/desconhecida", null],
+  ])("%s acende %s", (url, id) => expect(ativoEm(url)).toBe(id));
+
+  it("na barra do celular, o atalho vale para tudo que está dentro dele", () => {
+    expect(ativoEm("/vendas/nova", [...ATALHOS_CELULAR])).toBe("vendas");
+    expect(ativoEm("/produtos?abaixoMinimo=1", [...ATALHOS_CELULAR])).toBe("produtos");
+    expect(ativoEm("/estoque/entrada", [...ATALHOS_CELULAR])).toBeNull();
+  });
+});
+
+describe("menuDoPapel", () => {
+  const ids = (papel: "DONO" | "FUNCIONARIO" | undefined) => itensDoMenu(menuDoPapel(MENU, papel)).map((i) => i.id);
+
+  it("dono vê tudo", () => expect(ids("DONO")).toEqual(itensDoMenu(MENU).map((i) => i.id)));
+  it("funcionário (ou papel desconhecido) não vê compras nem análises", () => {
+    const esperado = itensDoMenu(MENU).map((i) => i.id).filter((id) => id !== "comprar" && id !== "analises");
+    expect(ids("FUNCIONARIO")).toEqual(esperado);
+    expect(ids(undefined)).toEqual(esperado);
+  });
+  it("grupo sem filhos visíveis some", () => {
+    const menu: EntradaMenu[] = [{ tipo: "grupo", id: "g", rotulo: "G", itens: [{ tipo: "link", id: "a", rotulo: "A", href: "/a", soDono: true }] }];
+    expect(menuDoPapel(menu, "FUNCIONARIO")).toEqual([]);
+    expect(menuDoPapel(menu, "DONO")).toHaveLength(1);
+  });
+});
+
+describe("grupoDoItem", () => {
+  it("acha o grupo do subitem; item solto não tem grupo", () => {
+    expect(grupoDoItem(MENU, "abaixo-minimo")).toBe("estoque");
+    expect(grupoDoItem(MENU, "clientes")).toBeNull();
+    expect(grupoDoItem(MENU, undefined)).toBeNull();
+  });
+});
+
+describe("celular", () => {
+  it.each(["DONO", "FUNCIONARIO"] as const)("%s alcança todo o menu pela barra ou pela folha, sem repetir", (papel) => {
+    const menu = menuDoPapel(MENU, papel);
+    const destinos = (itens: ReturnType<typeof itensDoMenu>) => itens.map((i) => (i.tipo === "link" ? i.href : i.id));
+    const folha = secoesDaFolha(menu, ATALHOS_CELULAR).flatMap((s) => s.itens);
+    expect([...destinos([...ATALHOS_CELULAR]), ...destinos(folha)].sort()).toEqual(destinos(itensDoMenu(menu)).sort());
+  });
+  it("agrupa por título e junta os itens soltos em Outros", () => {
+    expect(secoesDaFolha(MENU, ATALHOS_CELULAR).map((s) => [s.titulo, s.itens.map((i) => i.id)])).toEqual([
+      ["Vendas", ["nova-venda"]],
+      ["Estoque", ["abaixo-minimo", "entrada", "notas-fiscais", "comprar"]],
+      ["Outros", ["clientes", "analises"]],
+    ]);
+  });
+});

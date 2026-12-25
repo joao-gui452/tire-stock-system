@@ -3,8 +3,8 @@
 import { useMemo, useState } from "react";
 import type { DescontoLinha, GiroItem, MargemCategoria } from "@borracharia/shared";
 import { TabelaPlanilha, type Coluna } from "@/components/tabela-planilha";
-import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
-import { agruparMotivos, dataBR, percentualDesconto, somar, type MotivoAgrupado } from "@/lib/tabelas-paineis";
+import { cn, formatarData, formatarMoeda, formatarPercentual } from "@/lib/utils";
+import { agruparMotivos, percentualDesconto, somar, type MotivoAgrupado } from "@/lib/tabelas-paineis";
 
 // ─── Descontos ─────────────────────────────────────────────────────────
 
@@ -17,7 +17,7 @@ const COLUNAS_MOTIVOS: ReadonlyArray<Coluna<MotivoAgrupado>> = [
 ];
 
 const COLUNAS_VENDAS: ReadonlyArray<Coluna<DescontoLinha>> = [
-  { chave: "data", rotulo: "Data", tipo: "texto", valor: (l) => dataBR(l.data), ordem: (l) => Date.parse(l.data) },
+  { chave: "data", rotulo: "Data", tipo: "texto", valor: (l) => formatarData(l.data), ordem: (l) => Date.parse(l.data) },
   { chave: "produto", rotulo: "Produto", tipo: "texto", valor: (l) => l.produto, classe: () => "font-medium" },
   { chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (l) => l.categoria },
   { chave: "motivo", rotulo: "Motivo", tipo: "texto", valor: (l) => l.motivo },
