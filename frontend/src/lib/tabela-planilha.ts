@@ -47,6 +47,11 @@ export const ROTULO_VAZIO = "(vazio)";
 
 export const ehNumerica = (tipo: TipoColuna): boolean => tipo !== "texto";
 
+/** Unidade dos campos mínimo/máximo do filtro. */
+export function unidadeDaFaixa(tipo: TipoColuna): string {
+  return tipo === "moeda" ? " (R$)" : tipo === "percentual" ? " (%)" : "";
+}
+
 function faixaAtiva(f: Faixa | undefined): boolean {
   return f !== undefined && (f.min.trim() !== "" || f.max.trim() !== "");
 }
@@ -57,6 +62,52 @@ export function colunaFiltrada(f: Filtros, col: Pick<ColunaDados<unknown>, "chav
 
 export function temFiltro(f: Filtros): boolean {
   return Object.keys(f.valores).length > 0 || Object.values(f.faixas).some(faixaAtiva);
+}
+
+/** Filtros sem o desta coluna. */
+export function limparColuna(f: Filtros, chave: string): Filtros {
+  const { [chave]: _v, ...valores } = f.valores;
+  const { [chave]: _f, ...faixas } = f.faixas;
+  return { valores, faixas };
+}
+
+/** O filtro ativo de uma coluna em poucas palavras: "Aro: 13, 14", "Marca: 5 escolhidos", "Preço: de 10 até 50". */
+export function descreverFiltro(f: Filtros, col: Pick<ColunaDados<unknown>, "chave" | "rotulo">): string {
+  const faixa = f.faixas[col.chave];
+  if (faixa) {
+    const partes = [faixa.min.trim() && `de ${faixa.min.trim()}`, faixa.max.trim() && `até ${faixa.max.trim()}`].filter(Boolean);
+    return `${col.rotulo}: ${partes.join(" ")}`;
+  }
+  const valores = f.valores[col.chave] ?? [];
+  if (valores.length === 0) return `${col.rotulo}: nenhum`;
+  return `${col.rotulo}: ${valores.length > 2 ? `${valores.length} escolhidos` : valores.map((v) => v || ROTULO_VAZIO).join(", ")}`;
+}
+
+// ─── Navegação entre células editáveis ─────────────────────────────────
+
+export interface PosicaoCelula { linha: string; coluna: string }
+/** Setas andam uma célula; "falta" e "faltaAntes" pulam para a próxima (ou anterior) ainda sem preencher. */
+export type Passo = "abaixo" | "acima" | "direita" | "esquerda" | "falta" | "faltaAntes";
+export interface ColunaNavegavel<T> { chave: string; edicao?: ((linha: T) => { falta: boolean } | null) | undefined }
+
+/** Próxima célula editável a partir de `de`, na ordem da tela; null se não há mais nenhuma. */
+export function proximaCelula<T>(linhas: readonly T[], chaveLinha: (l: T) => string, colunas: readonly ColunaNavegavel<T>[], de: PosicaoCelula, passo: Passo): PosicaoCelula | null {
+  const i = linhas.findIndex((l) => chaveLinha(l) === de.linha);
+  const j = colunas.findIndex((c) => c.chave === de.coluna);
+  if (i < 0 || j < 0) return null;
+  const vertical = passo === "abaixo" || passo === "acima";
+  const pulo = passo === "acima" || passo === "esquerda" || passo === "faltaAntes" ? -1 : 1;
+  const soFalta = passo === "falta" || passo === "faltaAntes";
+  // Na horizontal a linha continua na de baixo, como a leitura de um texto.
+  const inicio = vertical ? i : i * colunas.length + j;
+  const fim = vertical ? linhas.length : linhas.length * colunas.length;
+  for (let k = inicio + pulo; k >= 0 && k < fim; k += pulo) {
+    const linha = linhas[vertical ? k : Math.floor(k / colunas.length)];
+    const coluna = colunas[vertical ? j : k % colunas.length];
+    const edicao = linha !== undefined ? coluna?.edicao?.(linha) : null;
+    if (linha !== undefined && coluna && edicao && (!soFalta || edicao.falta)) return { linha: chaveLinha(linha), coluna: coluna.chave };
+  }
+  return null;
 }
 
 function numero(texto: string): number | null {

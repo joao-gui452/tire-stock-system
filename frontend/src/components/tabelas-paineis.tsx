@@ -9,7 +9,7 @@ import { agruparMotivos, percentualDesconto, somar, type MotivoAgrupado } from "
 // ─── Descontos ─────────────────────────────────────────────────────────
 
 const COLUNAS_MOTIVOS: ReadonlyArray<Coluna<MotivoAgrupado>> = [
-  { chave: "motivo", rotulo: "Motivo", tipo: "texto", valor: (m) => m.motivo, classe: () => "font-medium" },
+  { chave: "motivo", rotulo: "Motivo", tipo: "texto", longa: true, valor: (m) => m.motivo, classe: () => "font-medium" },
   { chave: "vezes", rotulo: "Vezes", tipo: "numero", valor: (m) => m.vezes, total: (v) => somar(v.map((m) => m.vezes)) },
   { chave: "unidades", rotulo: "Unidades", tipo: "numero", valor: (m) => m.unidades, total: (v) => somar(v.map((m) => m.unidades)) },
   { chave: "valor", rotulo: "Desconto total", tipo: "moeda", valor: (m) => m.valor, classe: () => "font-semibold text-red-700", total: (v) => formatarMoeda(somar(v.map((m) => m.valor))) },
@@ -18,9 +18,9 @@ const COLUNAS_MOTIVOS: ReadonlyArray<Coluna<MotivoAgrupado>> = [
 
 const COLUNAS_VENDAS: ReadonlyArray<Coluna<DescontoLinha>> = [
   { chave: "data", rotulo: "Data", tipo: "texto", valor: (l) => formatarData(l.data), ordem: (l) => Date.parse(l.data) },
-  { chave: "produto", rotulo: "Produto", tipo: "texto", valor: (l) => l.produto, classe: () => "font-medium" },
+  { chave: "produto", rotulo: "Produto", tipo: "texto", longa: true, valor: (l) => l.produto, classe: () => "font-medium" },
   { chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (l) => l.categoria },
-  { chave: "motivo", rotulo: "Motivo", tipo: "texto", valor: (l) => l.motivo },
+  { chave: "motivo", rotulo: "Motivo", tipo: "texto", longa: true, valor: (l) => l.motivo },
   { chave: "quantidade", rotulo: "Qtd", tipo: "numero", valor: (l) => l.quantidade, total: (v) => somar(v.map((l) => l.quantidade)) },
   { chave: "tabela", rotulo: "Preço de tabela", tipo: "moeda", valor: (l) => l.precoTabela },
   { chave: "cobrado", rotulo: "Preço cobrado", tipo: "moeda", valor: (l) => l.precoCobrado },
@@ -78,7 +78,7 @@ export function TabelaCategorias({ categorias, produtosPorCategoria }: { categor
 // ─── Dinheiro parado ───────────────────────────────────────────────────
 
 const COLUNAS_GIRO: ReadonlyArray<Coluna<GiroItem>> = [
-  { chave: "nome", rotulo: "Produto", tipo: "texto", valor: (i) => i.nome, classe: () => "font-medium" },
+  { chave: "nome", rotulo: "Produto", tipo: "texto", longa: true, valor: (i) => i.nome, classe: () => "font-medium" },
   { chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (i) => i.categoria },
   { chave: "situacao", rotulo: "Situação", tipo: "texto", valor: (i) => (i.parado ? "Parado" : "Vendeu") },
   { chave: "estoque", rotulo: "Estoque (un)", tipo: "numero", valor: (i) => i.saldo, total: (v) => somar(v.map((i) => i.saldo)) },

@@ -1,12 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { ArrowDown, ArrowUp, ListFilter, X } from "lucide-react";
 import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import {
-  FILTROS_VAZIOS, colunaFiltrada, ehNumerica, filtrar, ordenar, temFiltro, valoresDaColuna,
-  type ColunaDados, type Direcao, type Faixa, type Filtros,
+  FILTROS_VAZIOS, colunaFiltrada, descreverFiltro, ehNumerica, filtrar, limparColuna, ordenar, proximaCelula, temFiltro, unidadeDaFaixa, valoresDaColuna,
+  type ColunaDados, type Direcao, type Faixa, type Filtros, type Passo, type PosicaoCelula,
 } from "@/lib/tabela-planilha";
+import { CelulaEditavel, type EdicaoCelula } from "@/components/celula-editavel";
 import { MenuFiltroColuna } from "@/components/filtro-coluna";
+import { FiltrosCelular } from "@/components/filtros-celular";
+import { useTelaPequena } from "@/hooks/use-tela-pequena";
 
 /** Coluna da tabela: os dados (`ColunaDados`) mais o jeito de mostrar a célula. */
 export interface Coluna<T> extends ColunaDados<T> {
@@ -14,14 +18,16 @@ export interface Coluna<T> extends ColunaDados<T> {
   alinhamento?: "esquerda" | "direita";
   /** Célula personalizada; padrão: formata conforme `tipo` (moeda, percentual…). */
   render?: (linha: T) => ReactNode;
-  /** O que mostrar na célula sem valor; padrão (ou null): um traço. */
-  vazia?: (linha: T) => ReactNode;
   /** Classes extras da célula (ex.: cor do lucro). */
   classe?: (linha: T) => string | undefined;
   /** Unidade mostrada junto do valor na lista de filtro (ex.: ' A', '"'). */
   sufixo?: string;
   /** Célula da linha de totais, calculada sobre as linhas visíveis. */
   total?: (visiveis: readonly T[]) => ReactNode;
+  /** Texto longo (nome, motivo): a coluna fica larga e quebra em até duas linhas em vez de empurrar as outras. */
+  longa?: boolean;
+  /** Célula que se preenche na própria tabela; null = esta linha não é editável aqui. Exige `aoEditar` na tabela. */
+  edicao?: (linha: T) => EdicaoCelula | null;
 }
 
 export interface TabelaPlanilhaProps<T> {
@@ -42,14 +48,23 @@ export interface TabelaPlanilhaProps<T> {
   rodape?: ReactNode;
   /** Toque em qualquer ponto da linha. É um atalho: ofereça também um link/botão numa célula para o teclado. */
   aoTocarLinha?: (linha: T) => void;
+  /** Guarda o texto digitado numa célula com `edicao` e devolve o erro (null = válido). */
+  aoEditar?: (linha: T, chaveColuna: string, texto: string) => string | null;
+  /** No celular, cada linha vira este cartão, que cuida do próprio toque. Recebe a lista visível, na ordem da tela. */
+  cartao?: (linha: T, visiveis: readonly T[]) => ReactNode;
 }
 
-const CELULA = "border border-neutral-200 px-2 py-1.5";
+const CELULA = "border-b border-neutral-200 px-3";
+/** Primeira coluna presa na rolagem lateral; a linha divisória só aparece quando há algo escondido atrás dela. */
+const PRESA = "sticky left-0 z-[1] group-data-[rolada=true]/tabela:shadow-[1px_0_0_rgb(var(--cor-neutral-200))]";
+const LONGA = "min-w-[9.5rem] max-w-[9.5rem] whitespace-normal leading-[1.15rem] sm:min-w-[15rem] sm:max-w-[26rem]";
 const ITENS_PADRAO = { singular: "item", plural: "itens" };
+
+const aDireita = <T,>(c: Coluna<T>): boolean => (c.alinhamento ?? (ehNumerica(c.tipo) ? "direita" : "esquerda")) === "direita";
 
 function formatarCelula<T>(col: Coluna<T>, l: T): ReactNode {
   const v = col.valor(l);
-  if (v === null || v === undefined || v === "") return col.vazia?.(l) ?? <span className="text-neutral-300">—</span>;
+  if (v === null || v === undefined || v === "") return <span className="text-neutral-500">—</span>;
   if (typeof v === "number") {
     if (col.tipo === "moeda") return formatarMoeda(v);
     if (col.tipo === "percentual") return formatarPercentual(v);
@@ -57,15 +72,32 @@ function formatarCelula<T>(col: Coluna<T>, l: T): ReactNode {
   return `${v}${col.sufixo ?? ""}`;
 }
 
+interface Ativa extends PosicaoCelula { editando: boolean; /** Texto que substitui o atual ao abrir (tecla digitada ou colado). */ inicial?: string }
+
+/** O que a linha pode pedir à tabela. A mesma referência a vida toda: linha que não mudou não é redesenhada. */
+interface Acoes<T> {
+  abrir: (linha: T, coluna: string, inicial?: string) => void;
+  focar: (linha: T, coluna: string) => void;
+  confirmar: (linha: T, coluna: string, texto: string, passo: Passo | null) => void;
+  cancelar: (linha: T, coluna: string, textoAntes: string) => void;
+  mover: (linha: T, coluna: string, passo: Passo) => void;
+  tocar: (linha: T) => void;
+}
+
 /**
- * Tabela no estilo planilha: cabeçalho fixo com filtro em cada coluna (▾), nº de linha, grade,
- * ordenação, linha de totais opcional e contagem "X de Y". Genérica: serve a qualquer painel.
+ * Tabela no estilo planilha: cabeçalho fixo com filtro em cada coluna, primeira coluna presa, ordenação,
+ * linha de totais opcional e, com `aoEditar`, células que se preenchem ali mesmo. Genérica: serve a qualquer
+ * painel. No celular, com `cartao`, vira uma lista com os mesmos filtros e a mesma ordenação.
  */
-export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, filtrosIniciais = FILTROS_VAZIOS, aoMudarFiltros, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape, aoTocarLinha }: TabelaPlanilhaProps<T>) {
+export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
+  const { linhas, colunas, chaveLinha, ordemInicial, filtrosIniciais = FILTROS_VAZIOS, aoMudarFiltros, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape, aoTocarLinha, aoEditar, cartao } = props;
   const [filtros, setFiltros] = useState<Filtros>(filtrosIniciais);
   const [ordem, setOrdem] = useState<{ chave: string; dir: Direcao } | null>(ordemInicial ?? null);
   const [aberto, setAberto] = useState<string | null>(null);
+  const [ativa, setAtiva] = useState<Ativa | null>(null);
   const fechar = useCallback(() => setAberto(null), []);
+  const rolagem = useRef<HTMLDivElement>(null);
+  const emCartoes = useTelaPequena() && cartao !== undefined;
 
   const colunaOrdem = ordem ? colunas.find((c) => c.chave === ordem.chave) : undefined;
   const visiveis = useMemo(() => {
@@ -75,7 +107,6 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, f
 
   const temTotais = colunas.some((c) => c.total);
   const rotuloItens = (n: number) => (n === 1 ? itens.singular : itens.plural);
-  const ordenaPor = (chave: string, dir: Direcao) => setOrdem({ chave, dir });
   const alternaOrdem = (col: Coluna<T>) =>
     setOrdem((o) => (o?.chave === col.chave ? { chave: col.chave, dir: o.dir === "desc" ? "asc" : "desc" } : { chave: col.chave, dir: ehNumerica(col.tipo) ? "desc" : "asc" }));
   const mudaFiltros = (novos: Filtros) => {
@@ -83,36 +114,116 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, f
     aoMudarFiltros?.(novos);
   };
   const mudaValores = (chave: string, v: readonly string[] | undefined) => {
-    const valores = { ...filtros.valores };
-    if (v === undefined) delete valores[chave]; else valores[chave] = v;
-    mudaFiltros({ ...filtros, valores });
+    const { [chave]: _antes, ...valores } = filtros.valores;
+    mudaFiltros({ ...filtros, valores: v === undefined ? valores : { ...valores, [chave]: v } });
   };
   const mudaFaixa = (chave: string, faixa: Faixa | undefined) => {
-    const faixas = { ...filtros.faixas };
-    if (faixa === undefined) delete faixas[chave]; else faixas[chave] = faixa;
-    mudaFiltros({ ...filtros, faixas });
+    const { [chave]: _antes, ...faixas } = filtros.faixas;
+    mudaFiltros({ ...filtros, faixas: faixa === undefined ? faixas : { ...faixas, [chave]: faixa } });
   };
 
+  // ─── Edição ───
+  const atual = useRef({ visiveis, colunas, chaveLinha, aoEditar, aoTocarLinha });
+  atual.current = { visiveis, colunas, chaveLinha, aoEditar, aoTocarLinha };
+  /** Só mexe no foco quando a mudança veio do teclado (ou do fim de uma edição), nunca ao redesenhar. */
+  const levarFoco = useRef(false);
+
+  const acoes = useMemo<Acoes<T>>(() => {
+    const posicao = (l: T, coluna: string): PosicaoCelula => ({ linha: atual.current.chaveLinha(l), coluna });
+    const ir = (de: PosicaoCelula, passo: Passo, editar: boolean): boolean => {
+      const { visiveis: v, colunas: c, chaveLinha: chave } = atual.current;
+      const destino = proximaCelula(v, chave, c.map((x) => ({ chave: x.chave, edicao: x.edicao })), de, passo);
+      if (!destino) return false;
+      levarFoco.current = true;
+      setAtiva({ ...destino, editando: editar });
+      return true;
+    };
+    const parar = (p: PosicaoCelula) => { levarFoco.current = true; setAtiva({ ...p, editando: false }); };
+    return {
+      abrir: (l, coluna, inicial) => { levarFoco.current = true; setAtiva({ ...posicao(l, coluna), editando: true, ...(inicial === undefined ? {} : { inicial }) }); },
+      focar: (l, coluna) => { const p = posicao(l, coluna); setAtiva((a) => (a?.linha === p.linha && a.coluna === coluna ? a : { ...p, editando: false })); },
+      confirmar: (l, coluna, texto, passo) => {
+        const erro = atual.current.aoEditar?.(l, coluna, texto);
+        const p = posicao(l, coluna);
+        // Saiu clicando fora: a célula fecha, e o erro (se houver) continua marcado nela.
+        if (passo === null) setAtiva((a) => (a?.linha === p.linha && a.coluna === coluna ? { ...p, editando: false } : a));
+        else if (!erro && !ir(p, passo, true)) parar(p);
+      },
+      cancelar: (l, coluna, textoAntes) => { atual.current.aoEditar?.(l, coluna, textoAntes); parar(posicao(l, coluna)); },
+      mover: (l, coluna, passo) => { ir(posicao(l, coluna), passo, false); },
+      tocar: (l) => atual.current.aoTocarLinha?.(l),
+    };
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!levarFoco.current || !ativa || !rolagem.current) return;
+    levarFoco.current = false;
+    const caixa = rolagem.current;
+    const celula = caixa.querySelector<HTMLElement>("[data-ativa=true]");
+    if (!celula) return;
+    // Sem isto a célula pararia escondida atrás da coluna presa.
+    const presa = caixa.querySelector<HTMLElement>("thead th")?.offsetWidth ?? 0;
+    caixa.style.scrollPaddingLeft = `${presa + 8}px`;
+    celula.scrollIntoView({ block: "nearest", inline: "nearest" });
+    celula.focus({ preventScroll: true });
+    if (celula instanceof HTMLInputElement && ativa.inicial === undefined) celula.select();
+  }, [ativa]);
+
+  // Uma parada só no Tab: a célula em uso, ou a primeira editável enquanto ninguém usou nenhuma.
+  const ativaVisivel = ativa && visiveis.some((l) => chaveLinha(l) === ativa.linha) ? ativa : null;
+  const parada = useMemo<PosicaoCelula | null>(() => {
+    if (ativaVisivel || !aoEditar) return ativaVisivel;
+    for (const l of visiveis) for (const c of colunas) if (c.edicao?.(l)) return { linha: chaveLinha(l), coluna: c.chave };
+    return null;
+  }, [ativaVisivel, aoEditar, visiveis, colunas, chaveLinha]);
+
+  const filtradas = colunas.filter((c) => colunaFiltrada(filtros, c));
+
+  if (emCartoes) {
+    return (
+      <div>
+        <FiltrosCelular
+          linhas={linhas} colunas={colunas} filtros={filtros} ordem={ordem}
+          visiveis={visiveis.length}
+          contagem={`${visiveis.length === linhas.length ? "" : `${visiveis.length} de `}${linhas.length} ${rotuloItens(linhas.length)}`}
+          onOrdenar={setOrdem} onValores={mudaValores} onFaixa={mudaFaixa} onLimpar={() => mudaFiltros(FILTROS_VAZIOS)}
+        />
+        {visiveis.length === 0 ? <p className="px-3 py-10 text-center text-neutral-500">{vazio}</p> : (
+          <ul className="divide-y divide-neutral-200">
+            {visiveis.map((l) => <li key={chaveLinha(l)}>{cartao(l, visiveis)}</li>)}
+          </ul>
+        )}
+        {rodape ? <p className="border-t border-neutral-200 px-4 py-3 text-xs text-neutral-500">{rodape}</p> : null}
+      </div>
+    );
+  }
+
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-600">
-        <span>{visiveis.length} de {linhas.length} {rotuloItens(linhas.length)}</span>
-        {temFiltro(filtros) ? (
-          <button type="button" onClick={() => mudaFiltros(FILTROS_VAZIOS)} className="min-h-8 rounded px-2 font-semibold text-emerald-800 underline-offset-2 active:bg-neutral-100">
+    <div className="flex h-full min-h-0 flex-col">
+      {temFiltro(filtros) ? (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-neutral-200 px-3 py-1.5 text-sm">
+          <span className="text-neutral-600">{visiveis.length} de {linhas.length} {rotuloItens(linhas.length)}</span>
+          {filtradas.map((c) => (
+            <button key={c.chave} type="button" onClick={() => mudaFiltros(limparColuna(filtros, c.chave))} aria-label={`Tirar o filtro ${descreverFiltro(filtros, c)}`}
+              className="inline-flex min-h-8 max-w-72 items-center gap-1 rounded-lg bg-marca-claro px-2 text-marca-escuro hover:underline [@media(pointer:coarse)]:min-h-11">
+              <span className="truncate">{descreverFiltro(filtros, c)}</span><X aria-hidden className="size-3.5 shrink-0" />
+            </button>
+          ))}
+          <button type="button" onClick={() => mudaFiltros(FILTROS_VAZIOS)} className="min-h-8 rounded-lg px-2 font-medium text-neutral-700 hover:bg-neutral-100 [@media(pointer:coarse)]:min-h-11">
             Limpar filtros
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
-      <div className="min-h-0 flex-1 overflow-auto">
-        <table className="w-full min-w-[700px] border-collapse text-sm">
+      <div ref={rolagem} onScroll={(e) => { e.currentTarget.dataset.rolada = String(e.currentTarget.scrollLeft > 0); }} className="group/tabela min-h-0 flex-1 scroll-pb-12 scroll-pt-14 overflow-auto">
+        <table className="w-full border-separate border-spacing-0 text-sm">
           <thead className="sticky top-0 z-10">
-            <tr className="bg-neutral-100">
-              <th scope="col" className={cn(CELULA, "w-10 bg-neutral-200 text-center text-xs font-semibold text-neutral-600")}>#</th>
-              {colunas.map((c) => (
+            <tr>
+              {colunas.map((c, i) => (
                 <CabecalhoColuna
                   key={c.chave}
                   coluna={c}
+                  presa={i === 0}
                   linhas={linhas}
                   filtros={filtros}
                   ordem={ordem?.chave === c.chave ? ordem.dir : null}
@@ -120,7 +231,7 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, f
                   onAbrir={() => setAberto((a) => (a === c.chave ? null : c.chave))}
                   onFechar={fechar}
                   onOrdenarTitulo={() => alternaOrdem(c)}
-                  onOrdenar={(dir) => ordenaPor(c.chave, dir)}
+                  onOrdenar={(dir) => setOrdem({ chave: c.chave, dir })}
                   onValores={(v) => mudaValores(c.chave, v)}
                   onFaixa={(f) => mudaFaixa(c.chave, f)}
                 />
@@ -128,55 +239,100 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, f
             </tr>
           </thead>
           <tbody>
-            {visiveis.map((l, i) => (
-              <tr
-                key={chaveLinha(l)}
-                className={cn(i % 2 === 1 ? "bg-neutral-50" : "bg-white", aoTocarLinha && "cursor-pointer active:bg-emerald-50")}
-                onClick={aoTocarLinha ? (e) => {
-                  // Links/botões da célula cuidam do próprio clique; selecionar texto não é tocar na linha.
-                  if (e.target instanceof Element && e.target.closest("a, button")) return;
-                  if (window.getSelection()?.toString()) return;
-                  aoTocarLinha(l);
-                } : undefined}
-              >
-                <td className={cn(CELULA, "bg-neutral-100 text-center text-xs text-neutral-500")}>{i + 1}</td>
-                {colunas.map((c) => {
-                  const direita = (c.alinhamento ?? (ehNumerica(c.tipo) ? "direita" : "esquerda")) === "direita";
-                  return (
-                    <td key={c.chave} className={cn(CELULA, "whitespace-nowrap", direita && "text-right tabular-nums", ordem?.chave === c.chave && "bg-emerald-50", c.classe?.(l))}>
-                      {c.render ? c.render(l) : formatarCelula(c, l)}
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {visiveis.map((l) => {
+              const chave = chaveLinha(l);
+              return (
+                <Linha
+                  key={chave}
+                  linha={l}
+                  colunas={colunas}
+                  ativa={ativaVisivel?.linha === chave ? ativaVisivel : null}
+                  parada={parada?.linha === chave ? parada.coluna : null}
+                  acoes={acoes}
+                  tocavel={aoTocarLinha !== undefined}
+                  editavel={aoEditar !== undefined}
+                />
+              );
+            })}
             {visiveis.length === 0 ? (
-              <tr><td colSpan={colunas.length + 1} className="px-3 py-10 text-center text-neutral-500">{vazio}</td></tr>
+              <tr><td colSpan={colunas.length} className="px-3 py-10 text-center text-neutral-500">{vazio}</td></tr>
             ) : null}
           </tbody>
           {temTotais ? (
             <tfoot className="sticky bottom-0 z-10">
-              <tr className="bg-neutral-200 font-bold">
-                <td className={cn(CELULA, "bg-neutral-300 text-center text-xs")}>Σ</td>
+              <tr className="font-semibold">
                 {colunas.map((c, i) => {
-                  const direita = (c.alinhamento ?? (ehNumerica(c.tipo) ? "direita" : "esquerda")) === "direita";
-                  const conteudo = c.total ? c.total(visiveis) : i === 0 ? `Total · ${visiveis.length} ${rotuloItens(visiveis.length)}` : null;
-                  return <td key={c.chave} className={cn(CELULA, "whitespace-nowrap", direita && "text-right tabular-nums")}>{conteudo}</td>;
+                  const conteudo = c.total ? c.total(visiveis) : i === 0 ? `Total: ${visiveis.length} ${rotuloItens(visiveis.length)}` : null;
+                  return <td key={c.chave} className={cn("h-11 whitespace-nowrap border-t border-neutral-300 bg-neutral-50 px-3", aDireita(c) && "text-right tabular-nums", i === 0 && PRESA)}>{conteudo}</td>;
                 })}
               </tr>
             </tfoot>
           ) : null}
         </table>
       </div>
-      <p className="shrink-0 border-t border-neutral-200 px-3 py-1.5 text-xs text-neutral-500">
-        Toque no título para ordenar e em ▾ para filtrar a coluna.{rodape ? <> {rodape}</> : null}
-      </p>
+      {rodape ? <p className="shrink-0 border-t border-neutral-200 px-3 py-2 text-xs text-neutral-500">{rodape}</p> : null}
     </div>
   );
 }
 
+interface PropsLinha<T> {
+  linha: T;
+  colunas: readonly Coluna<T>[];
+  /** Célula em foco ou em edição, se for desta linha. */
+  ativa: Ativa | null;
+  /** Coluna desta linha que recebe o Tab. */
+  parada: string | null;
+  acoes: Acoes<T>;
+  tocavel: boolean;
+  editavel: boolean;
+}
+
+function LinhaSemMemo<T>({ linha, colunas, ativa, parada, acoes, tocavel, editavel }: PropsLinha<T>) {
+  return (
+    <tr
+      className={cn("group/linha", tocavel && "cursor-pointer")}
+      onClick={tocavel ? (e) => {
+        // Links/botões da célula cuidam do próprio clique; selecionar texto não é tocar na linha.
+        if (e.target instanceof Element && e.target.closest("a, button")) return;
+        if (window.getSelection()?.toString()) return;
+        acoes.tocar(linha);
+      } : undefined}
+    >
+      {colunas.map((c, i) => {
+        const edicao = editavel ? c.edicao?.(linha) ?? null : null;
+        const direita = aDireita(c);
+        return (
+          <td
+            key={c.chave}
+            className={cn(CELULA, "h-10 whitespace-nowrap bg-white group-hover/linha:bg-neutral-50", c.longa && LONGA, direita && "text-right tabular-nums", i === 0 && PRESA, edicao && "px-1", c.classe?.(linha))}
+          >
+            {edicao ? (
+              <CelulaEditavel
+                edicao={edicao}
+                direita={direita}
+                editando={ativa?.coluna === c.chave && ativa.editando}
+                inicial={ativa?.coluna === c.chave ? ativa.inicial : undefined}
+                ativa={ativa?.coluna === c.chave}
+                parada={parada === c.chave}
+                onAbrir={(inicial) => acoes.abrir(linha, c.chave, inicial)}
+                onFocar={() => acoes.focar(linha, c.chave)}
+                onConfirmar={(texto, passo) => acoes.confirmar(linha, c.chave, texto, passo)}
+                onCancelar={(antes) => acoes.cancelar(linha, c.chave, antes)}
+                onMover={(passo) => acoes.mover(linha, c.chave, passo)}
+              />
+            ) : c.render ? c.render(linha) : formatarCelula(c, linha)}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
+// `memo` perde o parâmetro genérico no tipo; o componente é o mesmo.
+const Linha = memo(LinhaSemMemo) as typeof LinhaSemMemo;
+
 interface PropsCabecalho<T> {
   coluna: Coluna<T>;
+  presa: boolean;
   linhas: readonly T[];
   filtros: Filtros;
   ordem: Direcao | null;
@@ -189,24 +345,24 @@ interface PropsCabecalho<T> {
   onFaixa: (f: Faixa | undefined) => void;
 }
 
-function CabecalhoColuna<T>({ coluna: c, linhas, filtros, ordem, aberto, onAbrir, onFechar, onOrdenarTitulo, onOrdenar, onValores, onFaixa }: PropsCabecalho<T>) {
+function CabecalhoColuna<T>({ coluna: c, presa, linhas, filtros, ordem, aberto, onAbrir, onFechar, onOrdenarTitulo, onOrdenar, onValores, onFaixa }: PropsCabecalho<T>) {
   const botao = useRef<HTMLButtonElement>(null);
   const filtrada = colunaFiltrada(filtros, c);
-  const numerica = ehNumerica(c.tipo);
-  // A lista só é montada com o menu aberto (pode ter centenas de produtos).
-  const opcoes = useMemo(() => (aberto && !numerica ? valoresDaColuna(linhas, c) : []), [aberto, numerica, linhas, c]);
-  const unidade = c.tipo === "moeda" ? " (R$)" : c.tipo === "percentual" ? " (%)" : "";
+  const direita = aDireita(c);
+  const Seta = ordem === "asc" ? ArrowUp : ArrowDown;
 
   return (
     <th
       scope="col"
       aria-sort={ordem ? (ordem === "asc" ? "ascending" : "descending") : "none"}
-      className={cn(CELULA, "bg-neutral-100 p-0", ordem && "bg-emerald-100", filtrada && "bg-amber-100")}
+      className={cn("border-b border-neutral-300 bg-white p-0 font-medium", presa && PRESA)}
     >
-      <div className={cn("flex items-center", numerica ? "flex-row-reverse" : "flex-row")}>
-        <button type="button" onClick={onOrdenarTitulo} className={cn("flex min-h-10 min-w-0 flex-1 items-center gap-1 whitespace-nowrap px-2 text-xs font-bold uppercase tracking-wide text-neutral-700", numerica ? "justify-end" : "justify-start")}>
+      {/* O filtro fica do lado de dentro da coluna: o título alinha com os valores nos dois casos. */}
+      <div className={cn("flex items-center", direita ? "flex-row-reverse" : "flex-row")}>
+        <button type="button" onClick={onOrdenarTitulo} title={`Ordenar por ${c.rotulo}`}
+          className={cn("flex min-h-11 items-center gap-1 whitespace-nowrap rounded-lg text-[13px] outline-none hover:text-neutral-900 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca", direita ? "pl-1 pr-3" : "pl-3 pr-1", ordem ? "font-semibold text-neutral-900" : "text-neutral-600")}>
           {c.rotulo}
-          <span aria-hidden className={cn("text-[10px]", ordem ? "text-emerald-800" : "text-neutral-300")}>{ordem ? (ordem === "asc" ? "▲" : "▼") : "↕"}</span>
+          {ordem ? <Seta aria-hidden className="size-3.5 shrink-0 text-marca-escuro" /> : null}
         </button>
         <button
           ref={botao}
@@ -215,18 +371,21 @@ function CabecalhoColuna<T>({ coluna: c, linhas, filtros, ordem, aberto, onAbrir
           aria-label={`Filtrar ${c.rotulo}${filtrada ? " (filtro ativo)" : ""}`}
           aria-haspopup="dialog"
           aria-expanded={aberto}
-          className={cn("flex min-h-10 min-w-10 shrink-0 items-center justify-center text-xs active:bg-neutral-200", filtrada ? "font-bold text-amber-800" : "text-neutral-500")}
+          className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg outline-none hover:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-marca [@media(pointer:coarse)]:size-11",
+            filtrada || aberto ? "bg-marca-claro text-marca-escuro" : "text-neutral-500")}
         >
-          <span aria-hidden>{filtrada ? "⧩" : "▾"}</span>
+          <ListFilter aria-hidden className="size-3.5" />
         </button>
       </div>
-      {aberto ? (
-        c.tipo === "texto" ? (
-          <MenuFiltroColuna tipo="valores" rotulo={c.rotulo} ancora={botao} ordemAtual={ordem} onOrdenar={onOrdenar} onFechar={onFechar} opcoes={opcoes} selecionados={filtros.valores[c.chave]} sufixo={c.sufixo ?? ""} onMudar={onValores} />
-        ) : (
-          <MenuFiltroColuna tipo="faixa" rotulo={c.rotulo} ancora={botao} ordemAtual={ordem} onOrdenar={onOrdenar} onFechar={onFechar} faixa={filtros.faixas[c.chave]} unidade={unidade} onMudar={onFaixa} />
-        )
-      ) : null}
+      {aberto ? <FiltroDaColuna coluna={c} linhas={linhas} filtros={filtros} ancora={botao} ordem={ordem} onOrdenar={onOrdenar} onFechar={onFechar} onValores={onValores} onFaixa={onFaixa} /> : null}
     </th>
   );
+}
+
+function FiltroDaColuna<T>({ coluna: c, linhas, filtros, ancora, ordem, onOrdenar, onFechar, onValores, onFaixa }: Pick<PropsCabecalho<T>, "coluna" | "linhas" | "filtros" | "ordem" | "onOrdenar" | "onFechar" | "onValores" | "onFaixa"> & { ancora: RefObject<HTMLButtonElement | null> }) {
+  const opcoes = useMemo(() => (c.tipo === "texto" ? valoresDaColuna(linhas, c) : []), [linhas, c]);
+  const comum = { rotulo: c.rotulo, ancora, ordemAtual: ordem, onOrdenar, onFechar };
+  return c.tipo === "texto"
+    ? <MenuFiltroColuna {...comum} tipo="valores" opcoes={opcoes} selecionados={filtros.valores[c.chave]} sufixo={c.sufixo ?? ""} onMudar={onValores} />
+    : <MenuFiltroColuna {...comum} tipo="faixa" faixa={filtros.faixas[c.chave]} unidade={unidadeDaFaixa(c.tipo)} onMudar={onFaixa} />;
 }

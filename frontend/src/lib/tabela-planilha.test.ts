@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FILTROS_VAZIOS, colunaFiltrada, filtrar, ordenar, temFiltro, valoresDaColuna, type ColunaDados } from "./tabela-planilha";
+import { FILTROS_VAZIOS, colunaFiltrada, descreverFiltro, filtrar, limparColuna, ordenar, proximaCelula, temFiltro, valoresDaColuna, type ColunaDados } from "./tabela-planilha";
 
 interface Linha { nome: string; aro: string | null; lucro: number; margem: number | null; medida: string }
 
@@ -84,5 +84,39 @@ describe("célula com vários valores", () => {
   it("lista cada valor uma vez", () => expect(valoresDaColuna(linhas, faltas)).toEqual(["Aro", "Custo", "Preço"]));
   it("passa quem tem ao menos um dos marcados", () => {
     expect(filtrar(linhas, [faltas], { valores: { f: ["Aro", "Preço"] }, faixas: {} })).toEqual([linhas[0], linhas[2]]);
+  });
+});
+
+describe("filtro ativo por extenso", () => {
+  const f = { valores: { aro: ["13", ""], nome: ["A", "B", "C"], vazio: [] }, faixas: { lucro: { min: "10", max: " " } } };
+  it("descreve e limpa uma coluna de cada vez", () => {
+    expect([aro, nome, lucro, { chave: "vazio", rotulo: "Vazio" }].map((c) => descreverFiltro(f, c))).toEqual(["Aro: 13, (vazio)", "Produto: 3 escolhidos", "Lucro: de 10", "Vazio: nenhum"]);
+    expect(limparColuna(limparColuna(f, "lucro"), "nome")).toEqual({ valores: { aro: ["13", ""], vazio: [] }, faixas: {} });
+  });
+});
+
+describe("proximaCelula", () => {
+  // x = editável e preenchida, F = falta, "." = não editável
+  const grade = [["n1", ".", "x", "F"], ["n2", ".", ".", "x"], ["n3", ".", "F", "F"]];
+  const colunas = ["nome", "a", "b"].map((chave, i) => ({ chave, edicao: (l: string[]) => (l[i + 1] === "." ? null : { falta: l[i + 1] === "F" }) }));
+  const ir = (linha: string, coluna: string, passo: Parameters<typeof proximaCelula>[4]) => {
+    const p = proximaCelula(grade, (l) => l[0] ?? "", colunas, { linha, coluna }, passo);
+    return p && `${p.linha}.${p.coluna}`;
+  };
+  it("Enter desce na mesma coluna, pulando a linha que não é editável", () => {
+    expect(ir("n1", "a", "abaixo")).toBe("n3.a");
+    expect(ir("n3", "a", "acima")).toBe("n1.a");
+    expect(ir("n3", "a", "abaixo")).toBeNull();
+  });
+  it("Tab só para no que falta e continua na linha de baixo", () => {
+    expect(ir("n1", "a", "falta")).toBe("n1.b");
+    expect(ir("n1", "b", "falta")).toBe("n3.a");
+    expect(ir("n3", "b", "falta")).toBeNull();
+    expect(ir("n3", "a", "faltaAntes")).toBe("n1.b");
+  });
+  it("setas andam por qualquer editável; célula que sumiu da tela não tem próxima", () => {
+    expect(ir("n1", "b", "direita")).toBe("n2.b");
+    expect(ir("n2", "b", "esquerda")).toBe("n1.b");
+    expect(ir("sumiu", "b", "abaixo")).toBeNull();
   });
 });
