@@ -34,6 +34,13 @@ export function acharAba(abas: readonly Aba[], tipo: string | null): Aba | null 
   return abas.find((a) => a.categorias.some((c) => c.id === tipo)) ?? null;
 }
 
+/** Produtos das categorias da aba; aba nula ("Todos") não filtra. */
+export function produtosDaAba<T extends { categoriaId: string }>(produtos: readonly T[], aba: Aba | null): readonly T[] {
+  if (!aba) return produtos;
+  const ids = new Set(aba.categorias.map((c) => c.id));
+  return produtos.filter((p) => ids.has(p.categoriaId));
+}
+
 // ─── Chave e unidade ───────────────────────────────────────────────────
 
 const CHAVE_MAX = 40;

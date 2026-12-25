@@ -77,3 +77,12 @@ describe("ordenar", () => {
     expect(nomes(ordenar(LINHAS, porMedida, "asc"))).toEqual(["B", "A", "C", "D"]);
   });
 });
+
+describe("célula com vários valores", () => {
+  const faltas: ColunaDados<{ f: string[] }> = { chave: "f", rotulo: "Falta", tipo: "texto", valor: (l) => l.f.join(", "), valores: (l) => l.f };
+  const linhas = [{ f: ["Custo", "Aro"] }, { f: ["Custo"] }, { f: ["Preço"] }];
+  it("lista cada valor uma vez", () => expect(valoresDaColuna(linhas, faltas)).toEqual(["Aro", "Custo", "Preço"]));
+  it("passa quem tem ao menos um dos marcados", () => {
+    expect(filtrar(linhas, [faltas], { valores: { f: ["Aro", "Preço"] }, faixas: {} })).toEqual([linhas[0], linhas[2]]);
+  });
+});

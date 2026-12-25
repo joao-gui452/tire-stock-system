@@ -82,63 +82,65 @@ export async function obterCompra(id: string, tx: Tx | typeof sql = sql): Promis
   return { ...paraResumo(l), textoOriginal: l.textoOriginal, itens };
 }
 
+export async function confirmarCompra(input: CompraConfirmar, usuario: { id: string; papel: string }): Promise<Compra> {
+  return sql.begin((tx) => lancarCompra(tx, input, usuario, "compra")) as Promise<Compra>;
+}
+
 /**
- * Confirma a lista: UMA transação grava a compra, os itens, os movimentos COMPRA (via
- * `registrarMovimentos`) e, quando o custo pago difere do cadastro, atualiza o custo do produto
+ * Lança a compra DENTRO de uma transação já aberta (lista de compras ou nota fiscal): grava a compra,
+ * os itens, os movimentos COMPRA (via `registrarMovimentos`) e, quando o custo pago difere do cadastro, atualiza o custo do produto
  * com auditoria (mesmo motivo). Só o DONO pode mudar custo (igual à edição de produto).
  */
-export async function confirmarCompra(input: CompraConfirmar, usuario: { id: string; papel: string }): Promise<Compra> {
-  return sql.begin(async (tx) => {
-    if (input.fornecedorId) {
-      const [f] = await tx`SELECT id FROM fornecedor WHERE id = ${input.fornecedorId} AND ativo`;
-      if (!f) throw new ErroNaoEncontrado("Fornecedor");
-    }
+export async function lancarCompra(tx: Tx, input: CompraConfirmar, usuario: { id: string; papel: string }, origem: "compra" | "nfe"): Promise<Compra> {
+  if (input.fornecedorId) {
+    const [f] = await tx`SELECT id FROM fornecedor WHERE id = ${input.fornecedorId} AND ativo`;
+    if (!f) throw new ErroNaoEncontrado("Fornecedor");
+  }
 
-    await registrarMovimentos(
-      tx,
-      input.itens.map((i) => ({ produtoId: i.produtoId, tipo: "COMPRA" as const, quantidade: i.quantidade, precoUnitario: i.custoUnitario })),
-      { motivo: input.motivo, usuarioId: usuario.id, origem: "compra" },
-    );
+  await registrarMovimentos(
+    tx,
+    input.itens.map((i) => ({ produtoId: i.produtoId, tipo: "COMPRA" as const, quantidade: i.quantidade, precoUnitario: i.custoUnitario })),
+    { motivo: input.motivo, usuarioId: usuario.id, origem },
+  );
 
-    // Produtos já estão travados (FOR UPDATE) por registrarMovimentos: o custo lido aqui é estável.
-    const ids = input.itens.map((i) => i.produtoId);
-    const atuais = await tx<{ id: string; custo: number | null }[]>`SELECT id, custo FROM produto WHERE id IN ${tx(ids)}`;
-    const custoAtual = new Map(atuais.map((p) => [p.id, p.custo]));
+  // Produtos já estão travados (FOR UPDATE) por registrarMovimentos: o custo lido aqui é estável.
+  const ids = input.itens.map((i) => i.produtoId);
+  const atuais = await tx<{ id: string; custo: number | null }[]>`SELECT id, custo FROM produto WHERE id IN ${tx(ids)}`;
+  const custoAtual = new Map(atuais.map((p) => [p.id, p.custo]));
 
-    const mudancas = input.itens.filter((i) => i.custoUnitario !== null && i.custoUnitario !== custoAtual.get(i.produtoId));
-    if (mudancas.length > 0 && usuario.papel !== "DONO") {
-      throw new ErroProibido("Só o dono pode alterar o custo do produto: deixe o custo em branco ou peça ao dono");
-    }
-    if (mudancas.some((i) => i.custoUnitario === 0)) throw new ErroRegraNegocio("Custo zero não é aceito: deixe em branco se não souber");
+  const mudancas = input.itens.filter((i) => i.custoUnitario !== null && i.custoUnitario !== custoAtual.get(i.produtoId));
+  if (mudancas.length > 0 && usuario.papel !== "DONO") {
+    throw new ErroProibido("Só o dono pode alterar o custo do produto: deixe o custo em branco ou peça ao dono");
+  }
+  if (mudancas.some((i) => i.custoUnitario === 0)) throw new ErroRegraNegocio("Custo zero não é aceito: deixe em branco se não souber");
 
-    const [criada] = await tx<{ id: string }[]>`
-      INSERT INTO compra (fornecedor_id, usuario_id, motivo, texto_original)
-      VALUES (${input.fornecedorId}, ${usuario.id}, ${input.motivo}, ${input.textoOriginal})
-      RETURNING id
+  const [criada] = await tx<{ id: string }[]>`
+    INSERT INTO compra (fornecedor_id, usuario_id, motivo, texto_original)
+    VALUES (${input.fornecedorId}, ${usuario.id}, ${input.motivo}, ${input.textoOriginal})
+    RETURNING id
+  `;
+  if (!criada) throw new Error("INSERT de compra não retornou linha");
+  const compraId = criada.id;
+
+  for (const i of input.itens) {
+    await tx`
+      INSERT INTO compra_item (compra_id, produto_id, quantidade, custo_unitario, custo_anterior)
+      VALUES (${compraId}, ${i.produtoId}, ${i.quantidade}, ${i.custoUnitario}, ${custoAtual.get(i.produtoId) ?? null})
     `;
-    if (!criada) throw new Error("INSERT de compra não retornou linha");
-    const compraId = criada.id;
+  }
 
-    for (const i of input.itens) {
-      await tx`
-        INSERT INTO compra_item (compra_id, produto_id, quantidade, custo_unitario, custo_anterior)
-        VALUES (${compraId}, ${i.produtoId}, ${i.quantidade}, ${i.custoUnitario}, ${custoAtual.get(i.produtoId) ?? null})
-      `;
-    }
+  for (const i of mudancas) {
+    await tx`UPDATE produto SET custo = ${i.custoUnitario}, atualizado_em = now() WHERE id = ${i.produtoId}`;
+    await registrarAuditoria(tx, {
+      usuarioId: usuario.id,
+      entidade: "produto",
+      entidadeId: i.produtoId,
+      acao: "ALTERAR_CUSTO",
+      antes: { custo: custoAtual.get(i.produtoId) ?? null },
+      depois: { custo: i.custoUnitario },
+      motivo: input.motivo,
+    });
+  }
 
-    for (const i of mudancas) {
-      await tx`UPDATE produto SET custo = ${i.custoUnitario}, atualizado_em = now() WHERE id = ${i.produtoId}`;
-      await registrarAuditoria(tx, {
-        usuarioId: usuario.id,
-        entidade: "produto",
-        entidadeId: i.produtoId,
-        acao: "ALTERAR_CUSTO",
-        antes: { custo: custoAtual.get(i.produtoId) ?? null },
-        depois: { custo: i.custoUnitario },
-        motivo: input.motivo,
-      });
-    }
-
-    return obterCompra(compraId, tx);
-  }) as Promise<Compra>;
+  return obterCompra(compraId, tx);
 }

@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
+import { COR_DA_BARRA } from "@/lib/paleta";
 import { Providers } from "@/lib/providers";
+import { CONSULTA_ESCURO, scriptInicialTema } from "@/lib/tema";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -16,17 +18,23 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#e8590c",
+  // Vale até o script do tema rodar (ou se o JavaScript estiver desligado).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: COR_DA_BARRA.claro },
+    { media: CONSULTA_ESCURO, color: COR_DA_BARRA.escuro },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  // Torna as páginas dinâmicas, e isso é necessário: numa página gerada no build os scripts do Next sairiam sem
-  // o nonce do pedido e a CSP (src/middleware.ts) os bloquearia. Um <script> em linha aqui também precisa dele:
-  //   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  //   <script nonce={nonce} suppressHydrationWarning ... />
-  await headers();
+  // O nonce libera o script do tema na CSP (src/middleware.ts). Ler o cabeçalho também torna as páginas dinâmicas,
+  // e isso é necessário: numa página gerada no build os scripts do Next sairiam sem o nonce e seriam bloqueados.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
-    <html lang="pt-BR">
+    // O script abaixo põe a classe do tema antes do React: a diferença no <html> é esperada.
+    <html lang="pt-BR" suppressHydrationWarning>
+      <head>
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: scriptInicialTema() }} />
+      </head>
       <body>
         <Providers>{children}</Providers>
       </body>

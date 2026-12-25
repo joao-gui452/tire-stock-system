@@ -62,7 +62,6 @@ const MATRIZ: Record<string, "PUBLICA" | "USUARIO" | "DONO"> = {
   "POST /assistente/propostas/:id/confirmar": "USUARIO",
   "POST /assistente/propostas/:id/recusar": "USUARIO",
 
-  // Entrada por nota fiscal (feat/entrada-xml): já decidido, para as duas mudanças entrarem em qualquer ordem.
   "POST /notas-fiscais": "DONO",
   "GET /notas-fiscais": "DONO",
   "GET /notas-fiscais/:id": "DONO",
@@ -92,10 +91,14 @@ describe.skipIf(!temBanco)("matriz de permissões com banco real", () => {
   let compraId = "";
   let clienteId = "";
 
+  /** Um IP por pedido: são centenas, e aqui o limite por IP só atrapalharia. */
+  let ultimoIp = 0;
+  const outroIp = () => `10.2.${ultimoIp >> 8}.${ultimoIp++ & 255}`;
   const pedir = (papel: "DONO" | "FUNCIONARIO" | null, metodo: Metodo, url: string, payload?: object) =>
     app.inject({
       method: metodo, url: url.startsWith("/health") ? url : `/api/v1${url}`,
       headers: { origin: ORIGEM, ...(papel ? { authorization: `Bearer ${token[papel]}` } : {}) },
+      remoteAddress: outroIp(),
       ...(payload ? { payload } : {}),
     });
   const criar = async (papel: "DONO" | "FUNCIONARIO", url: string, payload: object) => {
@@ -189,6 +192,14 @@ describe.skipIf(!temBanco)("matriz de permissões com banco real", () => {
     expect(certo.body).toBe(errado.body);
   });
 
+  it("pedido sem login conta no limite por IP em toda rota (login antes do limite deixaria tentar sem fim)", async () => {
+    for (const { metodo, url, chave } of rotas) {
+      if (MATRIZ[chave] === "PUBLICA") continue;
+      const r = await pedir(null, metodo, url.replace(":id", "00000000-0000-4000-8000-000000000000").replace(":n", "1"));
+      expect(r.headers["x-ratelimit-limit"], chave).toBeDefined();
+    }
+  });
+
   it("corpo gigante sem login é recusado sem ser lido", async () => {
     const r = await app.inject({ method: "POST", url: "/api/v1/assistente/mensagens", headers: { "content-type": "application/json" }, payload: `{"texto":"${"a".repeat(13 * 1024 * 1024)}"}` });
     expect(r.statusCode).toBe(401); // 413 indicaria que o servidor chegou a olhar o corpo
@@ -197,7 +208,7 @@ describe.skipIf(!temBanco)("matriz de permissões com banco real", () => {
   it("lista gigante de itens errados tem resposta curta, com ou sem login e nas rotas públicas", async () => {
     const itens = `[${"{},".repeat(40_000)}{}]`; // cabe no limite do corpo: o que segura é o limite da lista
     const mandar = (url: string, corpo: string, papel: "DONO" | null) =>
-      app.inject({ method: "POST", url: `/api/v1${url}`, payload: corpo, headers: { "content-type": "application/json", origin: ORIGEM, ...(papel ? { authorization: `Bearer ${token[papel]}` } : {}) } });
+      app.inject({ method: "POST", url: `/api/v1${url}`, payload: corpo, remoteAddress: outroIp(), headers: { "content-type": "application/json", origin: ORIGEM, ...(papel ? { authorization: `Bearer ${token[papel]}` } : {}) } });
     const casos = [
       ["/vendas", `{"itens":${itens}}`, 400], ["/compras/confirmar", `{"motivo":"Teste","itens":${itens}}`, 400],
       ["/estoque/movimentos", `{"motivo":"Teste","itens":${itens}}`, 400], ["/categorias", `{"nome":"Teste","motivo":"Teste","atributos":${itens}}`, 400],

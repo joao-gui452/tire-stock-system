@@ -10,7 +10,7 @@ export async function limparBanco(): Promise<void> {
   const nome = new URL(process.env["TEST_DATABASE_URL"] ?? "postgres://x/x").pathname.slice(1);
   if (!/teste|_f\d+|descartavel/i.test(nome)) throw new Error(`Recusando TRUNCATE no banco "${nome}": use um banco de teste`);
   const { sql } = await import("./lib/db.js");
-  await sql`TRUNCATE proposta_ia, mensagem, conversa, consumo_ia, auditoria, compra_item, compra, movimento_estoque, venda_item, venda, cliente, produto, fornecedor, refresh_token, usuario RESTART IDENTITY CASCADE`;
+  await sql`TRUNCATE produto_fornecedor_apelido, nota_fiscal_item, nota_fiscal, proposta_ia, mensagem, conversa, consumo_ia, auditoria, compra_item, compra, movimento_estoque, venda_item, venda, cliente, produto, fornecedor, refresh_token, usuario RESTART IDENTITY CASCADE`;
 }
 
 export async function criarUsuario(email: string, papel: Papel): Promise<string> {

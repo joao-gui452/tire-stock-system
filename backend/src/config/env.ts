@@ -1,3 +1,4 @@
+import { cnpjValido, normalizarCnpj } from "@borracharia/shared";
 import { z } from "zod";
 import { lerRede } from "../lib/ip-cliente.js";
 import { problemasDeProducao } from "./exemplos.js";
@@ -20,6 +21,14 @@ const envSchema = z.object({
   // assumido quando o produto não tem fornecedor cadastrado.
   ANALISE_FOLGA_DIAS: z.coerce.number().int().min(0).max(120).default(7),
   ANALISE_PRAZO_PADRAO_DIAS: z.coerce.number().int().min(0).max(120).default(7),
+
+  // Entrada por nota fiscal (XML da NF-e). Sem LOJA_CNPJ a nota é aceita com aviso de que o destinatário não foi conferido.
+  LOJA_CNPJ: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() !== "" ? normalizarCnpj(v) : undefined),
+    z.string().refine(cnpjValido, "LOJA_CNPJ não é um CNPJ válido").optional(),
+  ),
+  NFE_XML_MAX_KB: z.coerce.number().int().min(50).max(20_000).default(2048),
+  NFE_VARIACAO_CUSTO_MAX_PCT: z.coerce.number().min(0).max(1000).default(15),
 
   // Assistente de IA. Sem ANTHROPIC_API_KEY o assistente fica inativo e o resto do sistema segue normal.
   ANTHROPIC_API_KEY: z.preprocess((v) => (v === "" ? undefined : v), z.string().min(20).optional()),

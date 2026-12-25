@@ -55,7 +55,7 @@ export interface ResultadoData {
 }
 
 /** Valida o texto dd/mm/aaaa. `min`/`max` são ISO opcionais. Texto vazio não é erro (obrigatoriedade é do formulário). */
-export function validarDataBr(texto: string, opcoes: { min?: string; max?: string } = {}): ResultadoData {
+export function validarDataBr(texto: string, opcoes: { min?: string | undefined; max?: string | undefined } = {}): ResultadoData {
   if (texto === "") return { iso: "", erro: null };
   if (!BR_RE.test(texto)) return { iso: "", erro: "Digite a data completa no formato dd/mm/aaaa." };
   const iso = brParaIso(texto);
@@ -63,6 +63,30 @@ export function validarDataBr(texto: string, opcoes: { min?: string; max?: strin
   if (opcoes.min && iso < opcoes.min) return { iso: "", erro: `A data não pode ser anterior a ${isoParaBr(opcoes.min)}.` };
   if (opcoes.max && iso > opcoes.max) return { iso: "", erro: `A data não pode ser posterior a ${isoParaBr(opcoes.max)}.` };
   return { iso, erro: null };
+}
+
+export interface EstadoCampoData {
+  /** O que está escrito no campo (dd/mm/aaaa). */
+  texto: string;
+  /** Valor ISO que o formulário tem agora. */
+  valor: string;
+  /** Último valor ISO que o próprio campo informou ao formulário. */
+  informado: string;
+  min?: string | undefined;
+  max?: string | undefined;
+}
+
+/**
+ * Acerta texto e valor quando algo muda fora da digitação. `informar` é o ISO a mandar ao formulário (null = nada).
+ * - O formulário trocou o valor (ex.: atalho "30 dias"): o texto acompanha.
+ * - A data estava recusada e o novo min/max a aceita: informa a data, sem precisar digitar de novo.
+ * Só vai de vazio para uma data, nunca o contrário: dois campos que se limitam um ao outro não entram em laço.
+ */
+export function reconciliarCampoData({ texto, valor, informado, min, max }: EstadoCampoData): { texto: string; informar: string | null } {
+  if (valor !== informado) return { texto: brParaIso(texto) === valor ? texto : isoParaBr(valor), informar: null };
+  if (valor !== "") return { texto, informar: null };
+  const { iso } = validarDataBr(texto, { min, max });
+  return { texto, informar: iso === "" ? null : iso };
 }
 
 /** "2026-12-25" ou instante ISO 8601 -> "25/12/2026" no fuso informado (instantes) — datas puras não sofrem fuso. */

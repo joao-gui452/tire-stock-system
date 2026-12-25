@@ -47,7 +47,6 @@ export type TipoId = "resumo" | "pneus" | "baterias" | "oleos" | "camaras" | "ro
 export interface Tipo {
   id: TipoId;
   rotulo: string;
-  icone: string;
   categorias: readonly string[];
   atributos: readonly Atributo[];
 }
@@ -93,13 +92,13 @@ const ATRIBUTOS_RODA: readonly Atributo[] = [
 ];
 
 export const TIPOS: readonly Tipo[] = [
-  { id: "resumo", rotulo: "Resumo", icone: "📊", categorias: [], atributos: [] },
-  { id: "pneus", rotulo: "Pneus", icone: "🛞", categorias: ["Pneu", "Pneu remold"], atributos: ATRIBUTOS_PNEU },
-  { id: "baterias", rotulo: "Baterias", icone: "🔋", categorias: ["Bateria"], atributos: ATRIBUTOS_BATERIA },
-  { id: "oleos", rotulo: "Óleos", icone: "🛢️", categorias: ["Óleo"], atributos: ATRIBUTOS_OLEO },
-  { id: "camaras", rotulo: "Câmaras", icone: "⭕", categorias: ["Câmara de ar"], atributos: ATRIBUTOS_CAMARA },
-  { id: "rodas", rotulo: "Rodas", icone: "⚙️", categorias: ["Roda"], atributos: ATRIBUTOS_RODA },
-  { id: "outros", rotulo: "Outros", icone: "📦", categorias: ["Outros"], atributos: [] },
+  { id: "resumo", rotulo: "Resumo", categorias: [], atributos: [] },
+  { id: "pneus", rotulo: "Pneus", categorias: ["Pneu", "Pneu remold"], atributos: ATRIBUTOS_PNEU },
+  { id: "baterias", rotulo: "Baterias", categorias: ["Bateria"], atributos: ATRIBUTOS_BATERIA },
+  { id: "oleos", rotulo: "Óleos", categorias: ["Óleo"], atributos: ATRIBUTOS_OLEO },
+  { id: "camaras", rotulo: "Câmaras", categorias: ["Câmara de ar"], atributos: ATRIBUTOS_CAMARA },
+  { id: "rodas", rotulo: "Rodas", categorias: ["Roda"], atributos: ATRIBUTOS_RODA },
+  { id: "outros", rotulo: "Outros", categorias: ["Outros"], atributos: [] },
 ];
 
 export function tipoPorId(id: TipoId): Tipo {

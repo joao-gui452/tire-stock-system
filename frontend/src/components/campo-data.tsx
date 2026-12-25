@@ -2,7 +2,7 @@
 
 import { CalendarDays } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { brParaIso, isoParaBr, normalizarEntradaData, validarDataBr } from "@/lib/datas";
+import { isoParaBr, normalizarEntradaData, reconciliarCampoData, validarDataBr } from "@/lib/datas";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -29,14 +29,21 @@ export function CampoData({ valor, onChange, min, max, id, disabled, className, 
   const [tocado, setTocado] = useState(false);
   const seletor = useRef<HTMLInputElement>(null);
 
-  // Sincroniza quando o pai muda o valor (ex.: botão "hoje"), sem atropelar a digitação em andamento.
+  const informado = useRef(valor);
+
+  const informar = (iso: string): void => {
+    informado.current = iso;
+    onChange(iso);
+  };
+
+  // Reage ao que muda fora da digitação: valor trocado pelo pai ou min/max que passam a aceitar a data recusada.
   useEffect(() => {
-    setTexto((atual) => {
-      const isoAtual = brParaIso(atual);
-      if (isoAtual === valor || (valor === "" && isoAtual === "")) return atual;
-      return isoParaBr(valor);
-    });
-  }, [valor]);
+    const r = reconciliarCampoData({ texto, valor, informado: informado.current, min, max });
+    informado.current = valor;
+    if (r.texto !== texto) setTexto(r.texto);
+    if (r.informar !== null) informar(r.informar);
+    // Só estes valores importam: `texto` e `onChange` mudam na digitação, que já informa o pai em `alterar`.
+  }, [valor, min, max]);
 
   const { erro } = validarDataBr(texto, { min, max });
   const mostrarErro = tocado && erro !== null;
@@ -45,7 +52,7 @@ export function CampoData({ valor, onChange, min, max, id, disabled, className, 
     const novo = normalizarEntradaData(bruto);
     setTexto(novo);
     const r = validarDataBr(novo, { min, max });
-    onChange(r.iso);
+    informar(r.iso);
   };
 
   const abrirCalendario = (): void => {
@@ -77,7 +84,7 @@ export function CampoData({ valor, onChange, min, max, id, disabled, className, 
         onChange={(e) => alterar(e.target.value)}
         onBlur={() => setTocado(true)}
         className={cn(
-          "min-h-12 w-full rounded-xl border bg-white pl-3 pr-12 text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 disabled:opacity-50",
+          "min-h-12 w-full rounded-xl border bg-white pl-3 pr-12 text-neutral-900 placeholder:text-neutral-500 focus:outline-none focus:ring-2 disabled:opacity-50",
           mostrarErro ? "border-red-600 focus:border-red-600 focus:ring-red-600/30" : "border-neutral-300 focus:border-marca focus:ring-marca/30",
         )}
       />

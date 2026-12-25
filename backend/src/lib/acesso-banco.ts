@@ -3,7 +3,7 @@ import type postgres from "postgres";
 /** Livros que só crescem. O trigger já impede alterar; sem a permissão, nem desligar o trigger a API consegue. */
 export const TABELAS_SO_INSERCAO = ["movimento_estoque", "auditoria", "venda_item", "compra", "compra_item"] as const;
 /** Pode mudar de estado (cancelar, encerrar), mas nunca ser apagada. */
-const TABELAS_SEM_DELETE = ["venda", "produto", "cliente", "usuario", "fornecedor"] as const;
+const TABELAS_SEM_DELETE = ["venda", "produto", "cliente", "usuario", "fornecedor", "nota_fiscal", "nota_fiscal_item"] as const;
 const TABELA_DE_MIGRATIONS = "pgmigrations";
 
 /**

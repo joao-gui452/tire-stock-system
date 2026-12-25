@@ -14,6 +14,8 @@ export interface Coluna<T> extends ColunaDados<T> {
   alinhamento?: "esquerda" | "direita";
   /** Célula personalizada; padrão: formata conforme `tipo` (moeda, percentual…). */
   render?: (linha: T) => ReactNode;
+  /** O que mostrar na célula sem valor; padrão (ou null): um traço. */
+  vazia?: (linha: T) => ReactNode;
   /** Classes extras da célula (ex.: cor do lucro). */
   classe?: (linha: T) => string | undefined;
   /** Unidade mostrada junto do valor na lista de filtro (ex.: ' A', '"'). */
@@ -29,6 +31,9 @@ export interface TabelaPlanilhaProps<T> {
   chaveLinha: (linha: T) => string;
   /** Ordenação inicial (chave de uma coluna). */
   ordemInicial?: { chave: string; dir: Direcao };
+  /** Filtros ao abrir a tabela (ex.: guardados na URL). */
+  filtrosIniciais?: Filtros;
+  aoMudarFiltros?: (filtros: Filtros) => void;
   /** Como chamar os itens em "X de Y …" e no total (padrão: item/itens). */
   itens?: { singular: string; plural: string };
   /** Mensagem quando nenhuma linha passa pelos filtros. */
@@ -44,7 +49,7 @@ const ITENS_PADRAO = { singular: "item", plural: "itens" };
 
 function formatarCelula<T>(col: Coluna<T>, l: T): ReactNode {
   const v = col.valor(l);
-  if (v === null || v === undefined || v === "") return <span className="text-neutral-300">—</span>;
+  if (v === null || v === undefined || v === "") return col.vazia?.(l) ?? <span className="text-neutral-300">—</span>;
   if (typeof v === "number") {
     if (col.tipo === "moeda") return formatarMoeda(v);
     if (col.tipo === "percentual") return formatarPercentual(v);
@@ -56,8 +61,8 @@ function formatarCelula<T>(col: Coluna<T>, l: T): ReactNode {
  * Tabela no estilo planilha: cabeçalho fixo com filtro em cada coluna (▾), nº de linha, grade,
  * ordenação, linha de totais opcional e contagem "X de Y". Genérica: serve a qualquer painel.
  */
-export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape, aoTocarLinha }: TabelaPlanilhaProps<T>) {
-  const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
+export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, filtrosIniciais = FILTROS_VAZIOS, aoMudarFiltros, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape, aoTocarLinha }: TabelaPlanilhaProps<T>) {
+  const [filtros, setFiltros] = useState<Filtros>(filtrosIniciais);
   const [ordem, setOrdem] = useState<{ chave: string; dir: Direcao } | null>(ordemInicial ?? null);
   const [aberto, setAberto] = useState<string | null>(null);
   const fechar = useCallback(() => setAberto(null), []);
@@ -73,25 +78,27 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, i
   const ordenaPor = (chave: string, dir: Direcao) => setOrdem({ chave, dir });
   const alternaOrdem = (col: Coluna<T>) =>
     setOrdem((o) => (o?.chave === col.chave ? { chave: col.chave, dir: o.dir === "desc" ? "asc" : "desc" } : { chave: col.chave, dir: ehNumerica(col.tipo) ? "desc" : "asc" }));
-  const mudaValores = (chave: string, v: readonly string[] | undefined) =>
-    setFiltros((f) => {
-      const valores = { ...f.valores };
-      if (v === undefined) delete valores[chave]; else valores[chave] = v;
-      return { ...f, valores };
-    });
-  const mudaFaixa = (chave: string, faixa: Faixa | undefined) =>
-    setFiltros((f) => {
-      const faixas = { ...f.faixas };
-      if (faixa === undefined) delete faixas[chave]; else faixas[chave] = faixa;
-      return { ...f, faixas };
-    });
+  const mudaFiltros = (novos: Filtros) => {
+    setFiltros(novos);
+    aoMudarFiltros?.(novos);
+  };
+  const mudaValores = (chave: string, v: readonly string[] | undefined) => {
+    const valores = { ...filtros.valores };
+    if (v === undefined) delete valores[chave]; else valores[chave] = v;
+    mudaFiltros({ ...filtros, valores });
+  };
+  const mudaFaixa = (chave: string, faixa: Faixa | undefined) => {
+    const faixas = { ...filtros.faixas };
+    if (faixa === undefined) delete faixas[chave]; else faixas[chave] = faixa;
+    mudaFiltros({ ...filtros, faixas });
+  };
 
   return (
     <div className="flex h-full flex-col">
       <div className="flex shrink-0 items-center gap-3 border-b border-neutral-200 bg-white px-3 py-1.5 text-xs text-neutral-600">
         <span>{visiveis.length} de {linhas.length} {rotuloItens(linhas.length)}</span>
         {temFiltro(filtros) ? (
-          <button type="button" onClick={() => setFiltros(FILTROS_VAZIOS)} className="min-h-8 rounded px-2 font-semibold text-emerald-800 underline-offset-2 active:bg-neutral-100">
+          <button type="button" onClick={() => mudaFiltros(FILTROS_VAZIOS)} className="min-h-8 rounded px-2 font-semibold text-emerald-800 underline-offset-2 active:bg-neutral-100">
             Limpar filtros
           </button>
         ) : null}
@@ -101,7 +108,7 @@ export function TabelaPlanilha<T>({ linhas, colunas, chaveLinha, ordemInicial, i
         <table className="w-full min-w-[700px] border-collapse text-sm">
           <thead className="sticky top-0 z-10">
             <tr className="bg-neutral-100">
-              <th scope="col" className={cn(CELULA, "w-10 bg-neutral-200 text-center text-xs font-semibold text-neutral-500")}>#</th>
+              <th scope="col" className={cn(CELULA, "w-10 bg-neutral-200 text-center text-xs font-semibold text-neutral-600")}>#</th>
               {colunas.map((c) => (
                 <CabecalhoColuna
                   key={c.chave}

@@ -74,7 +74,7 @@ export default function VendaPage({ params }: { params: Promise<{ id: string }> 
                   <p className="font-semibold">{i.produtoNome}</p>
                   <p className="shrink-0 font-bold">{formatarMoeda(i.precoCobrado * i.quantidade)}</p>
                 </div>
-                <p className="text-sm text-neutral-600">{i.quantidade} × {formatarMoeda(i.precoCobrado)} <span className="text-neutral-400">(tabela {formatarMoeda(i.precoTabela)})</span></p>
+                <p className="text-sm text-neutral-600">{i.quantidade} × {formatarMoeda(i.precoCobrado)} <span className="text-neutral-500">(tabela {formatarMoeda(i.precoTabela)})</span></p>
                 {diferente ? (
                   <div className="rounded-xl bg-amber-50 p-2 text-sm text-amber-900">
                     {variacao !== null ? <p className="font-semibold">{rotuloVariacao(variacao)}</p> : null}

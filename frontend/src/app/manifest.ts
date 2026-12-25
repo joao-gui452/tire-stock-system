@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { COR_DA_BARRA, PALETA } from "@/lib/paleta";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
@@ -9,8 +10,9 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#f6f6f4",
-    theme_color: "#e8590c",
+    // O manifest só aceita uma cor (tela de abertura do app instalado); com o app aberto vale a <meta> do tema.
+    background_color: PALETA.fundo.claro,
+    theme_color: COR_DA_BARRA.claro,
     lang: "pt-BR",
     icons: [
       { src: "/icons/192", sizes: "192x192", type: "image/png", purpose: "any" },
