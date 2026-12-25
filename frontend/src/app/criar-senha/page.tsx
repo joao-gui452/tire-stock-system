@@ -32,6 +32,7 @@ export default function CriarSenhaPage() {
   }, [status, aberta, router]);
 
   async function criar({ senha }: Formulario) {
+    toast.dismiss(); // o aviso da tentativa anterior já não vale
     try {
       await criarPrimeiraSenha(senha); // a sessão nova já chega sem a marca de provisória, e o efeito acima leva ao início
       toast.success("Senha criada. Use a nova na próxima vez que entrar.");

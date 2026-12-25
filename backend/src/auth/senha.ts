@@ -21,5 +21,5 @@ export const marcaDaSenha = (senhaHash: string): string =>
 /** A regra do sistema (shared) mais a que só o servidor confere. */
 export const senhaNovaSchema = regraSenhaNova.refine(
   (s) => env.NODE_ENV !== "production" || s !== SENHA_EXEMPLO,
-  "Esta é a senha de exemplo do repositório: escolha outra",
+  "Esta é a senha de exemplo do sistema: escolha outra",
 );
