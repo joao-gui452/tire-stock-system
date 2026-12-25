@@ -99,12 +99,15 @@ function conferirRaiz(raiz: Elemento): Elemento {
   return recusar("Este arquivo não é o XML completo de uma nota fiscal (NF-e).");
 }
 
+/** 100 = autorizada; 150 = autorizada fora do prazo de envio (NT 2025.001 e 2026.002). As duas valem como nota. */
+const SITUACOES_AUTORIZADAS = ["100", "150"];
+
 function conferirProtocolo(proc: Elemento, chave: string): string {
   const prot = filho(filho(proc, "protNFe"), "infProt");
   if (!prot) return recusar("Este XML não tem o protocolo de autorização da SEFAZ. Peça ao fornecedor o XML da nota já autorizada.");
   const situacao = valor(prot, "cStat");
   if (["101", "135", "151", "155"].includes(situacao ?? "")) return recusar("Esta nota consta como cancelada no arquivo. Peça a nota substituta ao fornecedor.");
-  if (situacao !== "100") return recusar(`O protocolo do arquivo não é de nota autorizada (situação ${/^\d{1,4}$/.test(situacao ?? "") ? situacao : "desconhecida"}).`);
+  if (!SITUACOES_AUTORIZADAS.includes(situacao ?? "")) return recusar(`O protocolo do arquivo não é de nota autorizada (situação ${/^\d{1,4}$/.test(situacao ?? "") ? situacao : "desconhecida"}).`);
   if (valor(prot, "chNFe") !== chave) return recusar("O protocolo deste arquivo é de outra nota. Peça o XML original ao fornecedor.");
   return valor(prot, "nProt") ?? "";
 }

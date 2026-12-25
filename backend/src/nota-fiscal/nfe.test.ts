@@ -79,6 +79,14 @@ describe("lerNfe", () => {
     expect(mensagem(() => ler({ tpNF: "0" }))).toMatch(/entrada do próprio emitente/);
   });
 
+  it("aceita autorizada (100) e autorizada fora do prazo (150)", () => {
+    expect(ler({ cStat: "150" })).toEqual(ler({ cStat: "100" }));
+  });
+
+  it.each(["110", "120", "205", "301", "302", "15", "1500", ""])("recusa protocolo com situação %j", (cStat) => {
+    expect(mensagem(() => ler({ cStat }))).toMatch(/não é de nota autorizada/);
+  });
+
   it("recusa sem protocolo, cancelada, denegada e protocolo de outra nota", () => {
     expect(mensagem(() => ler({ semProtocolo: true }))).toMatch(/protocolo/);
     expect(mensagem(() => ler({ cStat: "101" }))).toMatch(/cancelada/);
