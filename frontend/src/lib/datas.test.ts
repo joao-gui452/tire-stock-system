@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarMascaraData, brParaIso, dataExiste, formatarDataHoraIso, formatarDataIso, isoParaBr, normalizarEntradaData, validarDataBr } from "./datas";
+import { aplicarMascaraData, brParaIso, dataExiste, formatarDataHoraIso, formatarDataIso, isoParaBr, normalizarEntradaData, reconciliarCampoData, validarDataBr } from "./datas";
 
 describe("dataExiste", () => {
   it("trata anos bissextos", () => {
@@ -73,6 +73,40 @@ describe("validarDataBr", () => {
     expect(validarDataBr("01/01/2026", { min: "2026-02-01" }).erro).toContain("01/02/2026");
     expect(validarDataBr("01/03/2026", { max: "2026-02-01" }).erro).toContain("01/02/2026");
     expect(validarDataBr("01/02/2026", { min: "2026-02-01", max: "2026-02-01" }).iso).toBe("2026-02-01");
+  });
+});
+
+describe("reconciliarCampoData", () => {
+  const recusada = { texto: "20/12/2026", valor: "", informado: "" };
+
+  it("data recusada passa a valer quando o limite muda e a aceita", () => {
+    expect(reconciliarCampoData({ ...recusada, min: "2026-12-25" }).informar).toBeNull();
+    expect(reconciliarCampoData({ ...recusada, min: "2026-12-10" }).informar).toBe("2026-12-20");
+    expect(reconciliarCampoData({ ...recusada, max: "2026-12-30" }).informar).toBe("2026-12-20");
+  });
+  it("continua vazia se o novo limite ainda a recusa, e o texto fica na tela", () => {
+    expect(reconciliarCampoData({ ...recusada, min: "2026-12-22" })).toEqual({ texto: "20/12/2026", informar: null });
+  });
+  it("a recusa não apaga o texto (o valor vazio veio do próprio campo)", () => {
+    expect(reconciliarCampoData({ ...recusada, min: "2026-12-25" }).texto).toBe("20/12/2026");
+  });
+  it("texto incompleto ou inexistente nunca é informado", () => {
+    expect(reconciliarCampoData({ ...recusada, texto: "20/12" }).informar).toBeNull();
+    expect(reconciliarCampoData({ ...recusada, texto: "31/02/2026" }).informar).toBeNull();
+  });
+  it("valor trocado pelo formulário vence o texto recusado", () => {
+    expect(reconciliarCampoData({ ...recusada, valor: "2026-12-01" })).toEqual({ texto: "01/12/2026", informar: null });
+    expect(reconciliarCampoData({ texto: "20/12/2026", valor: "", informado: "2026-12-20" })).toEqual({ texto: "", informar: null });
+  });
+  it("De e Até que se contradizem não entram em laço", () => {
+    let de = "", ate = "", avisos = 0;
+    for (let volta = 0; volta < 10; volta++) {
+      const a = reconciliarCampoData({ texto: "28/12/2026", valor: de, informado: de, max: ate || undefined }).informar;
+      const b = reconciliarCampoData({ texto: "20/12/2026", valor: ate, informado: ate, min: de || undefined }).informar;
+      if (a !== null) { de = a; avisos++; }
+      if (b !== null) { ate = b; avisos++; }
+    }
+    expect(avisos).toBeLessThanOrEqual(2);
   });
 });
 
