@@ -12,7 +12,17 @@ set -euo pipefail
 source "$(dirname "$0")/comum.sh"
 uso() { falhar "uso: $0 --teste [arquivo.dump]  |  $0 --novo-banco NOME arquivo.dump"; }
 
-case "${1:-}" in
+# O teste roda sozinho pelo cron: se falhar, alguém precisa saber.
+ao_sair() {
+  local codigo=$?
+  [ -z "${CRIADO:-}" ] || apagar
+  [ "$codigo" -eq 0 ] || [ "${MODO:-}" != --teste ] || avisar_falha "o teste de restauração do backup"
+  exit "$codigo"
+}
+trap ao_sair EXIT
+MODO="${1:-}"
+
+case "$MODO" in
   --teste)
     BANCO="restauracao_teste_$(date +%Y%m%d%H%M%S)_$$"
     ARQUIVO="${2:-}"
@@ -29,13 +39,12 @@ case "${1:-}" in
     ;;
   *) uso ;;
 esac
-MODO="$1"
 [ -s "$ARQUIVO" ] || falhar "arquivo inexistente ou vazio: $ARQUIVO (use o caminho completo)"
 
 # createdb falha se o banco já existir: é a garantia de nunca restaurar por cima de nada.
 no_banco 'createdb -U "$POSTGRES_USER" -- "$1"' "$BANCO" || falhar "não consegui criar o banco $BANCO (já existe?)"
 apagar() { no_banco 'dropdb --force -U "$POSTGRES_USER" -- "$1"' "$BANCO" || echo "AVISO: apague à mão o banco $BANCO" >&2; }
-trap apagar EXIT # a partir daqui só existe risco para o banco que ESTE script acabou de criar
+CRIADO=sim # se algo falhar, ao_sair apaga: a partir daqui só existe risco para o banco que ESTE script acabou de criar
 
 registrar "restaurando $ARQUIVO no banco novo $BANCO"
 no_banco_com_entrada 'pg_restore --exit-on-error --single-transaction --no-owner --no-acl -U "$POSTGRES_USER" -d "$1"' "$BANCO" < "$ARQUIVO" \
@@ -57,10 +66,10 @@ consulta "SELECT 'produtos: ' || (SELECT count(*) FROM produto)
   || ' | soma dos saldos: ' || (SELECT coalesce(sum(saldo), 0) FROM saldo_estoque)"
 
 if [ "$MODO" = "--teste" ]; then
-  trap - EXIT
+  CRIADO=""
   apagar
   registrar "teste de restauração ok; banco temporário apagado"
 else
-  trap - EXIT
+  CRIADO=""
   registrar "banco $BANCO pronto. Para usar: ponha POSTGRES_DB=$BANCO no .env e rode: docker compose up -d"
 fi

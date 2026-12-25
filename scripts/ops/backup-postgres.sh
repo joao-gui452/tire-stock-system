@@ -1,11 +1,20 @@
 #!/usr/bin/env bash
 # Backup do banco de produção. Roda no servidor (fora do container), pelo cron, uma vez por dia:
 #   30 3 * * * /opt/services/borracharia/scripts/ops/backup-postgres.sh >> /backup/borracharia/backup.log 2>&1
-# Configuração no .env: BACKUP_DIR, BACKUP_RETENCAO_DIAS, BACKUP_REMOTO, BACKUP_REMOTO_RETENCAO_DIAS.
+# Configuração no .env: BACKUP_DIR, BACKUP_RETENCAO_DIAS, BACKUP_REMOTO, BACKUP_REMOTO_RETENCAO_DIAS, AVISO_FALHA_URL.
 # Sai com código diferente de zero em qualquer falha. Backup antigo só é apagado depois de um novo dar certo.
 set -euo pipefail
 source "$(dirname "$0")/comum.sh"
 umask 077 # os arquivos têm dados de clientes: só o dono lê
+
+PARCIAL=""
+ao_sair() {
+  local codigo=$?
+  [ -z "$PARCIAL" ] || rm -f "$PARCIAL"
+  [ "$codigo" -eq 0 ] || avisar_falha "o backup"
+  exit "$codigo"
+}
+trap ao_sair EXIT
 
 DIR="$(ler_env BACKUP_DIR)"
 DIAS="$(ler_env BACKUP_RETENCAO_DIAS 14)"
@@ -20,7 +29,6 @@ flock -n 9 || falhar "já existe um backup em andamento"
 
 NOME="borracharia-pg-$(date +%Y%m%d-%H%M%S).dump"
 PARCIAL="$DIR/.$NOME.parcial"
-trap 'rm -f "$PARCIAL"' EXIT
 
 no_banco 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > "$PARCIAL" || falhar "o pg_dump falhou"
 
