@@ -10,6 +10,16 @@ export interface Elemento {
 }
 
 const PROFUNDIDADE_MAXIMA = 30;
+/** Folga larga sobre a maior nota possível (990 itens com cerca de 100 campos). Cada elemento tem até duas marcas "<". */
+const MARCAS_MAXIMAS = 300_000;
+
+/** Conta ocorrências sem criar uma lista delas e para assim que passa do limite. */
+export function passaDoLimite(texto: string, marca: RegExp, limite: number): boolean {
+  const re = new RegExp(marca.source, "g");
+  let n = 0;
+  while (re.exec(texto)) if (++n > limite) return true;
+  return false;
+}
 // Caracteres de controle proibidos no XML 1.0. O parser aceita "&#0;", e o Postgres não guarda NUL.
 const CONTROLE_RE = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/;
 
@@ -23,7 +33,8 @@ const malformado = (): ErroRegraNegocio =>
  */
 export function lerXml(xml: string, namespace: string): Elemento {
   const texto = xml.replace(/^\uFEFF/, "").trimStart();
-  if (CONTROLE_RE.test(texto)) throw malformado();
+  // Antes de montar a árvore: um arquivo pequeno com centenas de milhares de marcas gastaria muita memória.
+  if (CONTROLE_RE.test(texto) || passaDoLimite(texto, /</, MARCAS_MAXIMAS)) throw malformado();
 
   const parser = sax.parser(true, { xmlns: true, strictEntities: true });
   const pilha: Elemento[] = [];

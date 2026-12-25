@@ -295,7 +295,11 @@ describe.skipIf(!temBanco)("entrada por nota fiscal com banco real", () => {
         expect(r.json()).toMatchObject({ erro: { codigo: "ARQUIVO_GRANDE", mensagem: expect.stringContaining("2048 KB") } });
       }
       expect((await chamar("POST", "/compras/interpretar", tokenDono, { texto: mb(1.5) })).statusCode).toBe(413);
+      // Sem permissão, nem o tamanho nem o conteúdo do corpo chegam a ser olhados.
       expect((await chamar("POST", "/notas-fiscais", tokenFuncionario, { xml: mb(6) })).statusCode).toBe(403);
+      expect((await chamar("POST", "/notas-fiscais", null, { xml: mb(6) })).statusCode).toBe(401);
+      const quebrado = await app.inject({ method: "PATCH", url: "/api/v1/notas-fiscais/nao-e-uuid/itens/1", headers: { "content-type": "application/json" }, payload: "{quebrado" });
+      expect(quebrado.statusCode).toBe(401);
     });
   });
 });

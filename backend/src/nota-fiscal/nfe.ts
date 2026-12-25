@@ -2,7 +2,7 @@ import { cnpjValido, digitoModulo11, formatarCnpj, NFE_MAX_ITENS } from "@borrac
 import { z } from "zod";
 import { ErroRegraNegocio } from "../lib/erros.js";
 import { completarParcela } from "./calculo.js";
-import { filho, filhos, lerXml, valor, type Elemento } from "./xml.js";
+import { filho, filhos, lerXml, passaDoLimite, valor, type Elemento } from "./xml.js";
 
 export const NAMESPACE_NFE = "http://www.portalfiscal.inf.br/nfe";
 /** 6 dígitos + 12 posições do CNPJ (dígito ou letra, NT Conjunta 2025.001) + 26 dígitos. */
@@ -175,6 +175,7 @@ function distribuirParcelas(itens: ItemLido[], totais: z.output<typeof totaisSch
  * estrutura, a chave de acesso e o protocolo que está dentro do arquivo.
  */
 export function lerNfe(xml: string, lojaCnpj: string | undefined): NotaLida {
+  if (passaDoLimite(xml, /<(?:[\w.-]+:)?det[\s>]/, NFE_MAX_ITENS)) recusar(`Esta nota passa do limite de ${NFE_MAX_ITENS} itens.`);
   const proc = conferirRaiz(lerXml(xml, NAMESPACE_NFE));
   const inf = filho(filho(proc, "NFe"), "infNFe");
   const ide = filho(inf, "ide");
@@ -202,7 +203,6 @@ export function lerNfe(xml: string, lojaCnpj: string | undefined): NotaLida {
 
   const dets = filhos(inf, "det");
   if (dets.length === 0) recusar("Esta nota não tem itens.");
-  if (dets.length > NFE_MAX_ITENS) recusar(`Esta nota passa do limite de ${NFE_MAX_ITENS} itens.`);
 
   const t = filho(filho(inf, "total"), "ICMSTot");
   let lido;

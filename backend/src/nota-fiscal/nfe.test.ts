@@ -99,6 +99,17 @@ describe("lerNfe", () => {
     expect(mensagem(() => ler({ destinatario: cnpjFicticio("990000030001") }, CNPJ_LOJA))).toMatch(/outro CNPJ/);
   });
 
+  it("corta por quantidade antes de montar a árvore", () => {
+    // Nem chega a ler: o resto do arquivo está quebrado e mesmo assim a resposta é a do limite.
+    expect(mensagem(() => lerNfe("<det>".repeat(991), undefined))).toMatch(/990 itens/);
+    expect(mensagem(() => lerNfe("<x:det nItem='1'>".repeat(991), undefined))).toMatch(/990 itens/);
+    const marcas = `<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe">${"<a/>".repeat(500_000)}</nfeProc>`;
+    const inicio = performance.now();
+    expect(mensagem(() => lerNfe(marcas, undefined))).toMatch(/Não consegui ler/);
+    expect(performance.now() - inicio).toBeLessThan(500);
+    expect(ler({ itens: Array.from({ length: 990 }, () => pneu) }).itens).toHaveLength(990);
+  });
+
   it("limita a quantidade de itens e recusa campos fora do padrão sem mostrar o valor", () => {
     expect(mensagem(() => ler({ itens: Array.from({ length: 991 }, () => pneu) }))).toMatch(/990 itens/);
     const m = mensagem(() => ler({ itens: [{ ...pneu, qCom: "1e9", vUnCom: "1.00" }] }));

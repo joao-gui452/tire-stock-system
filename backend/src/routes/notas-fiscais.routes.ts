@@ -11,12 +11,14 @@ import {
 const idSchema = z.object({ id: z.string().uuid() });
 const itemSchema = idSchema.extend({ n: z.coerce.number().int().min(1).max(NFE_MAX_ITENS) });
 
-/** Notas mostram custo e fornecedor: tudo aqui é só do DONO. */
+/**
+ * Notas mostram custo e fornecedor: tudo aqui é só do DONO. A permissão é conferida em `onRequest`, antes de o
+ * servidor ler e validar o corpo: pedido sem login não gasta memória.
+ */
 export default async function notasFiscaisRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
 
   r.post("/notas-fiscais", {
-    // onRequest: quem não é dono é barrado ANTES de o servidor ler o corpo grande.
     onRequest: exigirDono,
     // O XML vai dentro de um JSON: aspas e quebras de linha dobram de tamanho no pior caso comum.
     bodyLimit: env.NFE_XML_MAX_KB * 1024 * 2 + 1024,
@@ -24,23 +26,23 @@ export default async function notasFiscaisRoutes(app: FastifyInstance): Promise<
     schema: { body: notaImportarSchema, response: { 201: notaSchema } },
   }, async (request, reply) => reply.status(201).send(await importarNota(request.body.xml, request.usuario!)));
 
-  r.get("/notas-fiscais", { preHandler: exigirDono, schema: { response: { 200: z.array(notaResumoSchema) } } }, async () => listarNotas());
+  r.get("/notas-fiscais", { onRequest: exigirDono, schema: { response: { 200: z.array(notaResumoSchema) } } }, async () => listarNotas());
 
-  r.get("/notas-fiscais/:id", { preHandler: exigirDono, schema: { params: idSchema, response: { 200: notaSchema } } },
+  r.get("/notas-fiscais/:id", { onRequest: exigirDono, schema: { params: idSchema, response: { 200: notaSchema } } },
     async (request) => obterNota(request.params.id));
 
-  r.patch("/notas-fiscais/:id", { preHandler: exigirDono, schema: { params: idSchema, body: notaPatchSchema, response: { 200: notaSchema } } },
+  r.patch("/notas-fiscais/:id", { onRequest: exigirDono, schema: { params: idSchema, body: notaPatchSchema, response: { 200: notaSchema } } },
     async (request) => atualizarNota(request.params.id, request.body));
 
-  r.get("/notas-fiscais/:id/itens/:n/sugestoes", { preHandler: exigirDono, schema: { params: itemSchema, response: { 200: sugestoesItemNotaSchema } } },
+  r.get("/notas-fiscais/:id/itens/:n/sugestoes", { onRequest: exigirDono, schema: { params: itemSchema, response: { 200: sugestoesItemNotaSchema } } },
     async (request) => sugestoesDoItem(request.params.id, request.params.n));
 
-  r.patch("/notas-fiscais/:id/itens/:n", { preHandler: exigirDono, schema: { params: itemSchema, body: itemNotaPatchSchema, response: { 200: notaSchema } } },
+  r.patch("/notas-fiscais/:id/itens/:n", { onRequest: exigirDono, schema: { params: itemSchema, body: itemNotaPatchSchema, response: { 200: notaSchema } } },
     async (request) => atualizarItemNota(request.params.id, request.params.n, request.body));
 
-  r.post("/notas-fiscais/:id/confirmar", { preHandler: exigirDono, schema: { params: idSchema, body: notaMotivoSchema, response: { 200: notaSchema } } },
+  r.post("/notas-fiscais/:id/confirmar", { onRequest: exigirDono, schema: { params: idSchema, body: notaMotivoSchema, response: { 200: notaSchema } } },
     async (request) => confirmarNota(request.params.id, request.body.motivo, request.usuario!));
 
-  r.post("/notas-fiscais/:id/descartar", { preHandler: exigirDono, schema: { params: idSchema, body: notaMotivoSchema, response: { 200: notaSchema } } },
+  r.post("/notas-fiscais/:id/descartar", { onRequest: exigirDono, schema: { params: idSchema, body: notaMotivoSchema, response: { 200: notaSchema } } },
     async (request) => descartarNota(request.params.id, request.body.motivo, request.usuario!));
 }
