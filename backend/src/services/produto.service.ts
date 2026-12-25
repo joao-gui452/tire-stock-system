@@ -1,9 +1,10 @@
-import type { Produto, ProdutoFiltro, ProdutoInput, ProdutoPatch } from "@borracharia/shared";
+import { validarAtributosProduto } from "@borracharia/shared";
+import type { Categoria, Produto, ProdutoFiltro, ProdutoInput, ProdutoLote, ProdutoLoteDetalhes, ProdutoLoteItem, ProdutoLoteResposta, ProdutoPatch } from "@borracharia/shared";
 import { formatarMedida } from "../categorias/extrair-atributos.js";
 import { sql, type Tx } from "../lib/db.js";
 import { registrarAuditoria } from "../lib/audit.js";
-import { ErroNaoEncontrado, mapearViolacaoUnica } from "../lib/erros.js";
-import { obterCategoria, obterCategoriaPorNome, validarAtributosOuErro } from "./categoria.service.js";
+import { ErroConflito, ErroNaoEncontrado, ErroRegraNegocio, mapearViolacaoUnica } from "../lib/erros.js";
+import { listarCategorias, obterCategoria, obterCategoriaPorNome, validarAtributosOuErro } from "./categoria.service.js";
 
 interface LinhaProduto {
   id: string;
@@ -87,6 +88,21 @@ export async function criarProduto(input: ProdutoInput, usuarioId: string): Prom
   }
 }
 
+/** Grava o produto já conferido e a auditoria com antes/depois. A linha tem de estar travada (`FOR UPDATE`). */
+async function gravarAlteracao(tx: Tx, antes: Produto, novo: Produto, categoria: Categoria, usuarioId: string, motivo: string): Promise<Produto> {
+  await tx`
+    UPDATE produto SET codigo = ${novo.codigo}, nome = ${novo.nome.trim()}, categoria = ${categoria.nome},
+      categoria_id = ${categoria.id}, atributos = ${tx.json(novo.atributos)},
+      veiculo = ${novo.veiculo}, unidade = ${novo.unidade}, fornecedor_id = ${novo.fornecedorId},
+      custo = ${novo.custo}, preco_tabela = ${novo.precoTabela}, estoque_minimo = ${novo.estoqueMinimo},
+      atualizado_em = now()
+    WHERE id = ${antes.id}
+  `;
+  const depois = await obterProduto(antes.id, tx);
+  await registrarAuditoria(tx, { usuarioId, entidade: "produto", entidadeId: antes.id, acao: "ALTERAR", antes, depois, motivo });
+  return depois;
+}
+
 /** Alteração com motivo obrigatório: grava antes/depois na auditoria, na mesma transação. */
 export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioId: string): Promise<Produto> {
   const { motivo, ...campos } = patch;
@@ -107,21 +123,88 @@ export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioI
         const ocultos = Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => categoria.atributos.some((a) => a.chave === k && !a.ativo)));
         atributos = { ...ocultos, ...validos };
       }
-      await tx`
-        UPDATE produto SET codigo = ${novo.codigo}, nome = ${novo.nome.trim()}, categoria = ${categoria.nome},
-          categoria_id = ${categoria.id}, atributos = ${tx.json(atributos)},
-          veiculo = ${novo.veiculo}, unidade = ${novo.unidade}, fornecedor_id = ${novo.fornecedorId},
-          custo = ${novo.custo}, preco_tabela = ${novo.precoTabela}, estoque_minimo = ${novo.estoqueMinimo},
-          atualizado_em = now()
-        WHERE id = ${id}
-      `;
-      const depois = await obterProduto(id, tx);
-      await registrarAuditoria(tx, { usuarioId, entidade: "produto", entidadeId: id, acao: "ALTERAR", antes, depois, motivo });
-      return depois;
+      return gravarAlteracao(tx, antes, { ...novo, atributos }, categoria, usuarioId, motivo);
     });
   } catch (err) {
     return mapearViolacaoUnica(err, MENSAGENS_UNICAS);
   }
+}
+
+const CAMPOS_DO_LOTE = ["custo", "precoTabela", "estoqueMinimo"] as const;
+type Conflitos = NonNullable<ProdutoLoteDetalhes["conflitos"]>;
+type Invalidos = NonNullable<ProdutoLoteDetalhes["invalidos"]>;
+
+/**
+ * Aplica as mudanças pedidas sobre o produto como está AGORA no banco: atributo que não veio no pedido fica como
+ * está. Campo diferente do que a pessoa viu (`de`) é conflito, a não ser que já tenha o valor pedido. Função pura.
+ */
+export function aplicarItemDoLote(antes: Produto, item: ProdutoLoteItem, categoria: Categoria): { novo: Produto; mudou: boolean; conflitos: Conflitos; invalidos: Invalidos } {
+  const conflitos: Conflitos = [];
+  const invalidos: Invalidos = [];
+  const novo: Produto = { ...antes };
+  let mudou = false;
+  /** O valor pedido deve ser gravado? */
+  const conferir = (campo: string, atual: string | number | null, { de, para }: { de: string | number | null; para: string | number | null }): boolean => {
+    if (atual === para) return false;
+    if (atual !== de) conflitos.push({ id: antes.id, nome: antes.nome, campo, atual });
+    else mudou = true;
+    return atual === de;
+  };
+
+  for (const campo of CAMPOS_DO_LOTE) {
+    const m = item[campo];
+    if (m && conferir(campo, antes[campo], m)) Object.assign(novo, { [campo]: m.para });
+  }
+
+  const atributos = new Map(Object.entries(antes.atributos));
+  for (const [chave, m] of Object.entries(item.atributos ?? {})) {
+    const campo = `attr:${chave}`;
+    // Só a chave enviada é conferida: completar um atributo por vez não pode travar pelos outros que ainda faltam.
+    const definicao = categoria.atributos.filter((a) => a.chave === chave);
+    const { valores, erros } = validarAtributosProduto(definicao, { [chave]: m.para }, { categoria: categoria.nome, exigirObrigatorios: true });
+    if (erros[0]) {
+      invalidos.push({ id: antes.id, campo, mensagem: erros[0] });
+      continue;
+    }
+    const para = valores[chave] ?? null;
+    if (!conferir(campo, atributos.get(chave) ?? null, { de: m.de === "" ? null : m.de, para })) continue;
+    if (para === null) atributos.delete(chave);
+    else atributos.set(chave, para);
+  }
+  novo.atributos = Object.fromEntries(atributos);
+  return { novo, mudou, conflitos, invalidos };
+}
+
+/** Vários produtos numa transação só, com auditoria por produto: qualquer conflito ou valor inválido desfaz tudo. */
+export async function atualizarProdutosEmLote({ motivo, itens }: ProdutoLote, usuarioId: string): Promise<ProdutoLoteResposta> {
+  return sql.begin(async (tx) => {
+    // Trava em ordem de id: dois lotes ao mesmo tempo esperam um pelo outro em vez de se bloquearem.
+    await tx`SELECT id FROM produto WHERE id = ANY(${itens.map((i) => i.id)}) ORDER BY id FOR UPDATE`;
+    const linhas = await tx<LinhaProduto[]>`${SELECT_PRODUTO(tx)} WHERE p.id = ANY(${itens.map((i) => i.id)})`;
+    const produtos = new Map(linhas.map((l) => [l.id, paraProduto(l)]));
+    const categorias = new Map((await listarCategorias(tx)).map((c) => [c.id, c]));
+
+    const conflitos: Conflitos = [];
+    const invalidos: Invalidos = [];
+    const alteracoes: { antes: Produto; novo: Produto; categoria: Categoria }[] = [];
+    for (const item of itens) {
+      const antes = produtos.get(item.id);
+      const categoria = antes && categorias.get(antes.categoriaId);
+      if (!antes || !categoria) {
+        invalidos.push({ id: item.id, campo: null, mensagem: "Produto não encontrado" });
+        continue;
+      }
+      const r = aplicarItemDoLote(antes, item, categoria);
+      conflitos.push(...r.conflitos);
+      invalidos.push(...r.invalidos);
+      if (r.mudou) alteracoes.push({ antes, novo: r.novo, categoria });
+    }
+    if (invalidos.length > 0) throw new ErroRegraNegocio("Há valores que não podem ser gravados. Nada foi salvo.", { invalidos } satisfies ProdutoLoteDetalhes);
+    if (conflitos.length > 0) throw new ErroConflito("Outra pessoa mudou estes dados enquanto você editava. Nada foi salvo.", { conflitos } satisfies ProdutoLoteDetalhes);
+
+    for (const a of alteracoes) await gravarAlteracao(tx, a.antes, a.novo, a.categoria, usuarioId, motivo);
+    return { atualizados: alteracoes.length };
+  });
 }
 
 export async function desativarProduto(id: string, motivo: string, usuarioId: string): Promise<void> {

@@ -17,6 +17,7 @@ const MATRIZ: Record<string, "PUBLICA" | "USUARIO" | "DONO"> = {
   "GET /produtos/:id": "USUARIO",
   "GET /produtos/:id/movimentos": "USUARIO",
   "POST /produtos": "DONO",
+  "PATCH /produtos/lote": "DONO",
   "PATCH /produtos/:id": "DONO",
   "DELETE /produtos/:id": "DONO",
 

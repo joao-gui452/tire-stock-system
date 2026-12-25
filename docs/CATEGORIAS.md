@@ -73,6 +73,16 @@ Body `{ "motivo": "…" }`. 422 se a categoria tiver produtos.
 { "nome": "Bateria Moura 60A", "categoria": "Bateria", "atributos": { "amperagem": 60, "marca": "Moura" }, "custo": 300, "precoTabela": 450 }
 ```
 - `PATCH /produtos/:id` (dono, `motivo` obrigatório): aceita `categoria` e `atributos` (substitui o conjunto).
+- `PATCH /produtos/lote` (dono): vários produtos com um motivo, tudo ou nada, auditoria por produto. Até 200 produtos.
+```json
+{ "motivo": "Completar cadastro", "itens": [
+  { "id": "…", "custo": { "de": null, "para": 199.9 }, "atributos": { "perfil": { "de": null, "para": 70 } } } ] }
+```
+  - Campos: `custo`, `precoTabela`, `estoqueMinimo` e `atributos`. Nome e estoque não entram aqui.
+  - Ao contrário do `PATCH /produtos/:id`, `atributos` **mescla**: só as chaves enviadas mudam (`para: null` limpa).
+  - `obrigatorio` só impede limpar a própria chave: dá para completar um atributo por vez.
+  - `de` é o valor que a pessoa viu. Se o gravado já é outro: 409 com `detalhes.conflitos: [{ id, nome, campo, atual }]`.
+  - Valor inválido: 422 com `detalhes.invalidos: [{ id, campo, mensagem }]`. `campo` de atributo é `attr:<chave>`.
 - `GET /produtos` (`?categoria=<nome>&q=&abaixoMinimo=&incluirInativos=`) e `GET /produtos/:id` devolvem, além do que já existia:
 ```json
 { "id": "…", "nome": "Pneu 1757013", "categoria": "Pneu", "categoriaId": "…uuid",

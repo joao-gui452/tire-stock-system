@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { listaLimitada, registroLimitado } from "./limites.js";
 import { compraConfirmarSchema } from "./compras.js";
-import { atributosProdutoSchema, movimentoLoteSchema } from "./schemas.js";
+import { atributosProdutoSchema, movimentoLoteSchema, produtoLoteSchema } from "./schemas.js";
 import { vendaInputSchema } from "./vendas.js";
 
 const GIGANTE = Array.from({ length: 50_000 }, () => ({}));
@@ -43,6 +43,7 @@ describe("pedidos que chegam de fora", () => {
     ["venda", vendaInputSchema, { itens: GIGANTE }],
     ["compra", compraConfirmarSchema, { motivo: "Teste", itens: GIGANTE }],
     ["movimento", movimentoLoteSchema, { motivo: "Teste", itens: GIGANTE }],
+    ["produtos em lote", produtoLoteSchema, { motivo: "Teste", itens: GIGANTE }],
     ["atributos", atributosProdutoSchema, Object.fromEntries(GIGANTE.map((v, i) => [`k${i}`, v]))],
   ])("%s com 50 mil itens errados gera poucos erros", (_nome, schema, corpo) => {
     expect(schema.safeParse(corpo).error?.issues.length).toBeLessThan(5);
