@@ -21,6 +21,8 @@ describe("itemAtivo", () => {
     ["/produtos/123", "produtos"],
     ["/produtos/123?abaixoMinimo=1", "produtos"],
     ["/estoque/entrada", "entrada"],
+    ["/estoque/notas-fiscais", "notas-fiscais"],
+    ["/estoque/notas-fiscais/123", "notas-fiscais"],
     ["/comprar", "comprar"],
     ["/clientes/123", "clientes"],
     ["/analises", "analises"],
@@ -40,8 +42,8 @@ describe("menuDoPapel", () => {
   const ids = (papel: "DONO" | "FUNCIONARIO" | undefined) => itensDoMenu(menuDoPapel(MENU, papel)).map((i) => i.id);
 
   it("dono vê tudo", () => expect(ids("DONO")).toEqual(itensDoMenu(MENU).map((i) => i.id)));
-  it("funcionário (ou papel desconhecido) não vê compras nem análises", () => {
-    const esperado = itensDoMenu(MENU).map((i) => i.id).filter((id) => id !== "comprar" && id !== "analises");
+  it("funcionário (ou papel desconhecido) não vê notas fiscais, compras nem análises", () => {
+    const esperado = itensDoMenu(MENU).map((i) => i.id).filter((id) => !["notas-fiscais", "comprar", "analises"].includes(id));
     expect(ids("FUNCIONARIO")).toEqual(esperado);
     expect(ids(undefined)).toEqual(esperado);
   });
