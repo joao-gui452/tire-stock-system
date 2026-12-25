@@ -1,9 +1,10 @@
 /**
- * Cria o usuário DONO inicial (idempotente) a partir das variáveis SEED_DONO_* do .env.
+ * Cria o usuário DONO inicial (idempotente) a partir das variáveis SEED_DONO_* do ambiente.
+ * Fica em src/ para ser compilado: a imagem de produção não tem tsx.
  */
 import { z } from "zod";
-import { hashSenha } from "../src/auth/senha.js";
-import { sql } from "../src/lib/db.js";
+import { hashSenha } from "../auth/senha.js";
+import { sql } from "../lib/db.js";
 
 const seedEnv = z
   .object({

@@ -14,7 +14,7 @@
     "db:migrate:down": "node --env-file=../.env scripts/migrar.mjs down",
     "db:migrate:create": "node-pg-migrate create -j sql -m migrations",
     "db:reset": "node --env-file=../.env scripts/migrar.mjs reset",
-    "db:seed": "tsx --env-file=../.env scripts/seed.ts",
+    "db:seed": "tsx --env-file=../.env src/cli/seed.ts",
     "estoque:inventario": "tsx --env-file=../.env scripts/ajustar-estoque.ts",
     "import:planilha": "tsx --env-file=../.env scripts/importar-planilha.ts"
   },
