@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
 import type { MargemCategoria, MargemProduto } from "@borracharia/shared";
-import { IconeSemCusto, LegendaSemCusto } from "@/components/icone-sem-custo";
 import { PopupZoom } from "@/components/popup-zoom";
 import { TabelaAnalise } from "@/components/tabela-analise";
+import { ChevronRight } from "lucide-react";
+import { IconeSemCusto, LegendaSemCusto } from "@/components/icone-sem-custo";
 import { Botao, Selo } from "@/components/ui";
 import { TabelaCategorias, TabelaDescontos, TabelaParados } from "@/components/tabelas-paineis";
 import { useDescontos, useGiro, useMargem, useResumo } from "@/hooks/use-analises";
