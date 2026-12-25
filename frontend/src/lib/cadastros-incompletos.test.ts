@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
-import { celulaEmFalta, faltasDoProduto, hrefCompletar, produtosIncompletos, voltaDoProduto } from "./cadastros-incompletos";
+import { faltasDoProduto, hrefCompletar, produtosIncompletos, voltaDoProduto } from "./cadastros-incompletos";
 import { montarAbas, produtosDaAba } from "./categorias";
 
 const attr = (chave: string, extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({
@@ -52,11 +52,6 @@ describe("produtosIncompletos", () => {
     expect(produtosDaAba(lista, null)).toHaveLength(2);
     expect(abas.map((a) => produtosDaAba(lista, a).length)).toEqual([1]);
   });
-});
-
-it("celulaEmFalta: a coluna do que falta, e a medida quando falta largura ou aro", () => {
-  const [p] = produtosIncompletos([prod("x", { atributos: { aro: 13 } })], [cat("c", [attr("aro"), attr("largura")])]);
-  expect(p && ["attr:largura", "medida", "attr:aro", "preco", "attr:de-outra"].map((c) => celulaEmFalta(p, c))).toEqual([true, true, false, false, false]);
 });
 
 describe("ida e volta", () => {
