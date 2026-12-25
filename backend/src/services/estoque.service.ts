@@ -1,6 +1,14 @@
-import type { Movimento, MovimentoItem } from "@borracharia/shared";
+import { TIPOS_MOVIMENTO_MANUAL, type Movimento, type MovimentoLote, type TipoMovimento } from "@borracharia/shared";
 import { sql, type Tx } from "../lib/db.js";
 import { ErroNaoEncontrado, ErroRegraNegocio } from "../lib/erros.js";
+
+/** Linha do livro-razão: aceita todos os tipos, porque venda, compra e nota fiscal também gravam por aqui. */
+interface ItemLivroRazao {
+  produtoId: string;
+  tipo: TipoMovimento;
+  quantidade: number;
+  precoUnitario: number | null;
+}
 
 interface OpcoesMovimento {
   motivo: string;
@@ -15,7 +23,7 @@ interface OpcoesMovimento {
  * Trava os produtos (ordem fixa de id, sem deadlock), confere que nenhum saldo ficaria
  * negativo e insere no livro-razão. É a única porta de escrita do estoque.
  */
-export async function registrarMovimentos(tx: Tx, itens: MovimentoItem[], o: OpcoesMovimento): Promise<void> {
+export async function registrarMovimentos(tx: Tx, itens: ItemLivroRazao[], o: OpcoesMovimento): Promise<void> {
   const deltaPorProduto = new Map<string, number>();
   for (const i of itens) deltaPorProduto.set(i.produtoId, (deltaPorProduto.get(i.produtoId) ?? 0) + i.quantidade);
   const ids = [...deltaPorProduto.keys()].sort();
@@ -47,12 +55,21 @@ export async function registrarMovimentos(tx: Tx, itens: MovimentoItem[], o: Opc
   }
 }
 
-/** Lote avulso (entrada manual, ajuste, perda): uma transação, um motivo comum. */
+const tiposManuais: ReadonlySet<TipoMovimento> = new Set(TIPOS_MOVIMENTO_MANUAL);
+
+/**
+ * Lote avulso (entrada manual, ajuste, perda): uma transação, um motivo comum. Confere o tipo de novo além do
+ * schema da rota, porque o assistente chama direto: venda por aqui escaparia da regra de motivo do preço.
+ */
 export async function registrarLote(
-  lote: { motivo: string; itens: MovimentoItem[] },
+  lote: MovimentoLote,
   usuarioId: string,
   origem = "sistema",
 ): Promise<{ registrados: number }> {
+  for (const i of lote.itens) {
+    if (!tiposManuais.has(i.tipo)) throw new ErroRegraNegocio("Tipo de movimento não aceito no lançamento manual");
+    if (i.tipo !== "COMPRA" && i.precoUnitario !== null) throw new ErroRegraNegocio("Só a entrada por compra aceita custo");
+  }
   await sql.begin((tx) => registrarMovimentos(tx, lote.itens, { motivo: lote.motivo, usuarioId, origem }));
   return { registrados: lote.itens.length };
 }
