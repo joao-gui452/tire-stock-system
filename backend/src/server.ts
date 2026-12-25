@@ -19,6 +19,7 @@ import clientesRoutes from "./routes/clientes.routes.js";
 import assistenteRoutes from "./routes/assistente.routes.js";
 import vendasRoutes from "./routes/vendas.routes.js";
 import comprasRoutes from "./routes/compras.routes.js";
+import notasFiscaisRoutes from "./routes/notas-fiscais.routes.js";
 import type {} from "./types/fastify.js";
 
 export async function buildServer() {
@@ -64,6 +65,7 @@ export async function buildServer() {
       await v1.register(vendasRoutes);
       await v1.register(assistenteRoutes);
       await v1.register(comprasRoutes);
+      await v1.register(notasFiscaisRoutes);
       await v1.register(analisesRoutes);
       await v1.register(clientesRoutes);
     },
