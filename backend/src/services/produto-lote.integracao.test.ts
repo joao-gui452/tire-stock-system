@@ -31,6 +31,7 @@ describe.skipIf(!temBanco)("alteração de produtos em lote com banco real", () 
   });
   afterAll(async () => {
     await limparBanco();
+    await sql`DELETE FROM categoria_atributo WHERE categoria_id IN (SELECT id FROM categoria WHERE nome = 'Filtro lote')`;
     await sql`DELETE FROM categoria WHERE nome = 'Filtro lote'`;
     await app.close();
     await sql.end({ timeout: 2 });
