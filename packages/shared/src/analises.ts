@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { CATEGORIAS } from "./constantes.js";
 
 export const URGENCIAS = ["CRITICO", "ATENCAO", "OK"] as const;
 export type Urgencia = (typeof URGENCIAS)[number];
@@ -18,7 +17,7 @@ export type Periodo = z.infer<typeof periodoSchema>;
 export const sugestaoCompraSchema = z.object({
   produtoId: z.string().uuid(),
   nome: z.string(),
-  categoria: z.enum(CATEGORIAS),
+  categoria: z.string(),
   saldo: z.number().int(),
   estoqueMinimo: z.number().int(),
   /** Demanda dinâmica: unidades por dia (média ponderada 30/60/90 dias). */
@@ -63,12 +62,12 @@ const linhaMargemBase = z.object({
 export const margemProdutoSchema = linhaMargemBase.extend({
   produtoId: z.string().uuid(),
   nome: z.string(),
-  categoria: z.enum(CATEGORIAS),
+  categoria: z.string(),
   semCusto: z.boolean(),
 });
 export type MargemProduto = z.infer<typeof margemProdutoSchema>;
 
-export const margemCategoriaSchema = linhaMargemBase.extend({ categoria: z.enum(CATEGORIAS) });
+export const margemCategoriaSchema = linhaMargemBase.extend({ categoria: z.string() });
 export type MargemCategoria = z.infer<typeof margemCategoriaSchema>;
 
 export const margemRespostaSchema = z.object({
@@ -83,7 +82,7 @@ export type MargemResposta = z.infer<typeof margemRespostaSchema>;
 export const giroItemSchema = z.object({
   produtoId: z.string().uuid(),
   nome: z.string(),
-  categoria: z.enum(CATEGORIAS),
+  categoria: z.string(),
   saldo: z.number().int(),
   unidadesVendidas: z.number().int(),
   /** unidades vendidas no período ÷ saldo atual; null se não há saldo. */

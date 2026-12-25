@@ -1,13 +1,17 @@
 import type { Produto, ProdutoFiltro, ProdutoInput, ProdutoPatch } from "@borracharia/shared";
+import { formatarMedida } from "../categorias/extrair-atributos.js";
 import { sql, type Tx } from "../lib/db.js";
 import { registrarAuditoria } from "../lib/audit.js";
 import { ErroNaoEncontrado, mapearViolacaoUnica } from "../lib/erros.js";
+import { obterCategoria, obterCategoriaPorNome, validarAtributosOuErro } from "./categoria.service.js";
 
 interface LinhaProduto {
   id: string;
   codigo: string | null;
   nome: string;
-  categoria: Produto["categoria"];
+  categoria: string;
+  categoriaId: string;
+  atributos: Record<string, string | number>;
   veiculo: Produto["veiculo"];
   unidade: Produto["unidade"];
   fornecedorId: string | null;
@@ -26,7 +30,7 @@ export function paraProduto(l: LinhaProduto): Produto {
     l.custo !== null && l.precoTabela !== null && l.precoTabela > 0
       ? Number(((l.precoTabela - l.custo) / l.precoTabela).toFixed(4))
       : null;
-  return { ...l, margem, pendencias };
+  return { ...l, medida: formatarMedida(l.atributos), margem, pendencias };
 }
 
 const MENSAGENS_UNICAS = {
@@ -35,9 +39,9 @@ const MENSAGENS_UNICAS = {
 };
 
 const SELECT_PRODUTO = (tx: Tx | typeof sql) => tx`
-  SELECT p.id, p.codigo, p.nome, p.categoria, p.veiculo, p.unidade, p.fornecedor_id,
+  SELECT p.id, p.codigo, p.nome, c.nome AS categoria, p.categoria_id, p.atributos, p.veiculo, p.unidade, p.fornecedor_id,
          p.custo, p.preco_tabela, p.estoque_minimo, p.ativo, s.saldo
-  FROM produto p JOIN saldo_estoque s ON s.produto_id = p.id
+  FROM produto p JOIN saldo_estoque s ON s.produto_id = p.id JOIN categoria c ON c.id = p.categoria_id
 `;
 
 export async function listarProdutos(f: ProdutoFiltro): Promise<Produto[]> {
@@ -46,9 +50,9 @@ export async function listarProdutos(f: ProdutoFiltro): Promise<Produto[]> {
     ${SELECT_PRODUTO(sql)}
     WHERE (${f.incluirInativos === true} OR p.ativo)
       AND (${busca}::text IS NULL OR p.nome ILIKE ${busca} OR p.codigo ILIKE ${busca})
-      AND (${f.categoria ?? null}::text IS NULL OR p.categoria = ${f.categoria ?? null})
+      AND (${f.categoria ?? null}::text IS NULL OR lower(btrim(c.nome)) = lower(btrim(${f.categoria ?? null})))
       AND (${f.abaixoMinimo !== true} OR s.saldo <= p.estoque_minimo)
-    ORDER BY p.categoria, p.nome
+    ORDER BY c.ordem, p.nome
   `;
   return linhas.map(paraProduto);
 }
@@ -62,9 +66,11 @@ export async function obterProduto(id: string, tx: Tx | typeof sql = sql): Promi
 export async function criarProduto(input: ProdutoInput, usuarioId: string): Promise<Produto> {
   try {
     return await sql.begin(async (tx) => {
+      const categoria = await obterCategoriaPorNome(input.categoria, tx);
+      const atributos = validarAtributosOuErro(categoria, input.atributos, true);
       const [criadoRow] = await tx<{ id: string }[]>`
-        INSERT INTO produto (codigo, nome, categoria, veiculo, unidade, fornecedor_id, custo, preco_tabela, estoque_minimo)
-        VALUES (${input.codigo}, ${input.nome.trim()}, ${input.categoria}, ${input.veiculo}, ${input.unidade},
+        INSERT INTO produto (codigo, nome, categoria, categoria_id, atributos, veiculo, unidade, fornecedor_id, custo, preco_tabela, estoque_minimo)
+        VALUES (${input.codigo}, ${input.nome.trim()}, ${categoria.nome}, ${categoria.id}, ${tx.json(atributos)}, ${input.veiculo}, ${input.unidade},
                 ${input.fornecedorId}, ${input.custo}, ${input.precoTabela}, ${input.estoqueMinimo})
         RETURNING id
       `;
@@ -90,8 +96,20 @@ export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioI
       if (!bloqueado) throw new ErroNaoEncontrado("Produto");
       const antes = await obterProduto(id, tx);
       const novo = { ...antes, ...campos };
+      const mudouCategoria = campos.categoria !== undefined && campos.categoria.trim().toLowerCase() !== antes.categoria.toLowerCase();
+      const categoria = mudouCategoria ? await obterCategoriaPorNome(novo.categoria, tx) : await obterCategoria(antes.categoriaId, tx);
+      // Atributos só são conferidos (inclusive os obrigatórios) quando o pedido mexe neles ou na categoria:
+      // assim editar o preço de um produto antigo sem aro cadastrado não trava.
+      let atributos = antes.atributos;
+      if (campos.atributos !== undefined || mudouCategoria) {
+        const validos = validarAtributosOuErro(categoria, campos.atributos ?? antes.atributos, true);
+        // Valores de atributos ocultos continuam guardados (ocultar é reversível).
+        const ocultos = Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => categoria.atributos.some((a) => a.chave === k && !a.ativo)));
+        atributos = { ...ocultos, ...validos };
+      }
       await tx`
-        UPDATE produto SET codigo = ${novo.codigo}, nome = ${novo.nome.trim()}, categoria = ${novo.categoria},
+        UPDATE produto SET codigo = ${novo.codigo}, nome = ${novo.nome.trim()}, categoria = ${categoria.nome},
+          categoria_id = ${categoria.id}, atributos = ${tx.json(atributos)},
           veiculo = ${novo.veiculo}, unidade = ${novo.unidade}, fornecedor_id = ${novo.fornecedorId},
           custo = ${novo.custo}, preco_tabela = ${novo.precoTabela}, estoque_minimo = ${novo.estoqueMinimo},
           atualizado_em = now()

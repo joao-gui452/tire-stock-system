@@ -1,11 +1,12 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { CATEGORIAS, motivoSchema, periodoQuerySchema, vendaFiltroSchema, type Papel } from "@borracharia/shared";
+import { categoriaNomeSchema, motivoSchema, periodoQuerySchema, vendaFiltroSchema, type Papel } from "@borracharia/shared";
 import { logger } from "../lib/logger.js";
 import { ErroAplicacao, ErroProibido } from "../lib/erros.js";
 import { margem, resumo, sugestoesDeCompra } from "../services/analises.service.js";
 import { listarInativos } from "../services/cliente.service.js";
 import { interpretarCompra } from "../services/compras.service.js";
+import { listarCategorias } from "../services/categoria.service.js";
 import { listarFornecedores } from "../services/fornecedor.service.js";
 import { listarProdutos } from "../services/produto.service.js";
 import { listarVendas } from "../services/vendas.service.js";
@@ -35,7 +36,7 @@ const uuid = (descricao: string) => ({ type: "string", description: descricao })
 // ─── Ferramentas de LEITURA ────────────────────────────────────────────
 const buscarProdutosEntrada = z.object({
   busca: z.string().trim().max(80).optional(),
-  categoria: z.enum(CATEGORIAS).optional(),
+  categoria: categoriaNomeSchema.optional(),
   abaixoMinimo: z.boolean().optional(),
 });
 
@@ -48,7 +49,7 @@ const buscarProdutos: Ferramenta = {
       "Busca produtos do cadastro com estoque e preço de tabela. Use para achar o id de um produto antes de propor qualquer ação, ou para responder sobre estoque.",
     input_schema: objeto({
       busca: { type: "string", description: "Parte do nome ou código (ex.: '175/70', 'bateria moura')" },
-      categoria: { type: "string", enum: [...CATEGORIAS] },
+      categoria: { type: "string", description: "Nome da categoria, como em listar_categorias (ex.: 'Bateria')" },
       abaixoMinimo: { type: "boolean", description: "true = só produtos com estoque menor ou igual ao mínimo" },
     }),
   },
@@ -63,10 +64,29 @@ const buscarProdutos: Ferramenta = {
         categoria: p.categoria,
         saldo: p.saldo,
         estoqueMinimo: p.estoqueMinimo,
+        atributos: p.atributos,
         precoTabela: p.precoTabela,
         ...(dono ? { custo: p.custo, margem: p.margem } : {}),
       })),
     );
+  },
+};
+
+const listarCategoriasFerramenta: Ferramenta = {
+  nome: "listar_categorias",
+  somenteDono: false,
+  definicao: {
+    name: "listar_categorias",
+    description: "Lista as categorias de produto (ex.: Pneu, Bateria) com os atributos de cada uma (aro, amperagem…).",
+    input_schema: objeto({}),
+  },
+  async executar() {
+    const categorias = await listarCategorias();
+    return categorias.map((c) => ({
+      nome: c.nome,
+      ativa: c.ativa,
+      atributos: c.atributos.filter((a) => a.ativo).map((a) => ({ chave: a.chave, rotulo: a.rotulo, tipo: a.tipo, opcoes: a.opcoes })),
+    }));
   },
 };
 
@@ -303,6 +323,7 @@ const proporPreco: Ferramenta = {
 
 export const FERRAMENTAS: readonly Ferramenta[] = [
   buscarProdutos,
+  listarCategoriasFerramenta,
   listarFornecedoresFerramenta,
   listarVendasFerramenta,
   analiseResumo,

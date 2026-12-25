@@ -1,4 +1,4 @@
-import type { Categoria, Veiculo } from "@borracharia/shared";
+import type { CategoriaPadrao, Veiculo } from "@borracharia/shared";
 
 /** Valor de célula já "achatado": número, texto (inclui marcadores de erro como "#N/A") ou vazio. */
 export type Celula = string | number | null;
@@ -39,7 +39,7 @@ export interface PlanilhaBruta {
 export interface ProdutoPlano {
   chave: string;
   nome: string;
-  categoria: Categoria;
+  categoria: CategoriaPadrao;
   veiculo: Veiculo | null;
   custo: number | null;
   precoTabela: number | null;

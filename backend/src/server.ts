@@ -11,6 +11,7 @@ import { ErroAplicacao } from "./lib/erros.js";
 import authPlugin from "./auth/plugin.js";
 import authRoutes from "./routes/auth.routes.js";
 import produtosRoutes from "./routes/produtos.routes.js";
+import categoriasRoutes from "./routes/categorias.routes.js";
 import estoqueRoutes from "./routes/estoque.routes.js";
 import fornecedoresRoutes from "./routes/fornecedores.routes.js";
 import analisesRoutes from "./routes/analises.routes.js";
@@ -57,6 +58,7 @@ export async function buildServer() {
     async (v1) => {
       await v1.register(authRoutes);
       await v1.register(produtosRoutes);
+      await v1.register(categoriasRoutes);
       await v1.register(estoqueRoutes);
       await v1.register(fornecedoresRoutes);
       await v1.register(vendasRoutes);

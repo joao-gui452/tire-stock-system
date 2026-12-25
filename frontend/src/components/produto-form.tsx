@@ -2,7 +2,7 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CATEGORIAS, UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Produto, type ProdutoInput } from "@borracharia/shared";
+import { CATEGORIAS_PADRAO, UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Produto, type ProdutoInput } from "@borracharia/shared";
 import { z } from "zod";
 import { Botao, Campo, Input, Select, Textarea } from "@/components/ui";
 
@@ -24,7 +24,7 @@ export function ProdutoForm({ inicial, onSalvar }: Props) {
     resolver: zodResolver(formSchema) as never,
     defaultValues: inicial
       ? { ...inicial, motivo: "" }
-      : { codigo: null, nome: "", categoria: "Pneu", veiculo: null, unidade: "un", fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, motivo: "" },
+      : { codigo: null, nome: "", categoria: "Pneu", atributos: {}, veiculo: null, unidade: "un", fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, motivo: "" },
   });
 
   async function enviar({ motivo, ...dados }: Valores) {
@@ -44,7 +44,7 @@ export function ProdutoForm({ inicial, onSalvar }: Props) {
       <Campo rotulo="Nome" erro={errors.nome?.message}><Input {...register("nome")} /></Campo>
       <div className="grid grid-cols-2 gap-3">
         <Campo rotulo="Categoria" erro={errors.categoria?.message}>
-          <Select {...register("categoria")}>{CATEGORIAS.map((c) => <option key={c}>{c}</option>)}</Select>
+          <Select {...register("categoria")}>{CATEGORIAS_PADRAO.map((c) => <option key={c}>{c}</option>)}</Select>
         </Campo>
         <Campo rotulo="Veículo" erro={errors.veiculo?.message}>
           <Select {...register("veiculo", { setValueAs: textoOuNulo })}><option value="">—</option>{VEICULOS.map((v) => <option key={v}>{v}</option>)}</Select>

@@ -1,9 +1,6 @@
 export const PAPEIS = ["DONO", "FUNCIONARIO"] as const;
 export type Papel = (typeof PAPEIS)[number];
 
-export const CATEGORIAS = ["Pneu", "Pneu remold", "Câmara de ar", "Bateria", "Óleo", "Roda", "Outros"] as const;
-export type Categoria = (typeof CATEGORIAS)[number];
-
 export const VEICULOS = ["Carro", "Moto", "Van", "Caminhonete", "Outros"] as const;
 export type Veiculo = (typeof VEICULOS)[number];
 

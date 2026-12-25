@@ -14,7 +14,7 @@
  */
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import { CATEGORIAS, VEICULOS, motivoSchema } from "@borracharia/shared";
+import { VEICULOS, categoriaNomeSchema, motivoSchema } from "@borracharia/shared";
 import { registrarAuditoria } from "../src/lib/audit.js";
 import { sql } from "../src/lib/db.js";
 
@@ -25,7 +25,7 @@ const mapaSchema = z.object({
     .array(
       z.object({
         produto: z.string().min(1).optional(),
-        criar: z.object({ nome: z.string().min(2), categoria: z.enum(CATEGORIAS), veiculo: z.enum(VEICULOS).nullable().default(null) }).optional(),
+        criar: z.object({ nome: z.string().min(2), categoria: categoriaNomeSchema, veiculo: z.enum(VEICULOS).nullable().default(null) }).optional(),
         quantidade: z.number().int().min(0),
       }).refine((i) => Boolean(i.produto) !== Boolean(i.criar), { message: "use `produto` OU `criar`" }),
     )

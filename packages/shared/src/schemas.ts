@@ -1,6 +1,5 @@
 import { z } from "zod";
 import {
-  CATEGORIAS,
   MOTIVO_MAX_CHARS,
   MOTIVO_MIN_CHARS,
   PAPEIS,
@@ -16,6 +15,18 @@ export const motivoSchema = z
   .trim()
   .min(MOTIVO_MIN_CHARS, `Motivo deve ter ao menos ${MOTIVO_MIN_CHARS} caracteres`)
   .max(MOTIVO_MAX_CHARS);
+
+/** Nome de categoria: não vazio, sem espaços nas pontas. A existência é validada contra o banco no service. */
+export const categoriaNomeSchema = z.string().trim().min(2, "Informe o nome da categoria").max(60);
+
+// ─── Valores dos atributos de um produto ───────────────────────────────
+/** Valor de um atributo: número, texto, ou null (= sem valor; na entrada remove o atributo). */
+export const valorAtributoSchema = z.union([z.string(), z.number(), z.null()]);
+export type ValorAtributo = z.infer<typeof valorAtributoSchema>;
+
+/** chave do atributo → valor. Na saída (API) só aparecem as chaves que têm valor. */
+export const atributosProdutoSchema = z.record(z.string(), valorAtributoSchema);
+export type AtributosProduto = z.infer<typeof atributosProdutoSchema>;
 
 const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
 const nomeProduto = z.string().trim().min(2).max(120);
@@ -59,7 +70,10 @@ export type Fornecedor = z.infer<typeof fornecedorSchema>;
 export const produtoInputSchema = z.object({
   codigo: z.string().trim().min(1).max(30).nullable().default(null),
   nome: nomeProduto,
-  categoria: z.enum(CATEGORIAS),
+  /** Nome de uma categoria existente (validado contra o banco). */
+  categoria: categoriaNomeSchema,
+  /** Valores dos atributos da categoria (chave → valor). Em PATCH, substitui o conjunto inteiro. */
+  atributos: atributosProdutoSchema.default({}),
   veiculo: z.enum(VEICULOS).nullable().default(null),
   unidade: z.enum(UNIDADES).default("un"),
   fornecedorId: z.string().uuid().nullable().default(null),
@@ -80,6 +94,9 @@ export type ProdutoPatch = z.infer<typeof produtoPatchSchema>;
 
 export const produtoSchema = produtoInputSchema.extend({
   id: z.string().uuid(),
+  categoriaId: z.string().uuid(),
+  /** Medida de pneu ("175/70 R13") montada de largura/perfil/aro; null se não houver. */
+  medida: z.string().nullable(),
   ativo: z.boolean(),
   saldo: z.number().int(),
   /** Margem = (preço − custo) / preço; null se faltar preço ou custo. */
@@ -91,7 +108,7 @@ export type Produto = z.infer<typeof produtoSchema>;
 
 export const produtoFiltroSchema = z.object({
   q: z.string().trim().max(80).optional(),
-  categoria: z.enum(CATEGORIAS).optional(),
+  categoria: categoriaNomeSchema.optional(),
   abaixoMinimo: z.coerce.boolean().optional(),
   incluirInativos: z.coerce.boolean().optional(),
 });

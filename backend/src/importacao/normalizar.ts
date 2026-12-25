@@ -1,4 +1,4 @@
-import type { Categoria, Veiculo } from "@borracharia/shared";
+import type { CategoriaPadrao, Veiculo } from "@borracharia/shared";
 import type { Celula } from "./tipos.js";
 
 /** Nome para exibição: espaços colapsados e aparado. */
@@ -54,7 +54,7 @@ export function normalizarEntradaSaida(v: Celula): "ENTRADA" | "SAIDA" | null {
 }
 
 /** Categoria deduzida do nome (a planilha antiga não tinha categoria). */
-export function inferirCategoria(nome: string): Categoria {
+export function inferirCategoria(nome: string): CategoriaPadrao {
   const c = chaveNome(nome);
   if (/remold/.test(c)) return "Pneu remold";
   if (/camara/.test(c)) return "Câmara de ar";
