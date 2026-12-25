@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Categoria, type CategoriaAtributo, type Produto, type ProdutoInput, type ProdutoPatch } from "@borracharia/shared";
@@ -60,7 +61,8 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
     defaultValues: valoresIniciais(props, categorias),
   });
   const acharCategoria = (nome: string) => categorias.find((c) => c.nome === nome);
-  const definicoes = (acharCategoria(watch("categoria"))?.atributos ?? []).filter((a) => a.ativo);
+  const categoriaEscolhida = watch("categoria");
+  const definicoes = (acharCategoria(categoriaEscolhida)?.atributos ?? []).filter((a) => a.ativo);
   // A categoria atual do produto continua na lista mesmo se foi ocultada.
   const opcoes = categorias.filter((c) => c.ativa || c.id === inicial?.categoriaId);
 
@@ -94,39 +96,56 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
     // Com erro nos campos fixos, mostra também os dos atributos: a pessoa corrige tudo de uma vez.
     <form onSubmit={handleSubmit(enviar, () => { conferirAtributos(getValues()); })} className="space-y-4">
       <Campo rotulo="Nome" erro={errors.nome ? "O nome deve ter de 2 a 120 caracteres" : undefined}><Input {...register("nome")} /></Campo>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo rotulo="Categoria" erro={errors.categoria ? "Escolha a categoria" : undefined}>
-          <Select {...register("categoria", {
-            onChange: (e: { target: { value: string } }) => setValue("atributos", camposDaCategoria(acharCategoria(e.target.value)?.atributos ?? [], getValues("atributos"))),
-          })}>
-            {inicial ? null : <option value="" disabled>Escolha…</option>}
-            {opcoes.map((c) => <option key={c.id} value={c.nome}>{c.nome}</option>)}
-          </Select>
-        </Campo>
-        <Campo rotulo="Veículo" erro={errors.veiculo?.message}>
-          <Select {...register("veiculo", { setValueAs: textoOuNulo })}><option value="">—</option>{VEICULOS.map((v) => <option key={v}>{v}</option>)}</Select>
-        </Campo>
-        {definicoes.map((d) => (
-          <Campo key={d.chave} rotulo={`${d.rotulo}${d.obrigatorio ? " *" : ""}`} erro={errors.atributos?.[d.chave]?.message}>
-            <CampoAtributo definicao={d} registro={register(`atributos.${d.chave}`)} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="col-span-2 sm:col-span-1">
+          <Campo rotulo="Categoria" erro={errors.categoria ? "Escolha a categoria" : undefined}>
+            <Select {...register("categoria", {
+              onChange: (e: { target: { value: string } }) => setValue("atributos", camposDaCategoria(acharCategoria(e.target.value)?.atributos ?? [], getValues("atributos"))),
+            })}>
+              {inicial ? null : <option value="" disabled>Escolha…</option>}
+              {opcoes.map((c) => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+            </Select>
           </Campo>
-        ))}
+        </div>
         <Campo rotulo="Código" erro={errors.codigo?.message}><Input {...register("codigo", { setValueAs: textoOuNulo })} /></Campo>
         <Campo rotulo="Unidade" erro={errors.unidade?.message}>
           <Select {...register("unidade")}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</Select>
         </Campo>
-        {!props.inicial && props.semCusto ? null : <Campo rotulo="Custo (R$)" erro={errors.custo?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("custo", { setValueAs: numeroOuNulo })} /></Campo>}
-        <Campo rotulo="Preço de tabela (R$)" erro={errors.precoTabela?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("precoTabela", { setValueAs: numeroOuNulo })} /></Campo>
-        <Campo rotulo="Estoque mínimo" erro={errors.estoqueMinimo?.message}><Input type="number" inputMode="numeric" min="0" step="1" {...register("estoqueMinimo", { valueAsNumber: true })} /></Campo>
+        <Campo rotulo="Veículo" erro={errors.veiculo?.message}>
+          <Select {...register("veiculo", { setValueAs: textoOuNulo })}><option value="">—</option>{VEICULOS.map((v) => <option key={v}>{v}</option>)}</Select>
+        </Campo>
       </div>
+      {definicoes.length > 0 ? (
+        <Secao titulo={`Sobre ${categoriaEscolhida.toLocaleLowerCase("pt-BR")}`}>
+          {definicoes.map((d) => (
+            <Campo key={d.chave} rotulo={`${d.rotulo}${d.obrigatorio ? " *" : ""}`} erro={errors.atributos?.[d.chave]?.message}>
+              <CampoAtributo definicao={d} registro={register(`atributos.${d.chave}`)} />
+            </Campo>
+          ))}
+        </Secao>
+      ) : null}
+      <Secao titulo="Preço e estoque">
+        {!props.inicial && props.semCusto ? null : <Campo rotulo="Custo (R$)" erro={errors.custo?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("custo", { setValueAs: numeroOuNulo })} /></Campo>}
+        <Campo rotulo="Preço (R$)" erro={errors.precoTabela?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("precoTabela", { setValueAs: numeroOuNulo })} /></Campo>
+        <Campo rotulo="Estoque mínimo" erro={errors.estoqueMinimo?.message}><Input type="number" inputMode="numeric" min="0" step="1" {...register("estoqueMinimo", { valueAsNumber: true })} /></Campo>
+      </Secao>
       {definicoes.some((d) => d.obrigatorio) ? <p className="text-xs text-neutral-500">* Preenchimento obrigatório.</p> : null}
       {inicial ? (
         <Campo rotulo="Motivo da alteração" erro={errors.motivo?.message} dica="Fica registrado na auditoria. Ex.: reajuste do fornecedor.">
           <Textarea {...register("motivo")} />
         </Campo>
       ) : null}
-      <Botao type="submit" className="w-full" disabled={isSubmitting}>{isSubmitting ? "Salvando…" : (!props.inicial && props.rotuloSalvar) || "Salvar"}</Botao>
+      <Botao type="submit" className="w-full md:w-auto md:min-w-48" disabled={isSubmitting}>{isSubmitting ? "Salvando…" : (!props.inicial && props.rotuloSalvar) || "Salvar"}</Botao>
     </form>
+  );
+}
+
+function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <fieldset className="border-t border-neutral-200 pt-3">
+      <legend className="float-left mb-2 w-full text-sm font-semibold text-neutral-900">{titulo}</legend>
+      <div className="clear-both grid grid-cols-2 gap-3 sm:grid-cols-3">{children}</div>
+    </fieldset>
   );
 }
 
