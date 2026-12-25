@@ -6,7 +6,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginRespostaSchema, loginSchema, type LoginInput } from "@borracharia/shared";
 import { toast } from "sonner";
-import { api, mensagemDeErro } from "@/lib/api-client";
+import { CampoSenha } from "@/components/campo-senha";
+import { api, mensagemDeErro, senhaVencida } from "@/lib/api-client";
 import { Botao, Campo, Input } from "@/components/ui";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -25,7 +26,7 @@ export default function LoginPage() {
       definirSessao(resp.accessToken, resp.usuario);
       router.replace("/");
     } catch (e) {
-      toast.error(mensagemDeErro(e));
+      toast.error(mensagemDeErro(e), senhaVencida(e) ? { duration: 20_000 } : undefined);
     }
   }
 
@@ -39,9 +40,7 @@ export default function LoginPage() {
         <Campo rotulo="E-mail" erro={errors.email?.message}>
           <Input type="email" autoComplete="username" inputMode="email" {...register("email")} />
         </Campo>
-        <Campo rotulo="Senha" erro={errors.senha?.message}>
-          <Input type="password" autoComplete="current-password" {...register("senha")} />
-        </Campo>
+        <CampoSenha rotulo="Senha" autoComplete="current-password" erro={errors.senha?.message} {...register("senha")} />
         <Botao type="submit" className="w-full" disabled={isSubmitting}>{isSubmitting ? "Entrando…" : "Entrar"}</Botao>
       </form>
     </main>

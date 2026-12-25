@@ -40,11 +40,32 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const SENHA_MIN_CHARS = 12;
+const SENHA_MAX_BYTES = 72;
+const SENHA_SIMBOLOS_MINIMOS = 5;
+
+/** Regra única para senha NOVA. Quem já tem senha continua entrando com ela. */
+export const senhaNovaSchema = z
+  .string()
+  .min(SENHA_MIN_CHARS, `A senha deve ter ao menos ${SENHA_MIN_CHARS} caracteres`)
+  // O bcrypt ignora o que passa de 72 bytes: recusar é melhor do que cortar calado.
+  .refine((s) => new TextEncoder().encode(s).length <= SENHA_MAX_BYTES, "A senha é longa demais: use uma frase mais curta")
+  .refine((s) => new Set(s).size >= SENHA_SIMBOLOS_MINIMOS, "A senha repete demais os mesmos caracteres");
+
+/** Troca obrigatória do primeiro acesso. */
+export const primeiraSenhaSchema = z.object({ senha: senhaNovaSchema });
+export type PrimeiraSenhaInput = z.infer<typeof primeiraSenhaSchema>;
+
+/** Códigos de erro (HTTP 403) de quem ainda está com a senha provisória. */
+export const CODIGOS_SENHA = { provisoria: "SENHA_PROVISORIA", expirada: "SENHA_PROVISORIA_EXPIRADA" } as const;
+
 export const usuarioSessaoSchema = z.object({
   id: z.string().uuid(),
   nome: z.string(),
   email: z.string().email(),
   papel: z.enum(PAPEIS),
+  /** true = ainda precisa criar a senha definitiva; até lá a API recusa todo o resto. */
+  senhaProvisoria: z.boolean(),
 });
 export type UsuarioSessao = z.infer<typeof usuarioSessaoSchema>;
 

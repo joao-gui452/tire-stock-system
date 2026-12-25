@@ -1,9 +1,12 @@
 /**
  * Cria o usuário DONO inicial (idempotente) a partir das variáveis SEED_DONO_* do ambiente.
+ * Em produção a senha nasce provisória: quem preencheu o .env a conhece, então o dono cria a dele ao entrar.
  * Fica em src/ para ser compilado: a imagem de produção não tem tsx.
  */
 import { z } from "zod";
 import { hashSenha, senhaNovaSchema } from "../auth/senha.js";
+import { validadeProvisoria } from "../auth/senha-provisoria.js";
+import { emProducao, env } from "../config/env.js";
 import { sql } from "../lib/db.js";
 
 const entrada = z
@@ -20,7 +23,11 @@ const [existente] = await sql`SELECT id FROM usuario WHERE email = ${email}`;
 if (existente) {
   process.stdout.write(`Usuário ${email} já existe — nada a fazer.\n`);
 } else {
-  await sql`INSERT INTO usuario (nome, email, senha_hash, papel) VALUES (${seedEnv.SEED_DONO_NOME}, ${email}, ${await hashSenha(seedEnv.SEED_DONO_SENHA)}, 'DONO')`;
-  process.stdout.write(`Dono criado: ${email}\n`);
+  const senhaHash = await hashSenha(seedEnv.SEED_DONO_SENHA);
+  await sql`
+    INSERT INTO usuario (nome, email, senha_hash, papel, senha_provisoria_expira_em)
+    VALUES (${seedEnv.SEED_DONO_NOME}, ${email}, ${senhaHash}, 'DONO', ${emProducao ? validadeProvisoria() : null})
+  `;
+  process.stdout.write(`Dono criado: ${email}${emProducao ? ` (senha provisória: troque ao entrar, em até ${env.SENHA_PROVISORIA_HORAS} horas)` : ""}\n`);
 }
 await sql.end();

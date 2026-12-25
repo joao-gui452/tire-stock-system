@@ -38,14 +38,16 @@ function Icone({ id, className }: { id: string; className: string }) {
 
 export function AppShell({ children }: { children: ReactNode }) {
   const status = useAuthStore((s) => s.status);
+  const senhaProvisoria = useAuthStore((s) => s.usuario?.senhaProvisoria);
   const router = useRouter();
   const sair = useSair();
 
   useEffect(() => {
     if (status === "anonimo") router.replace("/login");
-  }, [status, router]);
+    else if (senhaProvisoria) router.replace("/criar-senha"); // a API também recusa tudo até a senha ser criada
+  }, [status, senhaProvisoria, router]);
 
-  if (status !== "autenticado") {
+  if (status !== "autenticado" || senhaProvisoria) {
     return <div className="grid min-h-dvh place-items-center text-neutral-500">Carregando…</div>;
   }
 

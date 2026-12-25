@@ -12,6 +12,7 @@ const MATRIZ: Record<string, "PUBLICA" | "USUARIO" | "DONO"> = {
   "POST /auth/refresh": "PUBLICA", // vale pelo cookie
   "POST /auth/logout": "PUBLICA", // vale pelo cookie
   "GET /auth/eu": "USUARIO",
+  "POST /auth/primeira-senha": "USUARIO",
 
   "GET /produtos": "USUARIO",
   "GET /produtos/:id": "USUARIO",
@@ -92,6 +93,9 @@ describe.skipIf(!temBanco)("matriz de permissões com banco real", () => {
   let compraId = "";
   let clienteId = "";
 
+  /** As únicas que funcionam com a senha provisória. Todo o resto espera a pessoa criar a dela. */
+  const NO_PRIMEIRO_ACESSO = ["GET /auth/eu", "POST /auth/primeira-senha"];
+
   /** Um IP por pedido: são centenas, e aqui o limite por IP só atrapalharia. */
   let ultimoIp = 0;
   const outroIp = () => `10.2.${ultimoIp >> 8}.${ultimoIp++ & 255}`;
@@ -155,6 +159,23 @@ describe.skipIf(!temBanco)("matriz de permissões com banco real", () => {
       if (dono === 401 || dono === 403) erros.push(`${metodo} ${url}: dono deu ${dono}`);
     }
     expect(erros).toEqual([]);
+  });
+
+  it.each(["DONO", "FUNCIONARIO"] as const)("com senha provisória, %s só consegue criar a senha", async (papel) => {
+    await sql`UPDATE usuario SET senha_provisoria_expira_em = now() + interval '1 hour'`;
+    try {
+      const erros: string[] = [];
+      for (const { metodo, url, chave } of rotas) {
+        if (MATRIZ[chave] === "PUBLICA") continue;
+        const r = await pedir(papel, metodo, url.replace(":id", "00000000-0000-4000-8000-000000000000").replace(":n", "1"), metodo === "GET" || metodo === "HEAD" ? undefined : {});
+        // HEAD não tem corpo: confere só o status.
+        const recusada = r.statusCode === 403 && (metodo === "HEAD" || r.json().erro.codigo === "SENHA_PROVISORIA");
+        if (recusada === NO_PRIMEIRO_ACESSO.includes(chave)) erros.push(`${metodo} ${url}: deu ${r.statusCode}`);
+      }
+      expect(erros).toEqual([]);
+    } finally {
+      await sql`UPDATE usuario SET senha_provisoria_expira_em = NULL`;
+    }
   });
 
   it("nenhuma leitura do funcionário traz custo, margem ou lucro; as mesmas do dono trazem", async () => {

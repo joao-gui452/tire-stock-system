@@ -1,7 +1,7 @@
 "use client";
 
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
-import { erroApiSchema, loginRespostaSchema, type LoginResposta } from "@borracharia/shared";
+import { CODIGOS_SENHA, erroApiSchema, loginRespostaSchema, type LoginResposta } from "@borracharia/shared";
 import type { z } from "zod";
 import { env } from "./env";
 import { useAuthStore } from "@/store/auth-store";
@@ -44,6 +44,27 @@ export function renovarSessao(): Promise<LoginResposta | null> {
   return refreshEmCurso;
 }
 
+/**
+ * Troca a senha provisória pela definitiva e assume a sessão nova. Entra na mesma fila das renovações porque
+ * também troca o cookie. A renovação em caso de token vencido fica FORA da fila: dentro, uma esperaria a outra.
+ */
+export async function criarPrimeiraSenha(senha: string): Promise<void> {
+  const enviar = () =>
+    emFilaEntreAbas(async () => {
+      const sessao = loginRespostaSchema.parse((await api.post("/auth/primeira-senha", { senha })).data);
+      useAuthStore.getState().definirSessao(sessao.accessToken, sessao.usuario);
+    });
+  try {
+    await enviar();
+  } catch (e) {
+    // Quem demora mais do que a validade do token para escolher a senha não pode perder o que digitou.
+    if (!axios.isAxiosError(e) || e.response?.status !== 401) throw e;
+    const sessao = await renovarSessao();
+    if (!sessao) throw e;
+    if (sessao.usuario.senhaProvisoria) await enviar(); // senão, outra aba já criou
+  }
+}
+
 type ConfigComRetry = InternalAxiosRequestConfig & { _tentouRefresh?: boolean };
 
 api.interceptors.response.use(
@@ -59,6 +80,12 @@ api.interceptors.response.use(
     return Promise.reject(erro);
   },
 );
+
+/** A senha provisória passou do prazo: só resta voltar ao login com uma nova. */
+export function senhaVencida(erro: unknown): boolean {
+  const corpo = erroApiSchema.safeParse(axios.isAxiosError(erro) ? erro.response?.data : undefined);
+  return corpo.success && corpo.data.erro.codigo === CODIGOS_SENHA.expirada;
+}
 
 /** Mensagem amigável a partir do formato padrão de erro da API. */
 export function mensagemDeErro(erro: unknown): string {

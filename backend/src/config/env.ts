@@ -13,6 +13,8 @@ const envSchema = z.object({
   JWT_REFRESH_SECRET: z.string().min(32, "JWT_REFRESH_SECRET deve ter ao menos 32 chars"),
   JWT_ACCESS_TTL: z.string().default("15m"),
   REFRESH_TTL_DIAS: z.coerce.number().int().positive().default(7),
+  // Prazo para usar a senha provisória (primeiro acesso ou esquecimento). Depois disso, é preciso gerar outra.
+  SENHA_PROVISORIA_HORAS: z.coerce.number().int().min(1).max(720).default(72),
   BCRYPT_COST: z.coerce.number().int().min(10).max(15).default(12),
 
   APP_FUSO_HORARIO: z.string().default("America/Sao_Paulo"),
