@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { MovimentoLote, Movimento, Produto, ProdutoFiltro, ProdutoInput, ProdutoPatch } from "@borracharia/shared";
+import type { MovimentoLote, Movimento, Produto, ProdutoFiltro, ProdutoInput, ProdutoLote, ProdutoLoteResposta, ProdutoPatch } from "@borracharia/shared";
 import { api } from "@/lib/api-client";
 
 const CHAVE = "produtos";
@@ -39,6 +39,15 @@ export function useAtualizarProduto(id: string) {
   return useMutation({
     mutationFn: async (patch: ProdutoPatch) => (await api.patch<Produto>(`/produtos/${id}`, patch)).data,
     onSuccess: () => invalidarProdutosECategorias(qc),
+  });
+}
+
+/** Também recarrega quando o lote é recusado: conflito quer dizer que a lista na tela está velha. */
+export function useAtualizarProdutosEmLote() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (lote: ProdutoLote) => (await api.patch<ProdutoLoteResposta>("/produtos/lote", lote)).data,
+    onSettled: () => qc.invalidateQueries({ queryKey: [CHAVE] }),
   });
 }
 
