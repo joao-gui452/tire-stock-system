@@ -1,0 +1,61 @@
+import type { Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
+import { formatarValor } from "./produto-atributos";
+import type { ColunaDados } from "./tabela-planilha";
+
+/** Regras puras da tabela de produtos: busca e colunas próprias de cada tipo. */
+
+const semAcento = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Busca por nome ou código (sem diferenciar caixa/acento) e "abaixo do mínimo" (mesma regra da API). */
+export function filtrarProdutos(produtos: readonly Produto[], f: { q: string; abaixoMinimo: boolean }): Produto[] {
+  const termo = semAcento(f.q.trim());
+  return produtos.filter((p) =>
+    (!f.abaixoMinimo || p.saldo <= p.estoqueMinimo) &&
+    (termo === "" || semAcento(p.nome).includes(termo) || semAcento(p.codigo ?? "").includes(termo)));
+}
+
+export type ColunaProduto = ColunaDados<Produto> & { sufixo?: string; alinhamento?: "direita" };
+
+/**
+ * Colunas próprias das categorias de uma aba: Medida (quando há largura e aro), Tipo (quando a aba junta
+ * categorias) e um atributo por chave. Valor de atributo oculto na categoria do produto não aparece.
+ */
+export function colunasDasCategorias(categorias: readonly Categoria[]): ColunaProduto[] {
+  const porCategoria = new Map(categorias.map((c) => [c.id, new Map(c.atributos.filter((a) => a.ativo).map((a) => [a.chave, a]))]));
+  const porChave = new Map<string, CategoriaAtributo[]>();
+  for (const defs of porCategoria.values()) for (const a of defs.values()) porChave.set(a.chave, [...(porChave.get(a.chave) ?? []), a]);
+
+  const colunas: ColunaProduto[] = [];
+  if (porChave.has("largura") && porChave.has("aro")) {
+    colunas.push({
+      chave: "medida", rotulo: "Medida", tipo: "texto", valor: (p) => p.medida,
+      ordem: (p) => {
+        const { aro, largura, perfil } = p.atributos;
+        return typeof aro === "number" && typeof largura === "number" ? aro * 1_000_000 + largura * 1000 + (typeof perfil === "number" ? perfil : 0) : null;
+      },
+    });
+  }
+  if (categorias.length > 1) colunas.push({ chave: "tipo", rotulo: "Tipo", tipo: "texto", valor: (p) => p.categoria });
+
+  for (const [chave, defs] of porChave) {
+    const primeira = defs[0];
+    if (!primeira) continue;
+    // Unidades diferentes entre as categorias: a unidade vai em cada célula, não na coluna.
+    const mesmaUnidade = defs.every((d) => d.sufixo === primeira.sufixo);
+    const numerica = defs.every((d) => d.tipo === "numero");
+    const bruto = (p: Produto) => (porCategoria.get(p.categoriaId)?.has(chave) ? p.atributos[chave] : null);
+    colunas.push({
+      chave: `attr:${chave}`,
+      rotulo: primeira.rotulo,
+      // "texto" de propósito: o filtro vira lista de valores (60 A, 70 A…), igual à tabela das Análises.
+      tipo: "texto",
+      valor: (p) => {
+        const texto = formatarValor(bruto(p));
+        return texto === null || mesmaUnidade ? texto : `${texto}${porCategoria.get(p.categoriaId)?.get(chave)?.sufixo ?? ""}`;
+      },
+      ...(numerica ? { alinhamento: "direita" as const, ordem: (p: Produto) => { const v = bruto(p); return typeof v === "number" ? v : null; } } : {}),
+      ...(mesmaUnidade && primeira.sufixo ? { sufixo: primeira.sufixo } : {}),
+    });
+  }
+  return colunas;
+}

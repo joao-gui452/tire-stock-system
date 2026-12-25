@@ -6,6 +6,11 @@ import { api } from "@/lib/api-client";
 
 const CHAVE = "produtos";
 
+/** As categorias trazem o total de produtos, que muda ao cadastrar ou trocar a categoria. */
+function invalidarProdutosECategorias(qc: ReturnType<typeof useQueryClient>) {
+  return Promise.all([qc.invalidateQueries({ queryKey: [CHAVE] }), qc.invalidateQueries({ queryKey: ["categorias"] })]);
+}
+
 export function useProdutos(filtro: ProdutoFiltro = {}) {
   return useQuery({
     queryKey: [CHAVE, filtro],
@@ -25,7 +30,7 @@ export function useCriarProduto() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: ProdutoInput) => (await api.post<Produto>("/produtos", input)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: [CHAVE] }),
+    onSuccess: () => invalidarProdutosECategorias(qc),
   });
 }
 
@@ -33,7 +38,7 @@ export function useAtualizarProduto(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (patch: ProdutoPatch) => (await api.patch<Produto>(`/produtos/${id}`, patch)).data,
-    onSuccess: () => qc.invalidateQueries({ queryKey: [CHAVE] }),
+    onSuccess: () => invalidarProdutosECategorias(qc),
   });
 }
 

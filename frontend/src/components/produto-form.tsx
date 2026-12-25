@@ -2,53 +2,105 @@
 
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CATEGORIAS_PADRAO, UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Produto, type ProdutoInput } from "@borracharia/shared";
+import { UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Categoria, type CategoriaAtributo, type Produto, type ProdutoInput, type ProdutoPatch } from "@borracharia/shared";
+import { toast } from "sonner";
 import { z } from "zod";
 import { Botao, Campo, Input, Select, Textarea } from "@/components/ui";
+import { useCategorias } from "@/hooks/use-categorias";
+import { camposDaCategoria, errosDosAtributos, montarAtributos, montarPatch, mudouAtributos, type CamposAtributos } from "@/lib/produto-atributos";
 
 const numeroOuNulo = (v: unknown): number | null => (v === "" || v === null || v === undefined || Number.isNaN(v) ? null : Number(v));
-const textoOuNulo = (v: string): string | null => (v.trim() === "" ? null : v);
+/** O react-hook-form também chama isto com o valor inicial, que pode ser null. */
+const textoOuNulo = (v: string | null): string | null => (v === null || v.trim() === "" ? null : v);
 
 const formSchema = produtoInputSchema.and(z.object({ motivo: z.string().optional() }));
-type Valores = ProdutoInput & { motivo?: string | undefined };
+/** No formulário os atributos são texto; `montarAtributos` converte no envio. */
+type Valores = Omit<ProdutoInput, "atributos"> & { atributos: CamposAtributos; motivo?: string | undefined };
 
-interface Props {
-  inicial?: Produto;
-  /** Em edição o motivo é obrigatório e só os campos alterados são enviados. */
-  onSalvar: (dados: ProdutoInput, motivo?: string) => Promise<void>;
+type Props =
+  /** Cadastro. `categoriaInicialId`: categoria da aba de onde o usuário veio. */
+  | { inicial?: undefined; categoriaInicialId?: string | null; onSalvar: (dados: ProdutoInput) => Promise<void> }
+  /** Edição: o motivo é obrigatório e só os campos alterados são enviados. */
+  | { inicial: Produto; onSalvar: (patch: ProdutoPatch) => Promise<void> };
+
+/** Espera as categorias: o select precisa das opções prontas para mostrar a categoria inicial. */
+export function ProdutoForm(props: Props) {
+  const { data: categorias, isError } = useCategorias();
+  if (categorias) return <Formulario {...props} categorias={categorias} />;
+  return isError ? <p className="text-red-600">Não foi possível carregar as categorias.</p> : <p className="text-neutral-500">Carregando…</p>;
 }
 
-export function ProdutoForm({ inicial, onSalvar }: Props) {
-  const edicao = Boolean(inicial);
-  const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Valores>({
-    resolver: zodResolver(formSchema) as never,
-    defaultValues: inicial
-      ? { ...inicial, motivo: "" }
-      : { codigo: null, nome: "", categoria: "Pneu", atributos: {}, veiculo: null, unidade: "un", fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, motivo: "" },
-  });
+function valoresIniciais(props: Props, categorias: readonly Categoria[]): Valores {
+  if (props.inicial) {
+    const { inicial } = props;
+    const definicoes = categorias.find((c) => c.id === inicial.categoriaId)?.atributos ?? [];
+    return { ...inicial, atributos: camposDaCategoria(definicoes, inicial.atributos), motivo: "" };
+  }
+  const categoria = categorias.find((c) => c.ativa && c.id === props.categoriaInicialId);
+  return {
+    codigo: null, nome: "", categoria: categoria?.nome ?? "", atributos: camposDaCategoria(categoria?.atributos ?? [], {}), veiculo: null, unidade: "un",
+    fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, motivo: "",
+  };
+}
 
-  async function enviar({ motivo, ...dados }: Valores) {
-    if (edicao) {
-      const r = motivoSchema.safeParse(motivo);
-      if (!r.success) {
-        setError("motivo", { message: r.error.issues[0]?.message ?? "Informe o motivo" });
-        return;
-      }
-      return onSalvar(dados as ProdutoInput, r.data);
+function Formulario(props: Props & { categorias: readonly Categoria[] }) {
+  const { inicial, categorias } = props;
+  const { register, handleSubmit, setError, setValue, getValues, watch, formState: { errors, isSubmitting } } = useForm<Valores>({
+    resolver: zodResolver(formSchema) as never,
+    defaultValues: valoresIniciais(props, categorias),
+  });
+  const acharCategoria = (nome: string) => categorias.find((c) => c.nome === nome);
+  const definicoes = (acharCategoria(watch("categoria"))?.atributos ?? []).filter((a) => a.ativo);
+  // A categoria atual do produto continua na lista mesmo se foi ocultada.
+  const opcoes = categorias.filter((c) => c.ativa || c.id === inicial?.categoriaId);
+
+  /** Confere os atributos da categoria escolhida, marca os erros nos campos e diz se precisam ir no pedido. */
+  function conferirAtributos(v: Pick<Valores, "categoria" | "atributos">) {
+    const categoria = acharCategoria(v.categoria);
+    if (!categoria) return { ok: true, atributos: {}, mudaram: false };
+    const atributos = montarAtributos(categoria.atributos, v.atributos);
+    const mudaram = !inicial || mudouAtributos(inicial, v, atributos, categoria.atributos);
+    const erros = Object.entries(errosDosAtributos(categoria, atributos, mudaram));
+    erros.forEach(([chave, message], i) => setError(`atributos.${chave}`, { message }, { shouldFocus: i === 0 }));
+    return { ok: erros.length === 0, atributos, mudaram };
+  }
+
+  async function enviar({ motivo, ...valores }: Valores) {
+    const { ok, atributos, mudaram } = conferirAtributos(valores);
+    const dados: ProdutoInput = { ...valores, atributos };
+    if (!props.inicial) {
+      if (ok) await props.onSalvar(dados);
+      return;
     }
-    return onSalvar(dados as ProdutoInput);
+    const r = motivoSchema.safeParse(motivo);
+    if (!r.success) setError("motivo", { message: r.error.issues[0]?.message ?? "Informe o motivo" });
+    if (!r.success || !ok) return;
+    const patch = montarPatch(props.inicial, dados, mudaram, r.data);
+    if (patch) await props.onSalvar(patch);
+    else toast.info("Nada foi alterado");
   }
 
   return (
-    <form onSubmit={handleSubmit(enviar)} className="space-y-4">
-      <Campo rotulo="Nome" erro={errors.nome?.message}><Input {...register("nome")} /></Campo>
+    // Com erro nos campos fixos, mostra também os dos atributos: a pessoa corrige tudo de uma vez.
+    <form onSubmit={handleSubmit(enviar, () => { conferirAtributos(getValues()); })} className="space-y-4">
+      <Campo rotulo="Nome" erro={errors.nome ? "O nome deve ter de 2 a 120 caracteres" : undefined}><Input {...register("nome")} /></Campo>
       <div className="grid grid-cols-2 gap-3">
-        <Campo rotulo="Categoria" erro={errors.categoria?.message}>
-          <Select {...register("categoria")}>{CATEGORIAS_PADRAO.map((c) => <option key={c}>{c}</option>)}</Select>
+        <Campo rotulo="Categoria" erro={errors.categoria ? "Escolha a categoria" : undefined}>
+          <Select {...register("categoria", {
+            onChange: (e: { target: { value: string } }) => setValue("atributos", camposDaCategoria(acharCategoria(e.target.value)?.atributos ?? [], getValues("atributos"))),
+          })}>
+            {inicial ? null : <option value="" disabled>Escolha…</option>}
+            {opcoes.map((c) => <option key={c.id} value={c.nome}>{c.nome}</option>)}
+          </Select>
         </Campo>
         <Campo rotulo="Veículo" erro={errors.veiculo?.message}>
           <Select {...register("veiculo", { setValueAs: textoOuNulo })}><option value="">—</option>{VEICULOS.map((v) => <option key={v}>{v}</option>)}</Select>
         </Campo>
+        {definicoes.map((d) => (
+          <Campo key={d.chave} rotulo={`${d.rotulo}${d.obrigatorio ? " *" : ""}`} erro={errors.atributos?.[d.chave]?.message}>
+            <CampoAtributo definicao={d} registro={register(`atributos.${d.chave}`)} />
+          </Campo>
+        ))}
         <Campo rotulo="Código" erro={errors.codigo?.message}><Input {...register("codigo", { setValueAs: textoOuNulo })} /></Campo>
         <Campo rotulo="Unidade" erro={errors.unidade?.message}>
           <Select {...register("unidade")}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</Select>
@@ -57,12 +109,27 @@ export function ProdutoForm({ inicial, onSalvar }: Props) {
         <Campo rotulo="Preço de tabela (R$)" erro={errors.precoTabela?.message}><Input type="number" inputMode="decimal" step="0.01" min="0" {...register("precoTabela", { setValueAs: numeroOuNulo })} /></Campo>
         <Campo rotulo="Estoque mínimo" erro={errors.estoqueMinimo?.message}><Input type="number" inputMode="numeric" min="0" step="1" {...register("estoqueMinimo", { valueAsNumber: true })} /></Campo>
       </div>
-      {edicao ? (
+      {definicoes.some((d) => d.obrigatorio) ? <p className="text-xs text-neutral-500">* Preenchimento obrigatório.</p> : null}
+      {inicial ? (
         <Campo rotulo="Motivo da alteração" erro={errors.motivo?.message} dica="Fica registrado na auditoria. Ex.: reajuste do fornecedor.">
           <Textarea {...register("motivo")} />
         </Campo>
       ) : null}
       <Botao type="submit" className="w-full" disabled={isSubmitting}>{isSubmitting ? "Salvando…" : "Salvar"}</Botao>
     </form>
+  );
+}
+
+function CampoAtributo({ definicao: d, registro }: { definicao: CategoriaAtributo; registro: ReturnType<ReturnType<typeof useForm<Valores>>["register"]> }) {
+  if (d.tipo === "lista") {
+    return <Select {...registro}><option value="">—</option>{(d.opcoes ?? []).map((o) => <option key={o}>{o}</option>)}</Select>;
+  }
+  const unidade = d.sufixo?.trim();
+  return (
+    <span className="relative block">
+      {/* type="text": um type="number" devolveria "" para "60A" e o erro passaria em silêncio. */}
+      <Input autoComplete="off" inputMode={d.tipo === "numero" ? "decimal" : "text"} maxLength={80} className={unidade ? "pr-14" : undefined} {...registro} />
+      {unidade ? <span className="pointer-events-none absolute right-3 top-1/2 max-w-10 -translate-y-1/2 truncate text-sm text-neutral-500">{unidade}</span> : null}
+    </span>
   );
 }

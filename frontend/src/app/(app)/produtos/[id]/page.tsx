@@ -1,23 +1,27 @@
 "use client";
 
 import { use, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
-import type { ProdutoInput, ProdutoPatch } from "@borracharia/shared";
+import type { ProdutoPatch } from "@borracharia/shared";
 import { MovimentoFolha } from "@/components/movimento-folha";
 import { ProdutoForm } from "@/components/produto-form";
 import { Botao, Cartao, Selo } from "@/components/ui";
+import { useCategorias } from "@/hooks/use-categorias";
 import { useAtualizarProduto, useMovimentos, useProduto } from "@/hooks/use-produtos";
 import { mensagemDeErro } from "@/lib/api-client";
+import { atributosParaExibir } from "@/lib/produto-atributos";
 import { formatarDataHora, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
 export default function ProdutoPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const router = useRouter();
+  const consulta = useSearchParams().toString();
   const ehDono = useAuthStore((s) => s.usuario?.papel === "DONO");
   const { data: produto, isLoading, isError } = useProduto(id);
+  const { data: categorias } = useCategorias();
   const { data: movimentos } = useMovimentos(id);
   const atualizar = useAtualizarProduto(id);
   const [movendo, setMovendo] = useState(false);
@@ -26,15 +30,11 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   if (isLoading) return <p className="text-neutral-500">Carregando…</p>;
   if (isError || !produto) return <p className="text-red-600">Produto não encontrado.</p>;
 
-  async function salvar(dados: ProdutoInput, motivo?: string) {
-    if (!produto || !motivo) return;
-    const alterados = Object.fromEntries(Object.entries(dados).filter(([k, v]) => v !== (produto as unknown as Record<string, unknown>)[k]));
-    if (Object.keys(alterados).length === 0) {
-      toast.info("Nada foi alterado");
-      return;
-    }
+  const atributos = atributosParaExibir(categorias?.find((c) => c.id === produto.categoriaId)?.atributos ?? [], produto.atributos);
+
+  async function salvar(patch: ProdutoPatch) {
     try {
-      await atualizar.mutateAsync({ ...alterados, motivo } as ProdutoPatch);
+      await atualizar.mutateAsync(patch);
       toast.success("Produto atualizado");
       setEditando(false);
     } catch (e) {
@@ -44,7 +44,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
 
   return (
     <div className="space-y-4">
-      <button onClick={() => router.push("/produtos")} className="flex min-h-10 items-center gap-1 text-sm font-medium text-neutral-600"><ArrowLeft className="size-4" /> Produtos</button>
+      <button onClick={() => router.push(consulta ? `/produtos?${consulta}` : "/produtos")} className="flex min-h-10 items-center gap-1 text-sm font-medium text-neutral-600"><ArrowLeft className="size-4" /> Produtos</button>
 
       <Cartao>
         <div className="flex items-start justify-between gap-3">
@@ -59,6 +59,12 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
           <div><dt className="text-neutral-500">Preço</dt><dd className="font-semibold">{formatarMoeda(produto.precoTabela)}</dd></div>
           <div><dt className="text-neutral-500">Margem</dt><dd className="font-semibold">{formatarPercentual(produto.margem)}</dd></div>
         </dl>
+        {atributos.length > 0 || produto.medida ? (
+          <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-neutral-200 pt-3 text-sm">
+            {produto.medida ? <div><dt className="text-neutral-500">Medida</dt><dd className="font-semibold">{produto.medida}</dd></div> : null}
+            {atributos.map((a) => <div key={a.chave} className="min-w-0"><dt className="truncate text-neutral-500">{a.rotulo}</dt><dd className="break-words font-semibold">{a.texto}</dd></div>)}
+          </dl>
+        ) : null}
         {produto.pendencias.length > 0 ? <div className="mt-2"><Selo tom="alerta">Falta {produto.pendencias.map((x) => (x === "CUSTO" ? "custo" : "preço")).join(" e ")}</Selo></div> : null}
         <div className="mt-4 flex gap-2">
           <Botao className="flex-1" onClick={() => setMovendo(true)}><ArrowLeftRight className="size-5" /> Movimentar</Botao>
