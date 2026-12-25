@@ -13,11 +13,15 @@ name: borracharia-prod
 
 x-comum: &comum
   restart: unless-stopped
-  security_opt: ["no-new-privileges:true"]
   # Sem isto o log cresce até encher o disco (que é compartilhado).
   logging:
     driver: json-file
     options: { max-size: "10m", max-file: "3" }
+
+# Os nossos containers já rodam sem root; aqui perdem também as permissões especiais do Linux.
+x-app: &app
+  <<: *comum
+  cap_drop: [ALL]
 
 # Configuração do backend. Lista explícita: cada container recebe só o que usa.
 # Linha sem valor = repassa a do .env se existir; se não, vale o padrão de backend/src/config/env.ts.
@@ -51,7 +55,7 @@ services:
 
   # Roda uma vez e sai. A API só sobe se ele terminar bem.
   borracharia-migracao:
-    <<: *comum
+    <<: *app
     image: borracharia-api:${IMAGE_TAG:-atual}
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-migracao
@@ -66,7 +70,7 @@ services:
 
   # Cria o usuário dono. Só roda quando chamado: docker compose run --rm borracharia-seed
   borracharia-seed:
-    <<: *comum
+    <<: *app
     image: borracharia-api:${IMAGE_TAG:-atual}
     pull_policy: never
     profiles: [ferramentas]
@@ -84,7 +88,7 @@ services:
     healthcheck: { disable: true }
 
   borracharia-api:
-    <<: *comum
+    <<: *app
     image: borracharia-api:${IMAGE_TAG:-atual}
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-api
@@ -128,7 +132,7 @@ services:
 
   # Exposto à internet: não recebe nenhum segredo.
   borracharia-web:
-    <<: *comum
+    <<: *app
     image: borracharia-web:${IMAGE_TAG:-atual}
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-web
