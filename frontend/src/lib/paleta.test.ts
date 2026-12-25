@@ -32,7 +32,7 @@ const PARES: Array<[NomeCor, NomeCor[], number]> = [
   ["red-700", ["fundo", "superficie", "neutral-50", "neutral-200", "red-50", "red-100", "emerald-50"], TEXTO],
   ["red-800", ["red-50"], TEXTO],
   ["amber-700", ["fundo", "superficie", "neutral-50", "emerald-50"], TEXTO],
-  ["amber-800", ["amber-50", "amber-100"], TEXTO],
+  ["amber-800", ["superficie", "neutral-50", "amber-50", "amber-100"], TEXTO],
   ["amber-900", ["amber-50"], TEXTO],
   ["emerald-700", ["fundo", "superficie", "neutral-50", "emerald-50", "emerald-100"], TEXTO],
   ["emerald-800", ["superficie", "emerald-50", "emerald-100"], TEXTO],

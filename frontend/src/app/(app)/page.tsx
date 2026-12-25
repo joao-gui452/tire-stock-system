@@ -1,13 +1,42 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, BarChart3, PackageX, ShoppingBasket } from "lucide-react";
+import { AlertTriangle, BarChart3, ChevronRight, ClipboardList, PackageX, ShoppingBasket } from "lucide-react";
 import { useComprar, useResumo } from "@/hooks/use-analises";
+import { useIncompletos } from "@/hooks/use-incompletos";
 import { useProdutos } from "@/hooks/use-produtos";
 import { Cartao, Selo } from "@/components/ui";
 import { ResumoDoDia } from "@/components/resumo-do-dia";
 import { formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
+
+/** Cartão inteiro clicável. */
+function CartaoLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link href={href} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca">
+      <Cartao className="h-full transition active:bg-neutral-50 md:hover:border-marca">{children}</Cartao>
+    </Link>
+  );
+}
+
+/** Some quando não falta nada. Só o dono completa cadastro, então só ele vê. */
+function CartaoIncompletos() {
+  const total = useIncompletos().incompletos?.length ?? 0;
+  if (total === 0) return null;
+  return (
+    <CartaoLink href="/produtos/incompletos">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-1 text-sm text-neutral-500"><ClipboardList aria-hidden className="size-4 text-amber-600" /> Cadastros incompletos</h2>
+          <p className="text-3xl font-extrabold">{total}</p>
+          <p className="text-sm text-neutral-500">{total === 1 ? "produto com informação faltando" : "produtos com informação faltando"}. Toque para ver e completar.</p>
+        </div>
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-neutral-500" />
+      </div>
+    </CartaoLink>
+  );
+}
 
 export default function InicioPage() {
   const usuario = useAuthStore((s) => s.usuario);
@@ -17,44 +46,41 @@ export default function InicioPage() {
   const baixos = useProdutos({ abaixoMinimo: true });
   const todos = useProdutos();
   const zerados = (baixos.data ?? []).filter((p) => p.saldo <= 0);
-  const pendentes = (todos.data ?? []).filter((p) => p.pendencias.length > 0);
 
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Olá, {usuario?.nome.split(" ")[0]}</h1>
 
       <div className="grid gap-3 sm:grid-cols-3">
-        <Cartao><p className="text-sm text-neutral-500">Produtos ativos</p><p className="text-3xl font-extrabold">{todos.data?.length ?? "…"}</p></Cartao>
-        <Cartao><p className="flex items-center gap-1 text-sm text-neutral-500"><AlertTriangle className="size-4 text-amber-600" /> Abaixo do mínimo</p><p className="text-3xl font-extrabold">{baixos.data?.length ?? "…"}</p></Cartao>
+        <CartaoLink href="/produtos"><p className="text-sm text-neutral-500">Produtos ativos</p><p className="text-3xl font-extrabold">{todos.data?.length ?? "…"}</p></CartaoLink>
+        <CartaoLink href="/produtos?abaixoMinimo=1"><p className="flex items-center gap-1 text-sm text-neutral-500"><AlertTriangle className="size-4 text-amber-600" /> Abaixo do mínimo</p><p className="text-3xl font-extrabold">{baixos.data?.length ?? "…"}</p></CartaoLink>
         <Cartao><p className="flex items-center gap-1 text-sm text-neutral-500"><PackageX className="size-4 text-red-600" /> Sem estoque</p><p className="text-3xl font-extrabold">{baixos.data ? zerados.length : "…"}</p></Cartao>
       </div>
+
+      {dono ? <CartaoIncompletos /> : null}
 
       <ResumoDoDia />
 
       {dono ? (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Link href="/comprar">
-            <Cartao className="h-full active:bg-neutral-50">
-              <p className="flex items-center gap-1 text-sm text-neutral-500"><ShoppingBasket className="size-4 text-marca" /> O que comprar</p>
-              {comprar.data ? (
-                <p className="mt-1 text-lg font-extrabold">
-                  <span className="text-red-700">{comprar.data.totais.criticos} crítico(s)</span>
-                  <span className="text-neutral-400"> · </span>
-                  <span className="text-amber-700">{comprar.data.totais.atencao} em atenção</span>
-                </p>
-              ) : <p className="mt-1 text-lg font-extrabold">…</p>}
-            </Cartao>
-          </Link>
-          <Link href="/analises">
-            <Cartao className="h-full active:bg-neutral-50">
-              <p className="flex items-center gap-1 text-sm text-neutral-500"><BarChart3 className="size-4 text-marca" /> Últimos 30 dias</p>
-              {resumo.data ? (
-                <p className="mt-1 text-lg font-extrabold">
-                  {formatarMoeda(resumo.data.faturamento)} <span className="text-sm font-semibold text-emerald-700">lucro {formatarMoeda(resumo.data.lucro)} · {formatarPercentual(resumo.data.margem)}</span>
-                </p>
-              ) : <p className="mt-1 text-lg font-extrabold">…</p>}
-            </Cartao>
-          </Link>
+          <CartaoLink href="/comprar">
+            <p className="flex items-center gap-1 text-sm text-neutral-500"><ShoppingBasket className="size-4 text-marca" /> O que comprar</p>
+            {comprar.data ? (
+              <p className="mt-1 text-lg font-extrabold">
+                <span className="text-red-700">{comprar.data.totais.criticos} crítico(s)</span>
+                <span className="text-neutral-400"> · </span>
+                <span className="text-amber-700">{comprar.data.totais.atencao} em atenção</span>
+              </p>
+            ) : <p className="mt-1 text-lg font-extrabold">…</p>}
+          </CartaoLink>
+          <CartaoLink href="/analises">
+            <p className="flex items-center gap-1 text-sm text-neutral-500"><BarChart3 className="size-4 text-marca" /> Últimos 30 dias</p>
+            {resumo.data ? (
+              <p className="mt-1 text-lg font-extrabold">
+                {formatarMoeda(resumo.data.faturamento)} <span className="text-sm font-semibold text-emerald-700">lucro {formatarMoeda(resumo.data.lucro)} · {formatarPercentual(resumo.data.margem)}</span>
+              </p>
+            ) : <p className="mt-1 text-lg font-extrabold">…</p>}
+          </CartaoLink>
         </div>
       ) : null}
 
@@ -76,13 +102,6 @@ export default function InicioPage() {
           ))}
         </ul>
       </Cartao>
-
-      {pendentes.length > 0 ? (
-        <Cartao>
-          <h2 className="font-bold">Cadastros incompletos</h2>
-          <p className="text-sm text-neutral-500">{pendentes.length} produtos sem preço ou custo — a margem só aparece depois de preencher.</p>
-        </Cartao>
-      ) : null}
     </div>
   );
 }
