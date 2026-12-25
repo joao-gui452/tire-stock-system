@@ -43,7 +43,7 @@ interface LinhaNota {
   valorTotal: number;
   fornecedorId: string | null;
   fornecedorNome: string | null;
-  fornecedorNovo: string | null;
+  fornecedorNovo: FornecedorInput | null;
   incluirFrete: boolean;
   incluirIpi: boolean;
   incluirSt: boolean;
@@ -58,11 +58,11 @@ interface LinhaNota {
   qtdItens: number;
 }
 
-/** Não traz `xml_original`: ele fica só no banco. O JSON vai como texto para as chaves não serem renomeadas. */
+/** Não traz `xml_original`: ele fica só no banco. */
 const SELECT_NOTA = (tx: Executor) => tx`
   SELECT n.id, n.chave_acesso, n.numero, n.serie, n.emitida_em, n.protocolo, n.emitente_cnpj, n.emitente_nome,
          n.destinatario_documento, n.destinatario_nome, n.destinatario_conferido, n.valor_total,
-         n.fornecedor_id, f.nome AS fornecedor_nome, n.fornecedor_novo::text AS fornecedor_novo,
+         n.fornecedor_id, f.nome AS fornecedor_nome, n.fornecedor_novo,
          n.incluir_frete, n.incluir_ipi, n.incluir_st, n.status, n.criado_em, u.nome AS usuario_nome,
          n.finalizada_em, uf.nome AS finalizada_por, n.motivo_final, n.compra_id, c.numero AS compra_numero,
          (SELECT COUNT(*)::int FROM nota_fiscal_item i WHERE i.nota_fiscal_id = n.id) AS qtd_itens
@@ -85,10 +85,11 @@ export async function listarNotas(limite = 500): Promise<NotaResumo[]> {
 }
 
 async function carregarItens(tx: Executor, notaId: string): Promise<LinhaItemNota[]> {
-  const linhas = await tx<(Omit<LinhaItemNota, "produtoNovo"> & { produtoNovo: string | null })[]>`
+  // `produto_novo` foi validado por `produtoNovoNotaSchema` antes de ser gravado.
+  return tx<LinhaItemNota[]>`
     SELECT i.n_item, i.codigo_fornecedor, i.ean, i.ean_tributavel, i.descricao, i.ncm, i.cfop, i.unidade, i.quantidade, i.quantidade_tributavel,
            i.valor_unitario, i.valor_produto, i.valor_desconto, i.valor_frete, i.valor_seguro, i.valor_outras, i.valor_ipi, i.valor_st,
-           i.compoe_total, i.destino, i.metodo, i.produto_id, i.produto_novo::text AS produto_novo, i.motivo_ignorar,
+           i.compoe_total, i.destino, i.metodo, i.produto_id, i.produto_novo, i.motivo_ignorar,
            i.fator_conversao, i.fator_conferido, i.custo_conferido_de, i.custo_conferido_para, i.quantidade_final, i.custo_final,
            ci.custo_anterior
     FROM nota_fiscal_item i
@@ -96,8 +97,6 @@ async function carregarItens(tx: Executor, notaId: string): Promise<LinhaItemNot
     LEFT JOIN compra_item ci ON ci.compra_id = n.compra_id AND ci.produto_id = i.produto_id
     WHERE i.nota_fiscal_id = ${notaId} ORDER BY i.n_item
   `;
-  // O conteúdo foi validado por `produtoNovoNotaSchema` antes de ser gravado.
-  return linhas.map((l) => ({ ...l, produtoNovo: l.produtoNovo === null ? null : (JSON.parse(l.produtoNovo) as ProdutoNovoNota) }));
 }
 
 const carregarProdutos = (tx: Executor): Promise<ProdutoDaNota[]> => tx<ProdutoDaNota[]>`
@@ -154,7 +153,7 @@ async function carregarNota(tx: Executor, id: string): Promise<NotaCarregada> {
       ipi: somar((i) => i.valorIpi), st: somar((i) => i.valorSt),
     },
     fornecedor: linha.fornecedorId && linha.fornecedorNome ? { id: linha.fornecedorId, nome: linha.fornecedorNome } : null,
-    fornecedorNovo: linha.fornecedorNovo === null ? null : (JSON.parse(linha.fornecedorNovo) as FornecedorInput),
+    fornecedorNovo: linha.fornecedorNovo,
     fornecedorSugeridoId: aberta && !linha.fornecedorId ? await sugerirFornecedor(tx, linha) : null,
     pendencias,
     avisos: avisosDaNota(linha, itens),
