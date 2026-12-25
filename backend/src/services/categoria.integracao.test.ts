@@ -67,6 +67,37 @@ describe.skipIf(!temBanco)("categorias e atributos com banco real", () => {
     expect(atualizado.precoTabela).toBe(99);
   });
 
+  it("atributo de nome composto sobrevive a salvar, ler, editar e salvar de novo", async () => {
+    const texto = (chave: string, obrigatorio: boolean) => ({ chave, rotulo: chave, tipo: "texto" as const, opcoes: null, sufixo: null, obrigatorio });
+    const c = await cat.criarCategoria({ nome: "Filtro composto", grupo: null, motivo: "teste", atributos: [texto("tipo_de_filtro", true), texto("rosca_2", false), texto("cor", false)] }, donoId);
+    const gravado = async (id: string) =>
+      (await sql<{ chaves: string[] }[]>`SELECT ARRAY(SELECT jsonb_object_keys(atributos) ORDER BY 1) AS chaves FROM produto WHERE id = ${id}`)[0]?.chaves;
+    const atributos = { tipo_de_filtro: "Ar", rosca_2: "M20", cor: "Azul" };
+
+    const p = await prod.criarProduto({ ...produtoBase, nome: "Filtro composto A", categoria: c.nome, atributos }, donoId);
+    expect(p.atributos).toEqual(atributos);
+    expect((await prod.listarProdutos({ categoria: c.nome })).map((x) => x.atributos)).toEqual([atributos]);
+
+    // Mudar só o preço regrava os atributos que foram lidos.
+    expect((await prod.atualizarProduto(p.id, { precoTabela: 99, motivo: "Reajuste" }, donoId)).atributos).toEqual(atributos);
+    expect(await gravado(p.id)).toEqual(["cor", "rosca_2", "tipo_de_filtro"]);
+
+    // Ler, mudar um atributo e salvar o conjunto inteiro, como a tela faz.
+    const lido = await prod.obterProduto(p.id);
+    const editado = await prod.atualizarProduto(p.id, { atributos: { ...lido.atributos, cor: "Verde" }, motivo: "Corrigir cor" }, donoId);
+    expect(editado.atributos).toEqual({ ...atributos, cor: "Verde" });
+
+    // Atributo oculto continua guardado quando os visíveis são editados.
+    await cat.atualizarCategoria(c.id, { atributos: [{ chave: "rosca_2", ativo: false }], motivo: "Ocultar" }, donoId);
+    await prod.atualizarProduto(p.id, { atributos: { tipo_de_filtro: "Óleo", cor: "Verde" }, motivo: "Trocar tipo" }, donoId);
+    expect((await prod.obterProduto(p.id)).atributos).toEqual({ tipo_de_filtro: "Óleo", rosca_2: "M20", cor: "Verde" });
+
+    const [aud] = await sql<{ antes: { atributos: unknown }; depois: { precoTabela: number; atributos: unknown } }[]>`
+      SELECT antes, depois FROM auditoria WHERE entidade = 'produto' AND entidade_id = ${p.id} AND motivo = 'Reajuste'`;
+    expect(aud?.antes.atributos).toEqual(atributos);
+    expect(aud?.depois).toMatchObject({ precoTabela: 99, atributos });
+  });
+
   it("não apaga categoria com produtos, não permite remover opção em uso e renomear reflete no produto", async () => {
     const [c] = (await cat.listarCategorias()).filter((x) => x.nome === "Filtro");
     if (!c) throw new Error("categoria Filtro ausente");
