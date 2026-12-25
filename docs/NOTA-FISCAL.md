@@ -335,3 +335,16 @@ Fatos de captura e SEFAZ (a maioria são **fontes de terceiros**; o texto oficia
 - Portal Nacional da NF-e (consulta e documentação oficial, não aberto diretamente nesta pesquisa): https://www.nfe.fazenda.gov.br/
 
 **Não confirmado em fonte, precisa conferir:** preço do certificado A1; preços de Qive, Sieg, NFe.io (recebidas), Meu Danfe; se o plano Solo da Focus inclui MDe; prazo vigente do evento conclusivo (180 vs 90 dias); regras exatas de CFOP de entrada por regime; custo por chamada da IA de visão.
+
+---
+
+## 15. O que foi implementado (fases A1 a A4 e B)
+
+- Telas: `/estoque/notas-fiscais` (envio de XML e lista) e `/estoque/notas-fiscais/[id]` (revisão). Só o DONO, também na API.
+- Código: `backend/src/nota-fiscal/` (puro: leitura, contas, casamento, revisão), `backend/src/services/notas-fiscais.service.ts`, contrato em `packages/shared/src/nota-fiscal.ts`, migration `008_nota_fiscal.sql`.
+- O XML é conferido na estrutura, na chave de acesso e no protocolo que vem no arquivo (situação 100). **Não** há consulta à SEFAZ nem validação da assinatura digital.
+- Revisar é rascunho: não mexe em estoque nem cadastro. Confirmar cria fornecedor e produtos novos, a compra, os movimentos (`origem = 'nfe'`), o custo, os apelidos e a auditoria em uma transação, com o mesmo motivo.
+- Nota lançada ou descartada é imutável (trigger). A descartada pode ser enviada de novo: vira outra nota, e a antiga fica no histórico.
+- Frete, desconto e impostos que vêm em cada item são respeitados; só a diferença para o total da nota é rateada pelo valor. Item ignorado fica com a parte dele, que não entra no custo dos outros.
+- Apelido guarda também a unidade: se o fornecedor troca UN por CX no mesmo código, o fator é pedido de novo. O código de barras da unidade é aprendido ao confirmar.
+- Variáveis: `LOJA_CNPJ` (opcional), `NFE_XML_MAX_KB`, `NFE_VARIACAO_CUSTO_MAX_PCT`.
