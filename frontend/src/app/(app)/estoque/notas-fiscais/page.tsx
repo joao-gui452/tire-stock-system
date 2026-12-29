@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { Carregando } from "@/components/ui";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import type { NotaResumo } from "@borracharia/shared";
 import { EnviarXml } from "@/components/nota-fiscal/enviar-xml";
@@ -39,7 +40,7 @@ export default function NotasFiscaisPage() {
     <div data-tela-larga className="flex h-[calc(100dvh-6.75rem-env(safe-area-inset-bottom))] min-h-[34rem] flex-col gap-3 md:h-[calc(100dvh-4rem)]">
       <h1 className="shrink-0 text-xl font-bold">Notas fiscais</h1>
       <EnviarXml />
-      {isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+      {isLoading ? <Carregando linhas={5} /> : null}
       {isError ? <p className="text-red-600">Não foi possível carregar as notas.</p> : null}
       {data ? (
         <div className="min-h-0 flex-1 overflow-hidden rounded-xl border border-neutral-200 bg-white">

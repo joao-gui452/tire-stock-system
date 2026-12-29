@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import plugin from "tailwindcss/plugin";
+import { CURVA, duracoesTailwind, variaveisDeMovimento } from "./src/lib/movimento";
 import { CLASSE_ESCURO, cor, escala, variaveisDoTema } from "./src/lib/paleta";
 
 const config: Config = {
@@ -25,13 +26,15 @@ const config: Config = {
         neutral: { 300: cor("fundo-neutral-300") },
       },
       borderColor: { DEFAULT: cor("linha").replace("<alpha-value>", "1") },
+      transitionDuration: duracoesTailwind(),
+      transitionTimingFunction: CURVA,
       spacing: { "nav-inferior": "4.25rem" },
     },
   },
   plugins: [
     plugin(({ addBase }) => {
       addBase({
-        ":root": { colorScheme: "light", ...variaveisDoTema("claro") },
+        ":root": { colorScheme: "light", ...variaveisDoTema("claro"), ...variaveisDeMovimento() },
         [`:root.${CLASSE_ESCURO}`]: { colorScheme: "dark", ...variaveisDoTema("escuro") },
       });
     }),

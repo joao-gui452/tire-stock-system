@@ -14,7 +14,7 @@ export const Botao = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButt
     <button
       ref={ref}
       type={type}
-      className={cn("inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold transition disabled:opacity-50", VARIANTES[variante], className)}
+      className={cn("inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold toque disabled:opacity-50", VARIANTES[variante], className)}
       {...p}
     />
   ),
@@ -59,3 +59,5 @@ export function Selo({ tom = "neutro", children }: { tom?: keyof typeof TONS; ch
 }
 
 export { Folha } from "../folha";
+export { Carregando, useSurgir } from "./carregando";
+export { IndicadorAba } from "./indicador-aba";

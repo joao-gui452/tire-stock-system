@@ -64,10 +64,10 @@ export function FiltrosCelular<T>({ linhas, colunas, filtros, ordem, contagem, v
             <li key={c.chave}>
               <button type="button" aria-expanded={aberta === c.chave} onClick={() => setAberta((a) => (a === c.chave ? null : c.chave))} className="flex min-h-12 w-full items-center gap-2 text-left">
                 <span className={cn("min-w-0 flex-1 truncate", colunaFiltrada(filtros, c) && "font-semibold text-marca-escuro")}>{colunaFiltrada(filtros, c) ? descreverFiltro(filtros, c) : c.rotulo}</span>
-                <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-neutral-500 transition-transform motion-reduce:transition-none", aberta === c.chave && "rotate-180")} />
+                <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-neutral-500 transition-transform duration-rapida ease-suave motion-reduce:transition-none", aberta === c.chave && "rotate-180")} />
               </button>
               {aberta === c.chave ? (
-                <div className="mb-3 flex max-h-80 flex-col rounded-xl bg-neutral-50">
+                <div className="surgir mb-3 flex max-h-80 flex-col rounded-xl bg-neutral-50">
                   {c.tipo === "texto"
                     ? <Valores coluna={c} linhas={linhas} selecionados={filtros.valores[c.chave]} onMudar={(v) => onValores(c.chave, v)} />
                     : <CorpoFaixa rotulo={c.rotulo} faixa={filtros.faixas[c.chave]} unidade={unidadeDaFaixa(c.tipo)} onMudar={(f) => onFaixa(c.chave, f)} />}

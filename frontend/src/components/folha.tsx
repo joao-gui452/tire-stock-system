@@ -57,7 +57,7 @@ function FolhaPainel({ origem, titulo, fechando, onFechar, onFechado, children }
   useEffect(() => { if (fechando) fechar(); }, [fechando, fechar]);
 
   return createPortal(
-    <div className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center">
+    <div data-camada className="pointer-events-none fixed inset-0 z-50 flex items-end justify-center md:items-center">
       <button
         aria-label="Fechar"
         tabIndex={-1}

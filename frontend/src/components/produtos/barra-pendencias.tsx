@@ -53,7 +53,7 @@ export function BarraPendencias() {
       <form
         onSubmit={(e) => void enviar(e)}
         aria-label="Alterações por salvar"
-        className="fixed inset-x-0 bottom-[calc(4.5rem+1px+env(safe-area-inset-bottom))] z-20 space-y-2 border-t border-neutral-300 bg-white px-4 py-3 shadow-[0_-4px_16px_rgb(var(--cor-veu)/0.12)] md:static md:shrink-0 md:shadow-none"
+        className="max-md:barra-fixa fixed inset-x-0 bottom-[calc(4.5rem+1px+env(safe-area-inset-bottom))] z-20 space-y-2 border-t border-neutral-300 bg-white px-4 py-3 shadow-[0_-4px_16px_rgb(var(--cor-veu)/0.12)] md:static md:shrink-0 md:shadow-none"
       >
         {conflitos.length > 0 ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-red-700">

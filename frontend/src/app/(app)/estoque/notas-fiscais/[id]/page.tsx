@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useParams } from "next/navigation";
 import { AlertTriangle, ArrowLeft, Check, Info } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,7 @@ import { FornecedorNota } from "@/components/nota-fiscal/fornecedor-nota";
 import { DetalheItemNota } from "@/components/nota-fiscal/item-nota";
 import { SeloSituacao, SeloStatusNota } from "@/components/nota-fiscal/selos";
 import { TabelaPlanilha, type Coluna } from "@/components/tabela-planilha";
-import { Botao, Campo, Cartao, Folha, Input } from "@/components/ui";
+import { Botao, Campo, Carregando, Cartao, Folha, Input } from "@/components/ui";
 import { useAtualizarNota, useConfirmarNota, useDescartarNota, useNota } from "@/hooks/use-notas-fiscais";
 import { mensagemDeErro } from "@/lib/api-client";
 import { formatarChave, oQueFalta, resumirNota, ROTULO_METODO, ROTULO_SITUACAO, situacaoItem, type SituacaoItem } from "@/lib/nota-fiscal";
@@ -65,7 +65,7 @@ export default function RevisarNotaPage() {
   return (
     <div className="space-y-4">
       <Link href="/estoque/notas-fiscais" className="inline-flex min-h-11 items-center gap-1 font-medium text-neutral-600"><ArrowLeft aria-hidden className="size-5" /> Notas fiscais</Link>
-      {isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+      {isLoading ? <Carregando linhas={4} /> : null}
       {error && !nota ? <p className="text-red-600">{mensagemDeErro(error)}</p> : null}
       {nota ? <Revisao nota={nota} /> : null}
     </div>

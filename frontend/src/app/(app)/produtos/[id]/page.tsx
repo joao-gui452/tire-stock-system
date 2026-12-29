@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowLeftRight } from "lucide-react";
 import { toast } from "sonner";
@@ -9,7 +9,7 @@ import type { ProdutoPatch, TipoMovimento } from "@borracharia/shared";
 import { MovimentoFolha } from "@/components/movimento-folha";
 import { SeloEstoque } from "@/components/produtos/colunas";
 import { ProdutoForm } from "@/components/produto-form";
-import { Botao, Cartao } from "@/components/ui";
+import { Botao, Carregando, Cartao } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
 import { useAtualizarProduto, useMovimentos, useProduto } from "@/hooks/use-produtos";
 import { mensagemDeErro } from "@/lib/api-client";
@@ -32,7 +32,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   const [movendo, setMovendo] = useState(false);
   const [editando, setEditando] = useState(volta.completando);
 
-  if (isLoading) return <p className="text-neutral-500">Carregando…</p>;
+  if (isLoading) return <Carregando linhas={4} />;
   if (isError || !produto) return <p className="text-red-600">Produto não encontrado.</p>;
 
   const definicoes = categorias?.find((c) => c.id === produto.categoriaId)?.atributos ?? [];

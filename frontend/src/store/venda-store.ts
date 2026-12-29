@@ -9,6 +9,8 @@ const armazem = () => window.sessionStorage;
 interface VendaState extends RascunhoVenda {
   /** Pedido em andamento. Fica aqui, e não na tela, para sair e voltar não liberar um segundo envio. */
   enviando: boolean;
+  /** Já gravada no servidor: o rascunho foi apagado, mas os itens continuam à vista (travados) até a tela sair. */
+  registrada: boolean;
   /** Recusa do servidor à última tentativa. */
   erro: string | null;
   /** Já tentou finalizar: a partir daí o que falta aparece em vermelho. */
@@ -22,9 +24,11 @@ interface VendaState extends RascunhoVenda {
   escolherCliente: (cliente: Pick<Cliente, "id" | "nome"> | null) => void;
   esvaziar: () => void;
   restaurar: (venda: Pick<RascunhoVenda, "itens" | "cliente">) => void;
+  /** Limpa a venda registrada. Sem venda registrada não faz nada. */
+  encerrar: () => void;
 }
 
-const LIMPA = { ...RASCUNHO_VAZIO, enviando: false, erro: null, tentou: false, ultimo: null };
+const LIMPA = { ...RASCUNHO_VAZIO, enviando: false, registrada: false, erro: null, tentou: false, ultimo: null };
 
 /** Venda em andamento. Os itens nunca são alterados no lugar: mudou, é outra lista. */
 export const useVenda = create<VendaState>((set, get) => {
@@ -39,6 +43,7 @@ export const useVenda = create<VendaState>((set, get) => {
     escolherCliente: (cliente) => alterar(() => ({ cliente })),
     esvaziar: () => alterar(() => LIMPA),
     restaurar: (venda) => alterar(() => venda),
+    encerrar: () => { if (get().registrada) set(LIMPA); },
   };
 });
 
@@ -55,7 +60,11 @@ function trocarUsuario(novo: string | null): void {
 }
 trocarUsuario(useAuthStore.getState().usuario?.id ?? null);
 useAuthStore.subscribe((s) => trocarUsuario(s.usuario?.id ?? null));
-useVenda.subscribe((s) => { if (usuarioId) guardarRascunho(armazem, usuarioId, s); });
+useVenda.subscribe((s) => {
+  if (!usuarioId) return;
+  if (s.registrada) apagarRascunho(armazem, usuarioId);
+  else guardarRascunho(armazem, usuarioId, s);
+});
 
 /** Saiu da conta de propósito: a venda em andamento vai junto. */
 export function descartarVendaDaConta(): void {

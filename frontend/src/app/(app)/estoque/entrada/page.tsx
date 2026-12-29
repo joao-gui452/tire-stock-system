@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { AlertTriangle, Check, ClipboardPaste, FileText, Search, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { compraConfirmarSchema, type CandidatoProduto, type Compra, type Produto } from "@borracharia/shared";

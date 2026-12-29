@@ -97,7 +97,7 @@ export function MenuFiltroColuna(props: Props) {
       aria-labelledby={idTitulo}
       tabIndex={-1}
       style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight }}
-      className="z-[60] flex flex-col overflow-hidden rounded-xl border border-neutral-300 bg-white text-neutral-900 shadow-xl focus:outline-none"
+      className="surgir z-[60] flex flex-col overflow-hidden rounded-xl border border-neutral-300 bg-white text-neutral-900 shadow-xl focus:outline-none"
     >
       <p id={idTitulo} className="shrink-0 border-b border-neutral-200 px-3 py-2 text-sm font-semibold text-neutral-900">{rotulo}</p>
       <div className="shrink-0 border-b border-neutral-200 p-1">

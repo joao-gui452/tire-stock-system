@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CircleCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -14,6 +14,7 @@ import { COLUNA_FALTAS, montarColunas } from "@/components/produtos/colunas";
 import { BuscaProdutos, filtroRapido } from "@/components/produtos/filtros-topo";
 import { FolhaCompletar, type Completando } from "@/components/produtos/folha-completar";
 import { TabelaPlanilha } from "@/components/tabela-planilha";
+import { Carregando, useSurgir } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
 import { useProdutos } from "@/hooks/use-produtos";
 import { hrefCompletar, produtosIncompletos } from "@/lib/cadastros-incompletos";
@@ -63,6 +64,7 @@ export function TelaProdutos({ incompletos = false }: { incompletos?: boolean })
   const totalBaixo = useMemo(() => filtrarProdutos(recorte, { q: "", abaixoMinimo: true }).length, [recorte]);
   const totalIncompletos = useMemo(() => todos.filter((p) => p.faltas.length > 0).length, [todos]);
   const carregou = produtos.data !== undefined && categorias.data !== undefined;
+  const surgir = useSurgir(!carregou);
   // Nada na aba mesmo sem busca nem filtro: convida a cadastrar (ou comemora) em vez de mostrar uma tabela vazia.
   const semNada = carregou && produtosDaAba(recorte, aba).length === 0;
   const hrefNovo = `/produtos/novo${aba ? `?tipo=${aba.id}` : ""}`;
@@ -107,10 +109,10 @@ export function TelaProdutos({ incompletos = false }: { incompletos?: boolean })
         </div>
       </div>
 
-      {produtos.isLoading || categorias.isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+      {produtos.isLoading || categorias.isLoading ? <Carregando linhas={6} /> : null}
       {produtos.isError || categorias.isError ? <p className="text-red-600">Não foi possível carregar os produtos.</p> : null}
       {carregou ? (
-        <div className="-mx-4 flex min-h-0 flex-1 flex-col border-y border-neutral-200 bg-white md:mx-0 md:overflow-hidden md:rounded-xl md:border">
+        <div className={cn("-mx-4 flex min-h-0 flex-1 flex-col border-y border-neutral-200 bg-white md:mx-0 md:overflow-hidden md:rounded-xl md:border", surgir)}>
           <AbasProdutos
             abas={abas}
             aba={aba}

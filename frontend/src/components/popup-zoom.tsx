@@ -36,7 +36,7 @@ export function PopupZoom({ origem, titulo, subtitulo, onFechado, children }: {
   if (!alvo) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50">
+    <div data-camada className="fixed inset-0 z-50">
       <button
         aria-label="Fechar"
         tabIndex={-1}

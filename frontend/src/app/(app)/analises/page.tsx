@@ -7,7 +7,7 @@ import { PopupZoom } from "@/components/popup-zoom";
 import { TabelaAnalise } from "@/components/tabela-analise";
 import { ChevronRight } from "lucide-react";
 import { IconeSemCusto, LegendaSemCusto } from "@/components/icone-sem-custo";
-import { Botao, Selo } from "@/components/ui";
+import { Botao, Carregando, Selo } from "@/components/ui";
 import { TabelaCategorias, TabelaDescontos, TabelaParados } from "@/components/tabelas-paineis";
 import { useDescontos, useGiro, useMargem, useResumo } from "@/hooks/use-analises";
 import { cn, formatarData, formatarMoeda, formatarPercentual } from "@/lib/utils";
@@ -37,7 +37,7 @@ function CartaoIndicador({ rotulo, metrica, aoAbrir, children }: { rotulo: strin
       type="button"
       onClick={(e) => aoAbrir(metrica, e.currentTarget.getBoundingClientRect())}
       aria-label={`${rotulo}: ver detalhes por produto`}
-      className="rounded-2xl border border-neutral-200 bg-white p-3 text-left shadow-sm transition active:scale-[0.98] active:bg-neutral-50 md:hover:border-marca"
+      className="rounded-2xl border border-neutral-200 bg-white p-3 text-left shadow-sm transition active:scale-[0.98] motion-reduce:active:scale-100 active:bg-neutral-50 md:hover:border-marca"
     >
       <p className="flex items-center justify-between text-xs text-neutral-500">{rotulo}<ChevronRight aria-hidden className="size-4 shrink-0" /></p>
       {children}
@@ -55,7 +55,7 @@ function Painel({ rotulo, aoAbrir, children }: { rotulo: string; aoAbrir: (orige
         type="button"
         onClick={(e) => aoAbrir(e.currentTarget.getBoundingClientRect())}
         aria-label={`${rotulo}: ver tabela com filtros`}
-        className={cn(CLASSE_CARTAO, "block min-h-14 w-full text-left transition active:scale-[0.99] active:bg-neutral-50 md:hover:border-marca")}
+        className={cn(CLASSE_CARTAO, "block min-h-14 w-full text-left transition active:scale-[0.99] motion-reduce:active:scale-100 active:bg-neutral-50 md:hover:border-marca")}
       >
         <ChevronRight aria-hidden className="pointer-events-none absolute right-4 top-4 size-4 text-neutral-500" />
         {children}
@@ -208,7 +208,7 @@ export default function AnalisesPage() {
 
       <Painel rotulo="Lucro por categoria" aoAbrir={(o) => abrir({ tipo: "categorias" }, o)}>
         <h2 className="font-bold">Lucro por categoria</h2>
-        {margem.isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+        {margem.isLoading ? <Carregando /> : null}
         {margem.data && margem.data.porCategoria.length === 0 ? <p className="text-neutral-500">Sem vendas no período.</p> : null}
         <ul className="divide-y">
           {margem.data?.porCategoria.map((c) => <LinhaMargem key={c.categoria} nome={c.categoria} linha={c} maximo={maxCat} />)}

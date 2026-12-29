@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { isAxiosError } from "axios";
 import { AlertTriangle, Check, FileUp, Loader2 } from "lucide-react";

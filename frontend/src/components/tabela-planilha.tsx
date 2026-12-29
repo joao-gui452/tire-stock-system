@@ -239,7 +239,7 @@ export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
         </div>
       ) : null}
 
-      <div ref={rolagem} onScroll={(e) => { e.currentTarget.dataset.rolada = String(e.currentTarget.scrollLeft > 0); }} className="group/tabela min-h-0 flex-1 scroll-pb-12 scroll-pt-14 overflow-auto">
+      <div ref={rolagem} data-guarda-rolagem onScroll={(e) => { e.currentTarget.dataset.rolada = String(e.currentTarget.scrollLeft > 0); }} className="group/tabela min-h-0 flex-1 scroll-pb-12 scroll-pt-14 overflow-auto">
         <table className="w-full border-separate border-spacing-0 text-sm">
           <thead className="sticky top-0 z-10">
             <tr>
@@ -336,7 +336,7 @@ function LinhaSemMemo<T>({ linha, colunas, ativa, parada, acoes, tocavel, editav
         return (
           <td
             key={c.chave}
-            className={cn(CELULA, "h-10 whitespace-nowrap bg-white group-hover/linha:bg-neutral-50", c.longa && LONGA, direita && "text-right tabular-nums", i === 0 && PRESA, c.fixaNoFim && FIXA_NO_FIM, noTab !== null && FOCO_LINHA, edicao && "px-1", c.classe?.(linha))}
+            className={cn(CELULA, "h-10 whitespace-nowrap bg-white group-hover/linha:bg-neutral-50", tocavel && "toque group-active/linha:bg-neutral-100", c.longa && LONGA, direita && "text-right tabular-nums", i === 0 && PRESA, c.fixaNoFim && FIXA_NO_FIM, noTab !== null && FOCO_LINHA, edicao && "px-1", c.classe?.(linha))}
           >
             {edicao ? (
               <CelulaEditavel
