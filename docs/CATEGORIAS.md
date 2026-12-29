@@ -1,6 +1,7 @@
 # Categorias dinâmicas e atributos de produto
 
 Entrada para quem vai fazer a tela de Produtos (uma tabela por categoria, colunas próprias, botão de adicionar categoria).
+Proposta de novas características: [CARACTERISTICAS.md](CARACTERISTICAS.md).
 Contrato em `packages/shared/src/categorias.ts` (+ `produtoInputSchema`/`produtoSchema` em `schemas.ts`).
 
 ## Modelo de dados (migration `007_categorias_dinamicas.sql`)
