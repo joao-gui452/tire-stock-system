@@ -46,7 +46,7 @@ export default function CriarSenhaPage() {
 
   return (
     <main className="grid min-h-dvh place-items-center p-4">
-      <form onSubmit={handleSubmit(criar)} noValidate className="w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 shadow-sm">
+      <form method="post" onSubmit={handleSubmit(criar)} noValidate className="w-full max-w-sm space-y-4 rounded-3xl bg-white p-6 shadow-sm">
         <div className="space-y-1 text-center">
           <h1 className="text-2xl font-extrabold text-marca">Crie sua senha</h1>
           <p className="text-sm text-neutral-600">A senha que você recebeu só serve para entrar pela primeira vez. Escolha a sua, que só você vai saber.</p>

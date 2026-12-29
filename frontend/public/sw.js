@@ -1,6 +1,7 @@
 // Service worker mínimo: cacheia só o "casco" estático do app para abrir rápido/offline-leve.
 // Chamadas à API NUNCA são cacheadas (estoque precisa ser sempre o valor real).
-const CACHE = "borracharia-v2";
+// Mude o número quando a tela de login guardada no aparelho precisar ser trocada.
+const CACHE = "borracharia-v3";
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/login"])));

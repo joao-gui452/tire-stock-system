@@ -36,6 +36,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: scriptInicialTema() }} />
       </head>
       <body>
+        <noscript>
+          <p className="bg-amber-100 p-4 text-center text-sm font-medium text-amber-800">Este sistema precisa do JavaScript. Ative-o nas configurações do navegador e recarregue a página.</p>
+        </noscript>
         <Providers>{children}</Providers>
       </body>
     </html>
