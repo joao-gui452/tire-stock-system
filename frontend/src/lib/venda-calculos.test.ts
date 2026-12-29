@@ -34,6 +34,10 @@ describe("resumirCarrinho", () => {
     expect(resumirCarrinho([{ quantidade: 1, precoUnitario: NaN, custo: null }, { quantidade: NaN, precoUnitario: 50, custo: 20 }]))
       .toEqual({ total: 0, lucro: 0, itensSemCusto: 1 });
   });
+  it("item à espera do preço não aparece como prejuízo", () => {
+    expect(resumirCarrinho([{ quantidade: 1, precoUnitario: NaN, custo: 200 }, { quantidade: 1, precoUnitario: 50, custo: 20 }]))
+      .toEqual({ total: 50, lucro: 30, itensSemCusto: 0 });
+  });
   it("acompanha o formulário mesmo quando a lista mantém a mesma referência", () => {
     const { watch, setValue, reset } = createFormControl({ defaultValues: { itens: [{ quantidade: 1, precoUnitario: 320, custo: 200 }] } });
     reset(); // sem a tela montada, `watch` só devolve os valores iniciais até o primeiro reset

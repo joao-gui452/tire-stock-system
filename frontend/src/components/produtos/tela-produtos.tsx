@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "@/components/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CircleCheck, Plus, Search } from "lucide-react";
+import { CircleCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { LOTE_PRODUTOS_MAX } from "@borracharia/shared";
 import { CategoriaFolha } from "@/components/categoria-folha";
@@ -11,9 +11,10 @@ import { AbasProdutos } from "@/components/produtos/abas";
 import { BarraPendencias } from "@/components/produtos/barra-pendencias";
 import { CartaoProduto } from "@/components/produtos/cartao";
 import { COLUNA_FALTAS, montarColunas } from "@/components/produtos/colunas";
+import { BuscaProdutos, filtroRapido } from "@/components/produtos/filtros-topo";
 import { FolhaCompletar, type Completando } from "@/components/produtos/folha-completar";
 import { TabelaPlanilha } from "@/components/tabela-planilha";
-import { Carregando, Input, useSurgir } from "@/components/ui";
+import { Carregando, useSurgir } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
 import { useProdutos } from "@/hooks/use-produtos";
 import { hrefCompletar, produtosIncompletos } from "@/lib/cadastros-incompletos";
@@ -27,10 +28,6 @@ import { useAuthStore } from "@/store/auth-store";
 import { usePendencias } from "@/store/pendencias-store";
 
 const BOTAO_NOVO = "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-marca px-4 text-sm font-semibold text-white outline-none active:bg-marca-escuro focus-visible:ring-2 focus-visible:ring-marca focus-visible:ring-offset-2 focus-visible:ring-offset-fundo";
-const filtroRapido = (ativo: boolean) => cn(
-  "inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-marca",
-  ativo ? "border-marca bg-marca-claro text-marca-escuro" : "border-neutral-300 bg-white text-neutral-700 hover:bg-neutral-50",
-);
 
 /**
  * Lista de produtos e, com `incompletos`, a de cadastros incompletos: a mesma tela com outro recorte, então a
@@ -99,10 +96,7 @@ export function TelaProdutos({ incompletos = false }: { incompletos?: boolean })
           {incompletos ? "Cadastros incompletos" : "Produtos"} {carregou ? <span className="text-base font-normal tabular-nums text-neutral-500">{recorte.length}</span> : null}
         </h1>
         {ehDono && !incompletos ? <Link href={hrefNovo} className={cn(BOTAO_NOVO, "md:order-last")}><Plus aria-hidden className="size-4" /> Novo produto</Link> : null}
-        <div className="relative w-full md:mr-auto md:w-auto md:min-w-52 md:max-w-md md:flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-neutral-500" />
-          <Input className="min-h-11 pl-9" type="search" aria-label="Buscar por nome ou código" placeholder="Nome ou código" value={q} onChange={(e) => { setQ(e.target.value); trocarParametros({ q: e.target.value.trim() || null }); }} />
-        </div>
+        <BuscaProdutos valor={q} onMudar={(v) => { setQ(v); trocarParametros({ q: v.trim() || null }); }} />
         <div role="group" aria-label="Filtros rápidos" className="flex w-full gap-2 md:w-auto">
           <button type="button" aria-pressed={abaixoMinimo} onClick={() => trocarParametros({ abaixoMinimo: abaixoMinimo ? null : "1" })} className={filtroRapido(abaixoMinimo)}>
             Abaixo do mínimo {carregou ? <span className="font-normal tabular-nums">{totalBaixo}</span> : null}
