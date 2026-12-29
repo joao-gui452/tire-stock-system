@@ -73,7 +73,7 @@ export function CatalogoVenda({ produtos, categorias }: { produtos: readonly Pro
   return (
     <>
       <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <Botao variante="fantasma" className="-ml-2 min-h-11 px-3" onClick={() => router.back()} aria-label="Voltar"><ArrowLeft aria-hidden className="size-5" /></Botao>
+        <Botao variante="fantasma" className="-ml-2 min-h-11 px-3" onClick={() => router.push("/vendas")} aria-label="Voltar"><ArrowLeft aria-hidden className="size-5" /></Botao>
         <h1 className="-ml-2 mr-auto text-xl font-bold md:mr-1">Nova venda</h1>
         <button type="button" aria-pressed={!comZerados} onClick={() => trocarParametros({ zerados: comZerados ? null : "1" })} className={`${filtroRapido(!comZerados)} md:order-last`}>{comZerados ? null : <Check aria-hidden className="size-4" />}Só com estoque</button>
         <BuscaProdutos valor={q} onMudar={mudarBusca} onTeclar={aoTeclarBusca} />
