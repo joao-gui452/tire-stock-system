@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Check } from "lucide-react";
 import type { Categoria, Produto } from "@borracharia/shared";
 import type { Coluna } from "@/components/tabela-planilha";

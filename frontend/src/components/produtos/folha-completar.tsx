@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ChevronRight } from "lucide-react";
 import type { Categoria } from "@borracharia/shared";
 import { Botao, Campo, Folha, Input, Select } from "@/components/ui";
