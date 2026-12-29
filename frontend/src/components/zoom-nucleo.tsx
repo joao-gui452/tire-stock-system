@@ -1,13 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { CURVA, DURACAO, movimentoReduzido } from "@/lib/movimento";
 import { registrarCamada, travarScroll } from "@/lib/camadas-modais";
 import { caixaDe, transformRecolhido, type Caixa } from "@/lib/zoom-geometria";
 
 type Fase = "inicio" | "aberto" | "fechando";
-
-export const DUR_ABRIR_MS = 620;
-export const DUR_FECHAR_MS = 420;
 
 /**
  * Núcleo da animação zoom (FLIP) compartilhado por PopupZoom e Folha: mede a caixa final, nasce do
@@ -39,7 +37,7 @@ export function useZoom({ origem, medir, onFechado, aoPedirFechar, painelRef }: 
   onFechadoRef.current = onFechado;
 
   useLayoutEffect(() => {
-    reduzido.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    reduzido.current = movimentoReduzido();
     setAlvo(medirRef.current());
     const aoRedimensionar = () => setAlvo(medirRef.current());
     window.addEventListener("resize", aoRedimensionar);
@@ -63,7 +61,7 @@ export function useZoom({ origem, medir, onFechado, aoPedirFechar, painelRef }: 
     if (atual) setAlvo(atual);
     if (reduzido.current) { onFechadoRef.current(); return; }
     setFase("fechando");
-    timer.current = setTimeout(() => onFechadoRef.current(), DUR_FECHAR_MS + 40);
+    timer.current = setTimeout(() => onFechadoRef.current(), DURACAO["zoom-fechar"] + 40);
   }, []);
 
   useEffect(() => {
@@ -90,8 +88,8 @@ export function useZoom({ origem, medir, onFechado, aoPedirFechar, painelRef }: 
 
   const aberto = fase === "aberto";
   const anima = !reduzido.current;
-  const dur = fase === "fechando" ? DUR_FECHAR_MS : DUR_ABRIR_MS;
-  const curva = fase === "fechando" ? "cubic-bezier(0.4, 0, 0.2, 1)" : "cubic-bezier(0.32, 0.72, 0, 1)";
+  const dur = fase === "fechando" ? DURACAO["zoom-fechar"] : DURACAO["zoom-abrir"];
+  const curva = fase === "fechando" ? CURVA.padrao : CURVA.suave;
   const recolhido = alvo ? transformRecolhido(de, alvo) : "none";
   return { alvo, aberto, anima, dur, curva, recolhido, fechar };
 }
