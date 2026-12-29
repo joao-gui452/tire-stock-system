@@ -5,7 +5,7 @@ import type { Coluna } from "@/components/tabela-planilha";
 import { Selo } from "@/components/ui";
 import { campoDaColuna, situacaoDaCelula } from "@/lib/edicao-produtos";
 import { faltasRestantes, type LinhaProduto } from "@/lib/linhas-produto";
-import { colunasDasCategorias } from "@/lib/produtos-tabela";
+import { colunasDaAba } from "@/lib/produtos-tabela";
 import { cn } from "@/lib/utils";
 
 export const COLUNA_FALTAS = "faltas";
@@ -66,7 +66,7 @@ export function montarColunas({ categorias, porId, ehDono, incompletos, href }: 
   const custo = editavel({ chave: "custo", rotulo: "Custo", tipo: "moeda", valor: (p) => p.custo });
   const margem: Coluna<LinhaProduto> = { chave: "margem", rotulo: "Margem", tipo: "percentual", valor: (p) => p.margem };
 
-  const proprias: Array<Coluna<LinhaProduto>> = categorias ? colunasDasCategorias(categorias) : [{ chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (p) => p.categoria }];
+  const proprias: Array<Coluna<LinhaProduto>> = colunasDaAba(categorias);
   const medida = proprias.filter((c) => c.chave === "medida");
   const resto = proprias.filter((c) => c.chave !== "medida").map((c) => (c.chave.startsWith("attr:") ? editavel(c) : c));
 

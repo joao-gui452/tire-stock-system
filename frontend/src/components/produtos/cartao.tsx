@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { Categoria } from "@borracharia/shared";
+import type { Categoria, Produto } from "@borracharia/shared";
 import { SeloEstoque } from "@/components/produtos/colunas";
 import { campoDaColuna, situacaoDaCelula } from "@/lib/edicao-produtos";
 import { faltasRestantes, listarFaltas, type LinhaProduto } from "@/lib/linhas-produto";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 const DA_MEDIDA = new Set(["largura", "perfil", "aro"]);
 
 /** Medida do pneu ou os atributos da categoria, em uma linha ("175/70 R13", "60 A, Moura"). */
-function resumo(p: LinhaProduto, categoria: Categoria | undefined): string {
+export function resumoDoProduto(p: Produto, categoria: Categoria | undefined): string {
   const atributos = atributosParaExibir(categoria?.atributos ?? [], p.atributos).filter((a) => !p.medida || !DA_MEDIDA.has(a.chave));
   return [p.medida, ...atributos.map((a) => a.texto)].filter(Boolean).join(", ") || p.categoria;
 }
@@ -26,7 +26,7 @@ export function CartaoProduto({ p, categoria, href, aoCompletar }: { p: LinhaPro
     <>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 font-medium leading-snug text-neutral-900">{p.nome}</span>
-        <span className="mt-0.5 line-clamp-2 text-sm text-neutral-500">{resumo(p, categoria)}{!p.pendente && faltas.length > 0 ? `. Falta ${listarFaltas(faltas)}` : ""}</span>
+        <span className="mt-0.5 line-clamp-2 text-sm text-neutral-500">{resumoDoProduto(p, categoria)}{!p.pendente && faltas.length > 0 ? `. Falta ${listarFaltas(faltas)}` : ""}</span>
         {p.pendente
           ? <span className="mt-1 block text-sm font-medium text-amber-800">{faltas.length > 0 ? `Alterado. Ainda falta ${listarFaltas(faltas)}` : "Alterado, falta salvar"}</span>
           : null}

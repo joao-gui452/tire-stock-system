@@ -6,18 +6,28 @@ import type { ColunaDados } from "./tabela-planilha";
 
 const semAcento = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
-/** Busca por nome ou código (sem diferenciar caixa/acento) e "abaixo do mínimo" (mesma regra da API). */
-export function filtrarProdutos<T extends Produto>(produtos: readonly T[], f: { q: string; abaixoMinimo: boolean }): T[] {
-  const termo = semAcento(f.q.trim());
-  return produtos.filter((p) =>
-    (!f.abaixoMinimo || p.saldo <= p.estoqueMinimo) &&
-    (termo === "" || semAcento(p.nome).includes(termo) || semAcento(p.codigo ?? "").includes(termo)));
+/** Onde a busca procura: nome, código e medida, esta também só com os números ("1757013" acha "175/70 R13"). */
+const textoDeBusca = (p: Produto): string => semAcento([p.nome, p.codigo, p.medida, p.medida?.replace(/\D/g, "")].filter(Boolean).join(" "));
+
+/** Busca (todas as palavras, em qualquer ordem, sem diferenciar caixa/acento) e "abaixo do mínimo" (mesma regra da API). */
+export function filtrarProdutos<T extends Produto>(produtos: readonly T[], f: { q: string; abaixoMinimo?: boolean }): T[] {
+  const palavras = semAcento(f.q).split(/\s+/).filter(Boolean);
+  return produtos.filter((p) => {
+    if (f.abaixoMinimo && p.saldo > p.estoqueMinimo) return false;
+    if (palavras.length === 0) return true;
+    const texto = textoDeBusca(p);
+    return palavras.every((t) => texto.includes(t));
+  });
 }
 
 /** Chave da coluna de um atributo (o prefixo evita bater com as colunas fixas). */
 export const chaveAtributo = (chave: string): string => `attr:${chave}`;
 
 export type ColunaProduto = ColunaDados<Produto> & { sufixo?: string; alinhamento?: "direita" };
+
+/** Colunas do meio da tabela: as próprias da aba ou, em "Todos" (nulo), só a categoria. */
+export const colunasDaAba = (categorias: readonly Categoria[] | null): ColunaProduto[] =>
+  (categorias ? colunasDasCategorias(categorias) : [{ chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (p) => p.categoria }]);
 
 /**
  * Colunas próprias das categorias de uma aba: Medida (quando há largura e aro), Tipo (quando a aba junta
