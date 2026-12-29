@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Categoria, type CategoriaAtributo, type Produto, type ProdutoInput, type ProdutoPatch } from "@borracharia/shared";
 import { toast } from "sonner";
 import { z } from "zod";
-import { Botao, Campo, Input, Select, Textarea } from "@/components/ui";
+import { Botao, Campo, Carregando, Input, Select, Textarea } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
 import { camposDaCategoria, errosDosAtributos, montarAtributos, montarPatch, mudouAtributos, type CamposAtributos } from "@/lib/produto-atributos";
 
@@ -37,7 +37,7 @@ type Props =
 export function ProdutoForm(props: Props) {
   const { data: categorias, isError } = useCategorias();
   if (categorias) return <Formulario {...props} categorias={categorias} />;
-  return isError ? <p className="text-red-600">Não foi possível carregar as categorias.</p> : <p className="text-neutral-500">Carregando…</p>;
+  return isError ? <p className="text-red-600">Não foi possível carregar as categorias.</p> : <Carregando />;
 }
 
 function valoresIniciais(props: Props, categorias: readonly Categoria[]): Valores {

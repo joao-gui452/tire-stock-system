@@ -1,32 +1,36 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { AlertTriangle, BarChart3, ChevronRight, ClipboardList, PackageX, ShoppingBasket } from "lucide-react";
 import { useComprar, useResumo } from "@/hooks/use-analises";
 import { useIncompletos } from "@/hooks/use-incompletos";
 import { useProdutos } from "@/hooks/use-produtos";
-import { Cartao, Selo } from "@/components/ui";
+import { Carregando, Cartao, Selo, useSurgir } from "@/components/ui";
 import { ResumoDoDia } from "@/components/resumo-do-dia";
-import { formatarMoeda, formatarPercentual } from "@/lib/utils";
+import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
 /** Cartão inteiro clicável. */
 function CartaoLink({ href, children }: { href: string; children: ReactNode }) {
   return (
     <Link href={href} className="block rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-marca">
-      <Cartao className="h-full transition active:bg-neutral-50 md:hover:border-marca">{children}</Cartao>
+      <Cartao className="toque h-full active:bg-neutral-100 md:hover:border-marca">{children}</Cartao>
     </Link>
   );
 }
 
 /** Some quando não falta nada. Só o dono completa cadastro, então só ele vê. */
 function CartaoIncompletos() {
-  const total = useIncompletos().incompletos?.length ?? 0;
+  const { incompletos, isLoading } = useIncompletos();
+  const surgir = useSurgir(isLoading);
+  const total = incompletos?.length ?? 0;
+  // O lugar fica reservado: sem isto o cartão empurraria o resto da tela ao chegar.
+  if (isLoading) return <Cartao className="h-[8.125rem] sm:h-[6.875rem]">{null}</Cartao>;
   if (total === 0) return null;
   return (
     <CartaoLink href="/produtos/incompletos">
-      <div className="flex items-center justify-between gap-3">
+      <div className={cn("flex items-center justify-between gap-3", surgir)}>
         <div>
           <h2 className="flex items-center gap-1 text-sm text-neutral-500"><ClipboardList aria-hidden className="size-4 text-amber-600" /> Cadastros incompletos</h2>
           <p className="text-3xl font-extrabold">{total}</p>
@@ -89,12 +93,12 @@ export default function InicioPage() {
           <h2 className="font-bold">Itens acabando</h2>
           <Link href="/produtos?abaixoMinimo=1" className="text-sm font-medium text-marca">Ver todos</Link>
         </div>
-        {baixos.isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+        {baixos.isLoading ? <Carregando className="min-h-40" /> : null}
         {baixos.data?.length === 0 ? <p className="text-neutral-500">Nenhum item abaixo do mínimo.</p> : null}
         <ul className="divide-y">
           {baixos.data?.slice(0, 8).map((p) => (
             <li key={p.id}>
-              <Link href={`/produtos/${p.id}`} className="flex min-h-14 items-center justify-between gap-3">
+              <Link href={`/produtos/${p.id}`} className="toque -mx-2 flex min-h-14 items-center justify-between gap-3 rounded-lg px-2 active:bg-neutral-100">
                 <span className="font-medium">{p.nome}</span>
                 <Selo tom={p.saldo <= 0 ? "perigo" : "alerta"}>{p.saldo} / mín. {p.estoqueMinimo}</Selo>
               </Link>

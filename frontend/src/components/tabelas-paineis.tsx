@@ -36,7 +36,7 @@ export function TabelaDescontos({ linhas }: { linhas: readonly DescontoLinha[] }
       <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-neutral-200 bg-neutral-50 px-3 py-2" role="tablist" aria-label="Visão dos descontos">
         {abas.map((a) => (
           <button key={a.id} role="tab" aria-selected={aba === a.id} onClick={() => setAba(a.id)}
-            className={cn("min-h-10 shrink-0 rounded-xl border px-3 text-sm font-bold transition active:scale-[0.97]", aba === a.id ? "border-marca bg-marca text-white" : "border-neutral-300 bg-white text-neutral-800")}>
+            className={cn("min-h-10 shrink-0 rounded-xl border px-3 text-sm font-bold transition active:scale-[0.97] motion-reduce:active:scale-100", aba === a.id ? "border-marca bg-marca text-white" : "border-neutral-300 bg-white text-neutral-800")}>
             {a.rotulo}
           </button>
         ))}

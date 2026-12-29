@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import { Bot } from "lucide-react";
-import { Cartao, Selo } from "@/components/ui";
+import { Carregando, Cartao, Selo } from "@/components/ui";
 import { useAssistenteStatus, useResumoDiario } from "@/hooks/use-assistente";
 
 const TOM = { INFO: "neutro", ATENCAO: "alerta", CRITICO: "perigo" } as const;
@@ -20,7 +20,7 @@ export function ResumoDoDia() {
         <h2 className="flex items-center gap-1 font-bold"><Bot className="size-5 text-marca" /> Resumo do dia</h2>
         <Link href="/assistente" className="flex min-h-12 items-center text-sm font-medium text-marca">Abrir assistente</Link>
       </div>
-      {status.isLoading || (ligado && resumo.isLoading) ? <p className="text-neutral-500">Carregando…</p> : null}
+      {status.isLoading || (ligado && resumo.isLoading) ? <Carregando /> : null}
       {status.data && !ligado ? <p className="text-sm text-neutral-500">O assistente está desligado{status.data.motivo ? `: ${status.data.motivo}` : "."}</p> : null}
       {resumo.isError ? <p className="text-sm text-neutral-500">Não foi possível gerar o resumo agora.</p> : null}
       {resumo.data ? (

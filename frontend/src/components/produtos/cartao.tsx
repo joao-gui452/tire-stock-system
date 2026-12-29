@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Categoria } from "@borracharia/shared";
 import { SeloEstoque } from "@/components/produtos/colunas";
 import { campoDaColuna, situacaoDaCelula } from "@/lib/edicao-produtos";
@@ -21,7 +21,7 @@ export function CartaoProduto({ p, categoria, href, aoCompletar }: { p: LinhaPro
   const campoPreco = campoDaColuna("preco", undefined);
   const preco = campoPreco ? situacaoDaCelula(p, p.pendente, campoPreco) : null;
   const faltas = aoCompletar ? faltasRestantes(p) : [];
-  const classe = "flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left outline-none active:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca";
+  const classe = "toque flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left outline-none active:bg-neutral-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-marca";
   const conteudo = (
     <>
       <span className="min-w-0 flex-1">

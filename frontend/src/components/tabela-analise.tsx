@@ -59,7 +59,7 @@ export function TabelaAnalise({ produtos, metrica }: { produtos: readonly Margem
               aria-selected={ativo}
               onClick={() => setTipoId(tipo.id)}
               className={cn(
-                "flex min-w-[7.5rem] shrink-0 flex-col items-start rounded-xl border p-2 text-left transition active:scale-[0.97]",
+                "flex min-w-[7.5rem] shrink-0 flex-col items-start rounded-xl border p-2 text-left transition active:scale-[0.97] motion-reduce:active:scale-100",
                 ativo ? "border-marca bg-marca text-white shadow" : "border-neutral-300 bg-white text-neutral-800 active:bg-neutral-100",
               )}
             >

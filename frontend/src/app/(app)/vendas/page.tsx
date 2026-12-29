@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Plus } from "lucide-react";
 import { CampoData } from "@/components/campo-data";
-import { Botao, Campo, Cartao, Selo } from "@/components/ui";
+import { Botao, Campo, Carregando, Cartao, Selo, useSurgir } from "@/components/ui";
 import { useVendas } from "@/hooks/use-vendas";
-import { formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { dataLocalISO } from "@/lib/venda-calculos";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -18,6 +18,7 @@ export default function VendasPage() {
   const intervaloValido = de !== "" && ate !== "" && de <= ate;
 
   const { data, isLoading, isError } = useVendas(intervaloValido ? { de, ate } : {});
+  const surgir = useSurgir(isLoading);
 
   // Canceladas aparecem na lista, mas não entram nos totais.
   const totais = useMemo(() => {
@@ -48,15 +49,15 @@ export default function VendasPage() {
         {ehDono ? <Cartao className="p-3"><p className="text-xs text-neutral-500">Lucro</p><p className="text-lg font-extrabold text-emerald-700">{formatarMoeda(totais.lucro)}</p></Cartao> : null}
       </div>
 
-      {isLoading ? <p className="text-neutral-500">Carregando…</p> : null}
+      {isLoading ? <Carregando linhas={5} /> : null}
       {isError ? <p className="text-red-600">Não foi possível carregar as vendas.</p> : null}
       {data?.length === 0 ? <p className="py-8 text-center text-neutral-500">Nenhuma venda no período.</p> : null}
 
-      <ul className="grid gap-2 md:grid-cols-2">
+      <ul className={cn("grid gap-2 md:grid-cols-2", surgir)}>
         {data?.map((v) => (
           <li key={v.id}>
             <Link href={`/vendas/${v.id}`}>
-              <Cartao className="flex min-h-20 items-center justify-between gap-3 active:bg-neutral-50">
+              <Cartao className="flex min-h-20 items-center justify-between gap-3 toque active:bg-neutral-100">
                 <div className="min-w-0">
                   <p className="font-semibold">Venda #{v.numero}{v.clienteNome ? ` · ${v.clienteNome}` : ""}</p>
                   <p className="text-xs text-neutral-500">{formatarDataHora(v.criadoEm)} · {v.qtdItens} item(ns){v.usuarioNome ? ` · ${v.usuarioNome}` : ""}</p>

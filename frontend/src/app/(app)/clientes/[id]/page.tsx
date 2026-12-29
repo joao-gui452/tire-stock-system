@@ -1,14 +1,14 @@
 "use client";
 
 import { use, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { desativarClienteSchema, type DesativarCliente } from "@borracharia/shared";
-import { Botao, Campo, Cartao, Folha, Selo, Textarea } from "@/components/ui";
+import { Botao, Campo, Carregando, Cartao, Folha, Selo, Textarea } from "@/components/ui";
 import { ClienteForm } from "@/components/cliente-form";
 import { useAtualizarCliente, useCliente, useDesativarCliente } from "@/hooks/use-clientes";
 import { mensagemDeErro } from "@/lib/api-client";
@@ -29,7 +29,7 @@ export default function ClientePage({ params }: { params: Promise<{ id: string }
     defaultValues: { motivo: "" },
   });
 
-  if (isLoading) return <p className="text-neutral-500">Carregando…</p>;
+  if (isLoading) return <Carregando linhas={4} />;
   if (isError || !c) return <p className="text-red-600">Cliente não encontrado.</p>;
 
   async function confirmarDesativacao(dados: DesativarCliente) {
@@ -86,7 +86,7 @@ export default function ClientePage({ params }: { params: Promise<{ id: string }
           {c.compras.map((v) => (
             <li key={v.id}>
               <Link href={`/vendas/${v.id}`}>
-                <Cartao className="flex items-center justify-between gap-3 p-3 active:bg-neutral-50">
+                <Cartao className="flex items-center justify-between gap-3 p-3 toque active:bg-neutral-100">
                   <div className="min-w-0">
                     <p className="font-semibold">Venda #{v.numero}</p>
                     <p className="text-xs text-neutral-500">{formatarDataHora(v.criadoEm)} · {v.qtdItens} item(ns)</p>

@@ -1,14 +1,14 @@
 "use client";
 
 import { use, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { cancelarVendaSchema, type CancelarVenda } from "@borracharia/shared";
-import { Botao, Campo, Cartao, Folha, Selo, Textarea } from "@/components/ui";
+import { Botao, Campo, Carregando, Cartao, Folha, Selo, Textarea } from "@/components/ui";
 import { useCancelarVenda, useVenda } from "@/hooks/use-vendas";
 import { mensagemDeErro } from "@/lib/api-client";
 import { formatarDataHora, formatarMoeda } from "@/lib/utils";
@@ -27,7 +27,7 @@ export default function VendaPage({ params }: { params: Promise<{ id: string }> 
     defaultValues: { motivo: "" },
   });
 
-  if (isLoading) return <p className="text-neutral-500">Carregando…</p>;
+  if (isLoading) return <Carregando linhas={4} />;
   if (isError || !venda) return <p className="text-red-600">Venda não encontrada.</p>;
 
   async function confirmarCancelamento(dados: CancelarVenda) {
