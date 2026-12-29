@@ -15,14 +15,72 @@ input, select, textarea { font-size: 16px; }
   .pb-seguro { padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem); }
 }
 
+/* Durações e curvas vêm de src/lib/movimento.ts. */
+
 /* Menu "Mais" do celular: nasce do botão Mais (canto inferior direito), no mesmo estilo zoom dos popups. */
 @keyframes zoom-menu {
   from { opacity: 0; transform: scale(0.6); }
-  to { opacity: 1; transform: scale(1); }
+}
+@keyframes surgir {
+  from { opacity: 0; }
+}
+@keyframes sumir {
+  to { opacity: 0; }
+}
+@keyframes zoom-menu-fecha {
+  to { opacity: 0; transform: scale(0.6); }
 }
 @layer utilities {
-  .zoom-menu { transform-origin: bottom right; animation: zoom-menu 320ms cubic-bezier(0.32, 0.72, 0, 1); }
+  /* Retorno ao toque: acende na hora e apaga suave. */
+  .toque { transition: background-color var(--dur-toque) ease-out, border-color var(--dur-toque) ease-out, color var(--dur-toque) ease-out; -webkit-tap-highlight-color: transparent; }
+  .toque:active { transition-duration: 0ms; }
+  .surgir { animation: surgir var(--dur-rapida) ease-out; }
+  .surgir-depois { animation: surgir var(--dur-rapida) ease-out 150ms both; }
+  .zoom-menu-fecha { transform-origin: bottom right; animation: zoom-menu-fecha var(--dur-rapida) var(--curva-padrao) both; }
+  .zoom-menu { transform-origin: bottom right; animation: zoom-menu var(--dur-menu) var(--curva-suave); }
 }
+
+/* ─── Troca de tela (src/lib/transicao-tela.ts) ───
+   O navegador anima fotos: a da tela que sai e a da que entra. A página em si não recebe transform, então nada
+   `fixed` ou `sticky` se solta. Fora daqui (menus, avisos) a página continua viva por baixo. */
+html[data-transicao] { view-transition-name: none; }
+/* Avisos e barras presas embaixo são fotografados à parte: ficam no lugar enquanto o conteúdo desliza. */
+html[data-transicao] [data-avisos] { view-transition-name: avisos; }
+@layer utilities {
+  html[data-transicao] .barra-fixa { view-transition-name: barra-fixa; }
+}
+/* A camada das fotos não pode segurar toques nos menus. */
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation: none; }
+::view-transition-group(tela-saindo) { clip-path: var(--recorte-saindo); }
+::view-transition-group(tela-entrando) { clip-path: var(--recorte-entrando); }
+::view-transition-group(barra-fixa) { z-index: 1; }
+::view-transition-group(camada-saindo) { z-index: 2; }
+::view-transition-group(avisos) { z-index: 3; }
+::view-transition-old(camada-saindo),
+::view-transition-old(barra-fixa) { animation: sumir var(--dur-toque) ease-out both; }
+::view-transition-new(barra-fixa) { animation: surgir var(--dur-toque) ease-out both; }
+::view-transition-old(avisos) { display: none; }
+::view-transition-new(avisos) { animation: none; }
+
+/* Andar e aparecer têm tempos separados: a antiga some primeiro, e os dois textos quase não se cruzam. */
+@keyframes tela-sai { to { transform: translateX(var(--sai)); } }
+@keyframes tela-entra { from { transform: translateX(var(--entra)); } }
+html[data-transicao="avancar"] { --entra: min(32vw, 10rem); --sai: max(-14vw, -4rem); }
+html[data-transicao="voltar"] { --entra: max(-14vw, -4rem); --sai: min(32vw, 10rem); }
+html[data-transicao="trocar"] { --entra: 0; --sai: 0; }
+::view-transition-old(tela-saindo) {
+  animation: tela-sai var(--dur-tela) var(--curva-tela) both, sumir calc(var(--dur-tela) * 0.3) linear both;
+}
+::view-transition-new(tela-entrando) {
+  animation: tela-entra var(--dur-tela) var(--curva-tela) both, surgir calc(var(--dur-tela) * 0.35) linear calc(var(--dur-tela) * 0.2) both;
+}
+
+/* Movimento reduzido: nada anda nem cresce, só um fade curto. */
 @media (prefers-reduced-motion: reduce) {
-  .zoom-menu { animation: none; }
+  html[data-transicao] { --entra: 0; --sai: 0; }
+  .zoom-menu { animation: surgir var(--dur-toque) ease-out; }
+  .zoom-menu-fecha { animation: sumir var(--dur-toque) ease-out both; }
+  ::view-transition-old(tela-saindo) { animation: sumir var(--dur-toque) ease-out both; }
+  ::view-transition-new(tela-entrando) { animation: surgir var(--dur-toque) ease-out both; }
 }

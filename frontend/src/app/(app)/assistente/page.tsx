@@ -118,7 +118,7 @@ export default function AssistentePage() {
       {/* Compositor fixo acima da navegação do celular */}
       <form
         onSubmit={(e) => { e.preventDefault(); void mandar(texto); }}
-        className="fixed inset-x-0 bottom-[var(--nav-h,4.25rem)] z-30 border-t border-neutral-200 bg-white p-2 md:bottom-0 md:left-60"
+        className="barra-fixa fixed inset-x-0 bottom-[var(--nav-h,4.25rem)] z-30 border-t border-neutral-200 bg-white p-2 md:bottom-0 md:left-60"
       >
         {imagem ? (
           <div className="mb-2 flex items-center gap-2">

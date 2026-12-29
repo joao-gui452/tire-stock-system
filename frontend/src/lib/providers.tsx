@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { useAuthStore } from "@/store/auth-store";
+import { acompanharHistorico } from "./historico-telas";
 import { iniciarTema, useTemaStore } from "@/store/tema-store";
 import { renovarSessao } from "./api-client";
 
@@ -13,6 +14,8 @@ export function Providers({ children }: { children: ReactNode }) {
   const escuro = useTemaStore((s) => s.escuro);
 
   useEffect(() => iniciarTema(), []);
+  // Aqui, e não na área logada: precisa ouvir o voltar do navegador antes do Next, que se registra logo depois.
+  useEffect(acompanharHistorico, []);
 
   useEffect(() => {
     void renovarSessao(); // recupera a sessão pelo cookie de refresh ao abrir o app
@@ -29,7 +32,11 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       {children}
-      <Toaster position="top-center" theme={escuro ? "dark" : "light"} richColors closeButton />
+      {/* A caixa existe sempre (o Toaster só cria a dele quando há aviso): na troca de tela ela é fotografada à parte,
+          e um aviso que nasce no meio da animação já aparece por cima. */}
+      <div data-avisos className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-px [&_li]:pointer-events-auto">
+        <Toaster position="top-center" theme={escuro ? "dark" : "light"} richColors closeButton />
+      </div>
     </QueryClientProvider>
   );
 }
