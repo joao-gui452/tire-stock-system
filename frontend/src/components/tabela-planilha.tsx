@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { ArrowDown, ArrowUp, ListFilter, X } from "lucide-react";
 import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import {
@@ -26,6 +26,8 @@ export interface Coluna<T> extends ColunaDados<T> {
   total?: (visiveis: readonly T[]) => ReactNode;
   /** Texto longo (nome, motivo): a coluna fica larga e quebra em até duas linhas em vez de empurrar as outras. */
   longa?: boolean;
+  /** Fica sempre à vista na borda direita (ex.: botões da linha), mesmo com rolagem lateral. */
+  fixaNoFim?: boolean;
   /** Célula que se preenche na própria tabela; null = esta linha não é editável aqui. Exige `aoEditar` na tabela. */
   edicao?: (linha: T) => EdicaoCelula | null;
 }
@@ -43,11 +45,13 @@ export interface TabelaPlanilhaProps<T> {
   /** Como chamar os itens em "X de Y …" e no total (padrão: item/itens). */
   itens?: { singular: string; plural: string };
   /** Mensagem quando nenhuma linha passa pelos filtros. */
-  vazio?: string;
+  vazio?: ReactNode;
   /** Nota fixa embaixo da tabela. */
   rodape?: ReactNode;
   /** Toque em qualquer ponto da linha. É um atalho: ofereça também um link/botão numa célula para o teclado. */
   aoTocarLinha?: (linha: T) => void;
+  /** Faz a linha inteira receber o foco: as setas andam entre as linhas e as outras teclas chegam aqui. */
+  aoTeclarLinha?: (linha: T, e: KeyboardEvent) => void;
   /** Guarda o texto digitado numa célula com `edicao` e devolve o erro (null = válido). */
   aoEditar?: (linha: T, chaveColuna: string, texto: string) => string | null;
   /** No celular, cada linha vira este cartão, que cuida do próprio toque. Recebe a lista visível, na ordem da tela. */
@@ -57,6 +61,9 @@ export interface TabelaPlanilhaProps<T> {
 const CELULA = "border-b border-neutral-200 px-3";
 /** Primeira coluna presa na rolagem lateral; a linha divisória só aparece quando há algo escondido atrás dela. */
 const PRESA = "sticky left-0 z-[1] group-data-[rolada=true]/tabela:shadow-[1px_0_0_rgb(var(--cor-neutral-200))]";
+const FIXA_NO_FIM = "sticky right-0 z-[1]";
+/** Foco da linha, desenhado em cada célula: um contorno na linha ficaria atrás das colunas presas. */
+const FOCO_LINHA = "group-focus-visible/linha:shadow-[inset_0_2px_0_rgb(var(--cor-marca)),inset_0_-2px_0_rgb(var(--cor-marca))]";
 const LONGA = "min-w-[9.5rem] max-w-[9.5rem] whitespace-normal leading-[1.15rem] sm:min-w-[15rem] sm:max-w-[26rem]";
 const ITENS_PADRAO = { singular: "item", plural: "itens" };
 
@@ -82,6 +89,8 @@ interface Acoes<T> {
   cancelar: (linha: T, coluna: string, textoAntes: string) => void;
   mover: (linha: T, coluna: string, passo: Passo) => void;
   tocar: (linha: T) => void;
+  focarLinha: (linha: T) => void;
+  teclarLinha: (linha: T, e: KeyboardEvent<HTMLTableRowElement>) => void;
 }
 
 /**
@@ -90,11 +99,12 @@ interface Acoes<T> {
  * painel. No celular, com `cartao`, vira uma lista com os mesmos filtros e a mesma ordenação.
  */
 export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
-  const { linhas, colunas, chaveLinha, ordemInicial, filtrosIniciais = FILTROS_VAZIOS, aoMudarFiltros, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape, aoTocarLinha, aoEditar, cartao } = props;
+  const { linhas, colunas, chaveLinha, ordemInicial, filtrosIniciais = FILTROS_VAZIOS, aoMudarFiltros, itens = ITENS_PADRAO, vazio = "Nada com esses filtros.", rodape, aoTocarLinha, aoTeclarLinha, aoEditar, cartao } = props;
   const [filtros, setFiltros] = useState<Filtros>(filtrosIniciais);
   const [ordem, setOrdem] = useState<{ chave: string; dir: Direcao } | null>(ordemInicial ?? null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [ativa, setAtiva] = useState<Ativa | null>(null);
+  const [linhaFocada, setLinhaFocada] = useState<string | null>(null);
   const fechar = useCallback(() => setAberto(null), []);
   const rolagem = useRef<HTMLDivElement>(null);
   const emCartoes = useTelaPequena() && cartao !== undefined;
@@ -123,8 +133,8 @@ export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
   };
 
   // ─── Edição ───
-  const atual = useRef({ visiveis, colunas, chaveLinha, aoEditar, aoTocarLinha });
-  atual.current = { visiveis, colunas, chaveLinha, aoEditar, aoTocarLinha };
+  const atual = useRef({ visiveis, colunas, chaveLinha, aoEditar, aoTocarLinha, aoTeclarLinha });
+  atual.current = { visiveis, colunas, chaveLinha, aoEditar, aoTocarLinha, aoTeclarLinha };
   /** Só mexe no foco quando a mudança veio do teclado (ou do fim de uma edição), nunca ao redesenhar. */
   const levarFoco = useRef(false);
 
@@ -152,6 +162,14 @@ export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
       cancelar: (l, coluna, textoAntes) => { atual.current.aoEditar?.(l, coluna, textoAntes); parar(posicao(l, coluna)); },
       mover: (l, coluna, passo) => { ir(posicao(l, coluna), passo, false); },
       tocar: (l) => atual.current.aoTocarLinha?.(l),
+      focarLinha: (l) => setLinhaFocada(atual.current.chaveLinha(l)),
+      teclarLinha: (l, e) => {
+        if (e.target !== e.currentTarget || e.ctrlKey || e.metaKey || e.altKey) return; // tecla de um botão da linha
+        const vizinha = e.key === "ArrowDown" ? e.currentTarget.nextElementSibling : e.key === "ArrowUp" ? e.currentTarget.previousElementSibling : undefined;
+        if (vizinha === undefined) return atual.current.aoTeclarLinha?.(l, e);
+        e.preventDefault();
+        if (vizinha instanceof HTMLElement) vizinha.focus();
+      },
     };
   }, []);
 
@@ -176,6 +194,12 @@ export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
     for (const l of visiveis) for (const c of colunas) if (c.edicao?.(l)) return { linha: chaveLinha(l), coluna: c.chave };
     return null;
   }, [ativaVisivel, aoEditar, visiveis, colunas, chaveLinha]);
+
+  // Como nas células: uma linha só no Tab, a última em foco ou a primeira.
+  const primeira = visiveis[0];
+  const linhaNoTab = !aoTeclarLinha ? null
+    : linhaFocada !== null && visiveis.some((l) => chaveLinha(l) === linhaFocada) ? linhaFocada
+    : primeira !== undefined ? chaveLinha(primeira) : null;
 
   const filtradas = colunas.filter((c) => colunaFiltrada(filtros, c));
 
@@ -251,6 +275,7 @@ export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
                   acoes={acoes}
                   tocavel={aoTocarLinha !== undefined}
                   editavel={aoEditar !== undefined}
+                  noTab={aoTeclarLinha ? linhaNoTab === chave : null}
                 />
               );
             })}
@@ -285,12 +310,19 @@ interface PropsLinha<T> {
   acoes: Acoes<T>;
   tocavel: boolean;
   editavel: boolean;
+  /** A linha recebe foco: true = é a parada do Tab, false = só pelas setas, null = não recebe. */
+  noTab: boolean | null;
 }
 
-function LinhaSemMemo<T>({ linha, colunas, ativa, parada, acoes, tocavel, editavel }: PropsLinha<T>) {
+function LinhaSemMemo<T>({ linha, colunas, ativa, parada, acoes, tocavel, editavel, noTab }: PropsLinha<T>) {
   return (
     <tr
-      className={cn("group/linha", tocavel && "cursor-pointer")}
+      className={cn("group/linha", tocavel && "cursor-pointer", noTab !== null && "outline-none")}
+      {...(noTab === null ? {} : {
+        tabIndex: noTab ? 0 : -1,
+        onFocus: () => acoes.focarLinha(linha),
+        onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => acoes.teclarLinha(linha, e),
+      })}
       onClick={tocavel ? (e) => {
         // Links/botões da célula cuidam do próprio clique; selecionar texto não é tocar na linha.
         if (e.target instanceof Element && e.target.closest("a, button")) return;
@@ -304,7 +336,7 @@ function LinhaSemMemo<T>({ linha, colunas, ativa, parada, acoes, tocavel, editav
         return (
           <td
             key={c.chave}
-            className={cn(CELULA, "h-10 whitespace-nowrap bg-white group-hover/linha:bg-neutral-50", c.longa && LONGA, direita && "text-right tabular-nums", i === 0 && PRESA, edicao && "px-1", c.classe?.(linha))}
+            className={cn(CELULA, "h-10 whitespace-nowrap bg-white group-hover/linha:bg-neutral-50", c.longa && LONGA, direita && "text-right tabular-nums", i === 0 && PRESA, c.fixaNoFim && FIXA_NO_FIM, noTab !== null && FOCO_LINHA, edicao && "px-1", c.classe?.(linha))}
           >
             {edicao ? (
               <CelulaEditavel
@@ -355,7 +387,7 @@ function CabecalhoColuna<T>({ coluna: c, presa, linhas, filtros, ordem, aberto, 
     <th
       scope="col"
       aria-sort={ordem ? (ordem === "asc" ? "ascending" : "descending") : "none"}
-      className={cn("border-b border-neutral-300 bg-white p-0 font-medium", presa && PRESA)}
+      className={cn("border-b border-neutral-300 bg-white p-0 font-medium", presa && PRESA, c.fixaNoFim && FIXA_NO_FIM)}
     >
       {/* O filtro fica do lado de dentro da coluna: o título alinha com os valores nos dois casos. */}
       <div className={cn("flex items-center", direita ? "flex-row-reverse" : "flex-row")}>

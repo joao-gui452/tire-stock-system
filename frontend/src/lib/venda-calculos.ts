@@ -22,7 +22,7 @@ export function precoDifereDaTabela(precoTabela: number | null, precoCobrado: nu
   return Math.round(precoTabela * 100) !== Math.round(precoCobrado * 100);
 }
 
-/** Total e lucro estimado do carrinho. Preço ou quantidade ainda em branco conta como zero. */
+/** Total e lucro estimado do carrinho. Preço ou quantidade em branco conta como zero no total e não entra no lucro. */
 export function resumirCarrinho(itens: readonly ItemCalculo[]): { total: number; lucro: number; itensSemCusto: number } {
   let total = 0;
   let lucro = 0;
@@ -32,7 +32,8 @@ export function resumirCarrinho(itens: readonly ItemCalculo[]): { total: number;
     const quantidade = numeroOuZero(i.quantidade);
     total += preco * quantidade;
     if (i.custo === null) itensSemCusto += 1;
-    else lucro += (preco - i.custo) * quantidade;
+    // Sem isto, o item à espera do preço apareceria como prejuízo do custo inteiro.
+    else if (Number.isFinite(i.precoUnitario)) lucro += (preco - i.custo) * quantidade;
   }
   return { total: arredondar(total), lucro: arredondar(lucro), itensSemCusto };
 }
