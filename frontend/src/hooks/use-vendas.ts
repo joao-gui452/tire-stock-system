@@ -22,11 +22,15 @@ function invalidarVendaEEstoque(qc: ReturnType<typeof useQueryClient>) {
   return Promise.all([qc.invalidateQueries({ queryKey: [CHAVE] }), qc.invalidateQueries({ queryKey: ["produtos"] })]);
 }
 
+/**
+ * Recarrega o catálogo também quando a venda é recusada: em geral o estoque ou o preço mudou. Sem esperar a
+ * recarga, para quem chama encerrar a venda antes de o estoque novo aparecer.
+ */
 export function useCriarVenda() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: VendaInput) => (await api.post<Venda>("/vendas", input)).data,
-    onSuccess: () => invalidarVendaEEstoque(qc),
+    onSettled: () => { void invalidarVendaEEstoque(qc); },
   });
 }
 

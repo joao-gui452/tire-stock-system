@@ -42,9 +42,12 @@ export function valorGravado(p: Produto, campo: CampoEditavel): ValorAtributo {
 
 const semMilhar = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false });
 
+/** Dinheiro para dentro de um campo de digitação: "1234,50". */
+export const textoDinheiro = (valor: number): string => semMilhar.format(valor);
+
 /** Valor como aparece dentro do campo de digitação. */
 export function textoDoValor(campo: CampoEditavel, valor: ValorAtributo): string {
-  if (campo.tipo === "dinheiro" && typeof valor === "number") return semMilhar.format(valor);
+  if (campo.tipo === "dinheiro" && typeof valor === "number") return textoDinheiro(valor);
   return formatarValor(valor) ?? "";
 }
 
