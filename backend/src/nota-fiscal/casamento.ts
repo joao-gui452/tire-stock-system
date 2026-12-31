@@ -1,5 +1,5 @@
 import { quantidadeEmEstoque, type AtributosProduto, type CandidatoProduto, type Categoria, type MetodoCasamento } from "@borracharia/shared";
-import { extrairAtributos } from "../categorias/extrair-atributos.js";
+import { atributosDoNome } from "../categorias/extrair-atributos.js";
 import { normalizar, pontuar, tokens } from "../services/compras.casamento.js";
 import { canonizarMedidas } from "../services/compras.parser.js";
 import type { ItemLido } from "./nfe.js";
@@ -154,6 +154,10 @@ export function eanDaUnidade(i: { ean: string | null; eanTributavel: string | nu
 // ─── Produto novo ──────────────────────────────────────────────────────
 const CATEGORIA_POR_NCM: ReadonlyArray<readonly [string, string]> = [
   ["4011", "Pneu"], ["4012", "Pneu remold"], ["4013", "Câmara de ar"], ["8507", "Bateria"], ["2710", "Óleo"], ["3403", "Óleo"], ["870870", "Roda"],
+  // Tabela NCM oficial (Portal Único Siscomex, Resolução Gecex 948/2026): 8421.23 = filtros de combustível ou de óleo
+  // lubrificante do motor; 8421.31 = filtros de ar do motor; 3819 = fluidos de freio e de transmissão hidráulica;
+  // 3820 = anticongelantes (aditivo de radiador). Sem a categoria no cadastro, a pessoa escolhe.
+  ["842123", "Filtro"], ["842131", "Filtro"], ["3819", "Fluidos e sprays"], ["3820", "Fluidos e sprays"],
 ];
 
 /** "PNEU 175/70R13 82T TOURING" vira "Pneu 175/70R13 82T Touring": palavras com número ficam como estão. */
@@ -165,14 +169,5 @@ export function sugerirNovo(i: { descricao: string; ncm: string }, categorias: r
   const padrao = CATEGORIA_POR_NCM.find(([ncm]) => i.ncm.startsWith(ncm))?.[1];
   const categoria = categorias.find((c) => c.ativa && c.nome === padrao);
   if (!categoria) return { nome, categoria: null, atributos: {}, unidade: "un" };
-  const visiveis = new Map(categoria.atributos.filter((a) => a.ativo).map((a) => [a.chave, a]));
-  const atributos = Object.fromEntries(
-    Object.entries(extrairAtributos(categoria.nome, nome)).filter(([chave, v]) => {
-      const def = visiveis.get(chave);
-      // "BATERIA 60AH…": a palavra depois de "Bateria" não é marca se tiver número.
-      if (!def || (chave === "marca" && /\d/.test(String(v)))) return false;
-      return def.tipo === "numero" ? typeof v === "number" : def.tipo !== "lista" || (def.opcoes ?? []).includes(String(v));
-    }),
-  );
-  return { nome, categoria: categoria.nome, atributos, unidade: "un" };
+  return { nome, categoria: categoria.nome, atributos: atributosDoNome(categoria, nome), unidade: "un" };
 }

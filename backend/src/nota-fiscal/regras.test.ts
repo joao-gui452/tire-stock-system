@@ -114,12 +114,19 @@ describe("casamento", () => {
     expect(descricaoMudou("BATERIA MOURA 60", "VALVULA TR413")).toBe(true);
   });
   it("produto novo: categoria pelo NCM e atributos pelo nome", () => {
-    const num = (chave: string) => ({ id: "x", chave, rotulo: chave, tipo: "numero" as const, opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true });
+    const num = (chave: string) => ({ id: "x", chave, rotulo: chave, tipo: "numero" as const, opcoes: null, sufixo: null, obrigatorio: false, cobrar: true, ordem: 1, ativo: true });
     const categorias = [{ id: "c", nome: "Pneu", grupo: null, ordem: 1, ativa: true, totalProdutos: 0, atributos: [num("aro"), num("largura"), num("perfil")] }] as Categoria[];
     expect(sugerirNovo({ descricao: "PNEU 205/55R16 91V SPORT", ncm: "40111000" }, categorias)).toEqual({
       nome: "Pneu 205/55R16 91V Sport", categoria: "Pneu", atributos: { largura: 205, perfil: 55, aro: 16 }, unidade: "un",
     });
     expect(sugerirNovo({ descricao: "BATERIA", ncm: "85071000" }, categorias).categoria).toBeNull();
+  });
+  it("NCM de filtro e de fluidos sugere a categoria só se ela existir", () => {
+    const cat = (nome: string) => ({ id: nome, nome, grupo: null, ordem: 1, ativa: true, totalProdutos: 0, atributos: [] }) as Categoria;
+    const sugerida = (ncm: string, categorias: Categoria[]) => sugerirNovo({ descricao: "ITEM", ncm }, categorias).categoria;
+    const novas = [cat("Filtro"), cat("Fluidos e sprays"), cat("Óleo")];
+    expect(["84212300", "84213100", "38190000", "38200000", "84212990"].map((n) => sugerida(n, novas))).toEqual(["Filtro", "Filtro", "Fluidos e sprays", "Fluidos e sprays", null]);
+    expect(["84212300", "38190000"].map((n) => sugerida(n, [cat("Óleo"), cat("Outros")]))).toEqual([null, null]);
   });
 });
 
@@ -154,7 +161,7 @@ describe("revisão", () => {
     expect(codigos(linha(1, { fatorConferido: false }), ctx(50))).toEqual(["FATOR"]);
     expect(codigos(linha(1, { quantidade: 2.5 }), ctx(50))).toEqual(["QUANTIDADE"]);
     expect(codigos(linha(1), ctx(50, { produtos: new Map([["o", produto("o", "Óleo", { ativo: false, custo: 50 })]]) }))).toEqual(["PRODUTO"]);
-    const novo = { codigo: null, nome: " óleo 5W30 ", categoria: "Óleo", atributos: {}, veiculo: null, unidade: "un" as const, precoTabela: null, estoqueMinimo: 0 };
+    const novo = { codigo: null, nome: " óleo 5W30 ", categoria: "Óleo", atributos: {}, atributosNa: [], veiculo: null, unidade: "un" as const, precoTabela: null, estoqueMinimo: 0 };
     expect(codigos(linha(1, { destino: "NOVO", produtoId: null, produtoNovo: novo }), ctx(50))).toEqual(["PRODUTO"]);
     expect(codigos(linha(1, { destino: "IGNORADO", produtoId: null, motivoIgnorar: "brinde" }), ctx(50))).toEqual([]);
   });
