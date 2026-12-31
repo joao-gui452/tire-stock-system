@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { produtoSchema } from "./schemas.js";
 
 export const URGENCIAS = ["CRITICO", "ATENCAO", "OK"] as const;
 export type Urgencia = (typeof URGENCIAS)[number];
@@ -13,11 +14,14 @@ export type PeriodoQuery = z.infer<typeof periodoQuerySchema>;
 export const periodoSchema = z.object({ de: z.string().date(), ate: z.string().date() });
 export type Periodo = z.infer<typeof periodoSchema>;
 
+/** O que descreve o produto nas análises: a categoria e as características do cadastro, as mesmas de `GET /produtos`. */
+const caracteristicasSchema = produtoSchema.pick({ categoria: true, categoriaId: true, atributos: true, medida: true });
+export type CaracteristicasProduto = z.infer<typeof caracteristicasSchema>;
+
 // ─── O que devo comprar? ───────────────────────────────────────────────
-export const sugestaoCompraSchema = z.object({
+export const sugestaoCompraSchema = caracteristicasSchema.extend({
   produtoId: z.string().uuid(),
   nome: z.string(),
-  categoria: z.string(),
   saldo: z.number().int(),
   estoqueMinimo: z.number().int(),
   /** Demanda dinâmica: unidades por dia (média ponderada 30/60/90 dias). */
@@ -59,10 +63,9 @@ const linhaMargemBase = z.object({
   receitaSemCusto: z.number(),
 });
 
-export const margemProdutoSchema = linhaMargemBase.extend({
+export const margemProdutoSchema = caracteristicasSchema.merge(linhaMargemBase).extend({
   produtoId: z.string().uuid(),
   nome: z.string(),
-  categoria: z.string(),
   semCusto: z.boolean(),
 });
 export type MargemProduto = z.infer<typeof margemProdutoSchema>;
@@ -79,10 +82,9 @@ export const margemRespostaSchema = z.object({
 export type MargemResposta = z.infer<typeof margemRespostaSchema>;
 
 // ─── Giro ──────────────────────────────────────────────────────────────
-export const giroItemSchema = z.object({
+export const giroItemSchema = caracteristicasSchema.extend({
   produtoId: z.string().uuid(),
   nome: z.string(),
-  categoria: z.string(),
   saldo: z.number().int(),
   unidadesVendidas: z.number().int(),
   /** unidades vendidas no período ÷ saldo atual; null se não há saldo. */
@@ -124,13 +126,12 @@ export const resumoRespostaSchema = z.object({
 export type ResumoResposta = z.infer<typeof resumoRespostaSchema>;
 
 // ─── Descontos (todas as linhas do período) ────────────────────────────
-export const descontoLinhaSchema = z.object({
+export const descontoLinhaSchema = caracteristicasSchema.extend({
   vendaId: z.string().uuid(),
   /** Data local da venda (AAAA-MM-DD). */
   data: z.string().date(),
   produtoId: z.string().uuid(),
   produto: z.string(),
-  categoria: z.string(),
   motivo: z.string(),
   quantidade: z.number().int(),
   precoTabela: z.number(),

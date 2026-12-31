@@ -2,7 +2,6 @@
 
 import { useLayoutEffect, useRef } from "react";
 import { Pencil, Plus } from "lucide-react";
-import type { Produto } from "@borracharia/shared";
 import { IndicadorAba } from "@/components/ui";
 import { produtosDaAba, type Aba } from "@/lib/categorias";
 import { movimentoReduzido } from "@/lib/movimento";
@@ -14,7 +13,7 @@ const FOCO = "outline-none focus-visible:ring-2 focus-visible:ring-inset focus-v
 export function AbasProdutos({ abas, aba, produtos, onEscolher, onEditar, onNova }: {
   abas: readonly Aba[];
   aba: Aba | null;
-  produtos: readonly Produto[];
+  produtos: readonly { categoriaId: string }[];
   onEscolher: (aba: Aba | null) => void;
   onEditar?: ((aba: Aba) => void) | undefined;
   onNova?: (() => void) | undefined;

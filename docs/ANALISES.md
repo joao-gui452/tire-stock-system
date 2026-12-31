@@ -5,6 +5,9 @@ Só o **dono** acessa (`/analises/*` e as telas `/comprar` e `/analises`): elas 
 ## Fonte dos dados
 View `venda_linha` (migration 004): vendas novas (`venda_item` de vendas CONCLUÍDAS, com preço/custo congelados) + histórico importado da planilha e lançamentos avulsos de VENDA (custo = custo **atual** do produto, estimativa; sem preço de tabela histórico, por isso fora da análise de desconto). Vendas canceladas saem inteiras (não distorcem a data da demanda).
 
+## Categorias e características
+Margem, giro, comprar e descontos devolvem `categoria`, `categoriaId`, `atributos` e `medida` de cada produto (o cadastro de hoje, não o do dia da venda). As tabelas usam as abas e colunas de Produtos: categoria nova aparece sozinha assim que tem linha na tabela, e categoria oculta entra só no Resumo ou em "Todos". Os totais nunca dependem das características.
+
 ## Demanda dinâmica
 `vendaDia = Σ peso × unidades(janela) / min(janela, diasHistorico)` para janelas acumuladas de 30/60/90 dias com pesos 0,5/0,3/0,2 (`backend/src/analises/config.ts`). Janelas curtas pesam mais = ritmo recente manda. Histórico curto não dilui a taxa.
 
