@@ -6,9 +6,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Categoria, type CategoriaAtributo, type Produto, type ProdutoInput, type ProdutoPatch } from "@borracharia/shared";
 import { toast } from "sonner";
 import { z } from "zod";
+import { CaixaNaoSeAplica } from "@/components/caixa-nao-se-aplica";
+import { SugestaoNome } from "@/components/sugestao-nome";
 import { Botao, Campo, Carregando, Input, Select, Textarea } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
-import { camposDaCategoria, errosDosAtributos, montarAtributos, montarPatch, mudouAtributos, type CamposAtributos } from "@/lib/produto-atributos";
+import { camposDaCategoria, errosDosAtributos, marcasDaCategoria, montarAtributos, montarPatch, mudouAtributos, type CamposAtributos } from "@/lib/produto-atributos";
+import { TEXTO_NAO_SE_APLICA } from "@/lib/tabela-planilha";
 
 const numeroOuNulo = (v: unknown): number | null => (v === "" || v === null || v === undefined || Number.isNaN(v) ? null : Number(v));
 /** O react-hook-form também chama isto com o valor inicial, que pode ser null. */
@@ -44,37 +47,52 @@ function valoresIniciais(props: Props, categorias: readonly Categoria[]): Valore
   if (props.inicial) {
     const { inicial } = props;
     const definicoes = categorias.find((c) => c.id === inicial.categoriaId)?.atributos ?? [];
-    return { ...inicial, atributos: camposDaCategoria(definicoes, inicial.atributos), motivo: "" };
+    return { ...inicial, atributos: camposDaCategoria(definicoes, inicial.atributos), atributosNa: marcasDaCategoria(definicoes, inicial.atributosNa), motivo: "" };
   }
   const { rascunho } = props;
   const categoria = categorias.find((c) => c.ativa && (rascunho?.categoria ? c.nome === rascunho.categoria : c.id === props.categoriaInicialId));
   return {
     codigo: null, nome: "", veiculo: null, unidade: "un", fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, ...rascunho,
-    categoria: categoria?.nome ?? "", atributos: camposDaCategoria(categoria?.atributos ?? [], rascunho?.atributos ?? {}), motivo: "",
+    categoria: categoria?.nome ?? "", atributos: camposDaCategoria(categoria?.atributos ?? [], rascunho?.atributos ?? {}),
+    atributosNa: marcasDaCategoria(categoria?.atributos ?? [], rascunho?.atributosNa ?? []), motivo: "",
   };
 }
 
 function Formulario(props: Props & { categorias: readonly Categoria[] }) {
   const { inicial, categorias } = props;
-  const { register, handleSubmit, setError, setValue, getValues, watch, formState: { errors, isSubmitting } } = useForm<Valores>({
+  const { register, handleSubmit, setError, clearErrors, setValue, getValues, watch, formState: { errors, isSubmitting } } = useForm<Valores>({
     resolver: zodResolver(formSchema) as never,
     defaultValues: valoresIniciais(props, categorias),
   });
   const acharCategoria = (nome: string) => categorias.find((c) => c.nome === nome);
   const categoriaEscolhida = watch("categoria");
-  const definicoes = (acharCategoria(categoriaEscolhida)?.atributos ?? []).filter((a) => a.ativo);
+  const categoriaAtual = acharCategoria(categoriaEscolhida);
+  const definicoes = (categoriaAtual?.atributos ?? []).filter((a) => a.ativo);
+  const marcadas = watch("atributosNa");
   // A categoria atual do produto continua na lista mesmo se foi ocultada.
   const opcoes = categorias.filter((c) => c.ativa || c.id === inicial?.categoriaId);
 
   /** Confere os atributos da categoria escolhida, marca os erros nos campos e diz se precisam ir no pedido. */
-  function conferirAtributos(v: Pick<Valores, "categoria" | "atributos">) {
+  function conferirAtributos(v: Pick<Valores, "categoria" | "atributos" | "atributosNa">) {
     const categoria = acharCategoria(v.categoria);
     if (!categoria) return { ok: true, atributos: {}, mudaram: false };
-    const atributos = montarAtributos(categoria.atributos, v.atributos);
+    const atributos = montarAtributos(categoria.atributos, v.atributos, v.atributosNa);
     const mudaram = !inicial || mudouAtributos(inicial, v, atributos, categoria.atributos);
-    const erros = Object.entries(errosDosAtributos(categoria, atributos, mudaram));
+    const erros = Object.entries(errosDosAtributos(categoria, atributos, mudaram, v.atributosNa));
     erros.forEach(([chave, message], i) => setError(`atributos.${chave}`, { message }, { shouldFocus: i === 0 }));
     return { ok: erros.length === 0, atributos, mudaram };
+  }
+
+  function trocarCategoria(nome: string) {
+    const novas = acharCategoria(nome)?.atributos ?? [];
+    setValue("atributos", camposDaCategoria(novas, getValues("atributos")));
+    setValue("atributosNa", marcasDaCategoria(novas, getValues("atributosNa")));
+  }
+
+  /** O valor digitado fica guardado enquanto a caixa está marcada: desmarcar traz de volta. */
+  function dispensar(chave: string, sim: boolean) {
+    setValue("atributosNa", sim ? [...getValues("atributosNa"), chave] : getValues("atributosNa").filter((c) => c !== chave), { shouldDirty: true });
+    clearErrors(`atributos.${chave}`);
   }
 
   async function enviar({ motivo, ...valores }: Valores) {
@@ -96,11 +114,22 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
     // Com erro nos campos fixos, mostra também os dos atributos: a pessoa corrige tudo de uma vez.
     <form onSubmit={handleSubmit(enviar, () => { conferirAtributos(getValues()); })} className="space-y-4">
       <Campo rotulo="Nome" erro={errors.nome ? "O nome deve ter de 2 a 120 caracteres" : undefined}><Input {...register("nome")} /></Campo>
+      {categoriaAtual ? (
+        <SugestaoNome
+          categoria={categoriaAtual}
+          campos={watch("atributos")}
+          marcadas={marcadas}
+          codigo={watch("codigo")}
+          nomeAtual={watch("nome")}
+          produtoId={inicial?.id}
+          onUsar={(nome) => setValue("nome", nome, { shouldDirty: true, shouldValidate: true })}
+        />
+      ) : null}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="col-span-2 sm:col-span-1">
           <Campo rotulo="Categoria" erro={errors.categoria ? "Escolha a categoria" : undefined}>
             <Select {...register("categoria", {
-              onChange: (e: { target: { value: string } }) => setValue("atributos", camposDaCategoria(acharCategoria(e.target.value)?.atributos ?? [], getValues("atributos"))),
+              onChange: (e: { target: { value: string } }) => trocarCategoria(e.target.value),
             })}>
               {inicial ? null : <option value="" disabled>Escolha…</option>}
               {opcoes.map((c) => <option key={c.id} value={c.nome}>{c.nome}</option>)}
@@ -117,11 +146,17 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
       </div>
       {definicoes.length > 0 ? (
         <Secao titulo={`Sobre ${categoriaEscolhida.toLocaleLowerCase("pt-BR")}`}>
-          {definicoes.map((d) => (
-            <Campo key={d.chave} rotulo={`${d.rotulo}${d.obrigatorio ? " *" : ""}`} erro={errors.atributos?.[d.chave]?.message}>
-              <CampoAtributo definicao={d} registro={register(`atributos.${d.chave}`)} />
-            </Campo>
-          ))}
+          {definicoes.map((d) => {
+            const dispensada = marcadas.includes(d.chave);
+            return (
+              <div key={d.chave}>
+                <Campo rotulo={`${d.rotulo}${d.obrigatorio ? " *" : d.cobrar ? "" : " (opcional)"}`} erro={errors.atributos?.[d.chave]?.message}>
+                  {dispensada ? <Input disabled value={TEXTO_NAO_SE_APLICA} /> : <CampoAtributo definicao={d} registro={register(`atributos.${d.chave}`)} />}
+                </Campo>
+                <CaixaNaoSeAplica rotulo={d.rotulo} marcada={dispensada} onMudar={(sim) => dispensar(d.chave, sim)} />
+              </div>
+            );
+          })}
         </Secao>
       ) : null}
       <Secao titulo="Preço e estoque">

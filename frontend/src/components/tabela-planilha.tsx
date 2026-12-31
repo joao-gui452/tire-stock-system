@@ -4,8 +4,8 @@ import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState, type Key
 import { ArrowDown, ArrowUp, ListFilter, X } from "lucide-react";
 import { cn, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import {
-  FILTROS_VAZIOS, colunaFiltrada, descreverFiltro, ehNumerica, filtrar, limparColuna, ordenar, proximaCelula, temFiltro, unidadeDaFaixa, valoresDaColuna,
-  type ColunaDados, type Direcao, type Faixa, type Filtros, type Passo, type PosicaoCelula,
+  FILTROS_VAZIOS, colunaFiltrada, comUnidade, descreverFiltro, ehNumerica, filtrar, limparColuna, ordenar, proximaCelula, temFiltro, unidadeDaFaixa, valoresDaColuna,
+  type ColunaDados, type Direcao, type EntradaCelula, type Faixa, type Filtros, type Passo, type PosicaoCelula,
 } from "@/lib/tabela-planilha";
 import { CelulaEditavel, type EdicaoCelula } from "@/components/celula-editavel";
 import { MenuFiltroColuna } from "@/components/filtro-coluna";
@@ -52,8 +52,8 @@ export interface TabelaPlanilhaProps<T> {
   aoTocarLinha?: (linha: T) => void;
   /** Faz a linha inteira receber o foco: as setas andam entre as linhas e as outras teclas chegam aqui. */
   aoTeclarLinha?: (linha: T, e: KeyboardEvent) => void;
-  /** Guarda o texto digitado numa célula com `edicao` e devolve o erro (null = válido). */
-  aoEditar?: (linha: T, chaveColuna: string, texto: string) => string | null;
+  /** Guarda o que foi feito numa célula com `edicao` e devolve o erro (null = válido). */
+  aoEditar?: (linha: T, chaveColuna: string, entrada: EntradaCelula) => string | null;
   /** No celular, cada linha vira este cartão, que cuida do próprio toque. Recebe a lista visível, na ordem da tela. */
   cartao?: (linha: T, visiveis: readonly T[]) => ReactNode;
 }
@@ -76,7 +76,7 @@ function formatarCelula<T>(col: Coluna<T>, l: T): ReactNode {
     if (col.tipo === "moeda") return formatarMoeda(v);
     if (col.tipo === "percentual") return formatarPercentual(v);
   }
-  return `${v}${col.sufixo ?? ""}`;
+  return comUnidade(v, col.sufixo);
 }
 
 interface Ativa extends PosicaoCelula { editando: boolean; /** Texto que substitui o atual ao abrir (tecla digitada ou colado). */ inicial?: string }
@@ -85,8 +85,8 @@ interface Ativa extends PosicaoCelula { editando: boolean; /** Texto que substit
 interface Acoes<T> {
   abrir: (linha: T, coluna: string, inicial?: string) => void;
   focar: (linha: T, coluna: string) => void;
-  confirmar: (linha: T, coluna: string, texto: string, passo: Passo | null) => void;
-  cancelar: (linha: T, coluna: string, textoAntes: string) => void;
+  confirmar: (linha: T, coluna: string, entrada: EntradaCelula, passo: Passo | null) => void;
+  cancelar: (linha: T, coluna: string, antes: EntradaCelula) => void;
   mover: (linha: T, coluna: string, passo: Passo) => void;
   tocar: (linha: T) => void;
   focarLinha: (linha: T) => void;
@@ -152,14 +152,14 @@ export function TabelaPlanilha<T>(props: TabelaPlanilhaProps<T>) {
     return {
       abrir: (l, coluna, inicial) => { levarFoco.current = true; setAtiva({ ...posicao(l, coluna), editando: true, ...(inicial === undefined ? {} : { inicial }) }); },
       focar: (l, coluna) => { const p = posicao(l, coluna); setAtiva((a) => (a?.linha === p.linha && a.coluna === coluna ? a : { ...p, editando: false })); },
-      confirmar: (l, coluna, texto, passo) => {
-        const erro = atual.current.aoEditar?.(l, coluna, texto);
+      confirmar: (l, coluna, entrada, passo) => {
+        const erro = atual.current.aoEditar?.(l, coluna, entrada);
         const p = posicao(l, coluna);
         // Saiu clicando fora: a célula fecha, e o erro (se houver) continua marcado nela.
         if (passo === null) setAtiva((a) => (a?.linha === p.linha && a.coluna === coluna ? { ...p, editando: false } : a));
         else if (!erro && !ir(p, passo, true)) parar(p);
       },
-      cancelar: (l, coluna, textoAntes) => { atual.current.aoEditar?.(l, coluna, textoAntes); parar(posicao(l, coluna)); },
+      cancelar: (l, coluna, antes) => { atual.current.aoEditar?.(l, coluna, antes); parar(posicao(l, coluna)); },
       mover: (l, coluna, passo) => { ir(posicao(l, coluna), passo, false); },
       tocar: (l) => atual.current.aoTocarLinha?.(l),
       focarLinha: (l) => setLinhaFocada(atual.current.chaveLinha(l)),
@@ -348,7 +348,7 @@ function LinhaSemMemo<T>({ linha, colunas, ativa, parada, acoes, tocavel, editav
                 parada={parada === c.chave}
                 onAbrir={(inicial) => acoes.abrir(linha, c.chave, inicial)}
                 onFocar={() => acoes.focar(linha, c.chave)}
-                onConfirmar={(texto, passo) => acoes.confirmar(linha, c.chave, texto, passo)}
+                onConfirmar={(entrada, passo) => acoes.confirmar(linha, c.chave, entrada, passo)}
                 onCancelar={(antes) => acoes.cancelar(linha, c.chave, antes)}
                 onMover={(passo) => acoes.mover(linha, c.chave, passo)}
               />

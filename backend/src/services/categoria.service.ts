@@ -6,7 +6,7 @@ import type {
   CategoriaPatch,
   ResultadoValidacaoAtributos,
 } from "@borracharia/shared";
-import { validarAtributosProduto } from "@borracharia/shared";
+import { MENSAGEM_OPCIONAL_OBRIGATORIO, validarAtributosProduto } from "@borracharia/shared";
 import { sql, type Tx } from "../lib/db.js";
 import { registrarAuditoria } from "../lib/audit.js";
 import { ErroConflito, ErroNaoEncontrado, ErroRegraNegocio, mapearViolacaoUnica } from "../lib/erros.js";
@@ -41,7 +41,7 @@ async function carregar(tx: Executor, id: string | null): Promise<Categoria[]> {
     ORDER BY c.ordem, lower(c.nome)
   `;
   const atributos = await tx<LinhaAtributo[]>`
-    SELECT id, categoria_id, chave, rotulo, tipo, opcoes, sufixo, obrigatorio, ordem, ativo
+    SELECT id, categoria_id, chave, rotulo, tipo, opcoes, sufixo, obrigatorio, cobrar, ordem, ativo
     FROM categoria_atributo
     WHERE (${id}::uuid IS NULL OR categoria_id = ${id})
     ORDER BY ordem, rotulo
@@ -73,18 +73,18 @@ export async function obterCategoriaPorNome(nome: string, tx: Executor = sql, ex
 export function validarAtributosOuErro(
   categoria: Categoria,
   atributos: Readonly<Record<string, string | number | null>>,
-  exigirObrigatorios: boolean,
-): ResultadoValidacaoAtributos["valores"] {
-  const { valores, erros } = validarAtributosProduto(categoria.atributos, atributos, { categoria: categoria.nome, exigirObrigatorios });
+  naoSeAplica: readonly string[],
+): Pick<ResultadoValidacaoAtributos, "valores" | "naoSeAplica"> {
+  const { erros, ...validos } = validarAtributosProduto(categoria.atributos, atributos, { categoria: categoria.nome, exigirObrigatorios: true, naoSeAplica });
   if (erros.length > 0) throw new ErroRegraNegocio(erros.join("; "), { erros });
-  return valores;
+  return validos;
 }
 
 async function inserirAtributo(tx: Tx, categoriaId: string, a: AtributoEntrada, ordem: number): Promise<void> {
   await tx`
-    INSERT INTO categoria_atributo (categoria_id, chave, rotulo, tipo, opcoes, sufixo, obrigatorio, ordem)
+    INSERT INTO categoria_atributo (categoria_id, chave, rotulo, tipo, opcoes, sufixo, obrigatorio, cobrar, ordem)
     VALUES (${categoriaId}, ${a.chave}, ${a.rotulo.trim()}, ${a.tipo},
-            ${a.opcoes === null ? null : tx.json(a.opcoes)}, ${a.sufixo}, ${a.obrigatorio}, ${ordem})
+            ${a.opcoes === null ? null : tx.json(a.opcoes)}, ${a.sufixo}, ${a.obrigatorio}, ${a.cobrar}, ${ordem})
   `;
 }
 
@@ -134,6 +134,9 @@ export async function atualizarCategoria(id: string, patch: CategoriaPatch, usua
       for (const edicao of patch.atributos ?? []) {
         const atual = antes.atributos.find((a) => a.chave === edicao.chave);
         if (!atual) throw new ErroRegraNegocio(`O atributo "${edicao.chave}" não existe na categoria "${antes.nome}"`);
+        const obrigatorio = edicao.obrigatorio ?? atual.obrigatorio;
+        const cobrar = edicao.cobrar ?? atual.cobrar;
+        if (obrigatorio && !cobrar) throw new ErroRegraNegocio(`${atual.rotulo}: ${MENSAGEM_OPCIONAL_OBRIGATORIO.toLowerCase()}`);
         if (edicao.opcoes !== undefined) {
           if (atual.tipo !== "lista") throw new ErroRegraNegocio(`${atual.rotulo} não é uma lista e não tem opções`);
           const removidas = (atual.opcoes ?? []).filter((o) => !edicao.opcoes?.includes(o));
@@ -152,7 +155,8 @@ export async function atualizarCategoria(id: string, patch: CategoriaPatch, usua
             rotulo = ${edicao.rotulo?.trim() ?? atual.rotulo},
             opcoes = ${edicao.opcoes === undefined ? (atual.opcoes === null ? null : tx.json(atual.opcoes)) : tx.json(edicao.opcoes)},
             sufixo = ${edicao.sufixo === undefined ? atual.sufixo : edicao.sufixo},
-            obrigatorio = ${edicao.obrigatorio ?? atual.obrigatorio},
+            obrigatorio = ${obrigatorio},
+            cobrar = ${cobrar},
             ordem = ${edicao.ordem ?? atual.ordem},
             ativo = ${edicao.ativo ?? atual.ativo}
           WHERE categoria_id = ${id} AND chave = ${edicao.chave}

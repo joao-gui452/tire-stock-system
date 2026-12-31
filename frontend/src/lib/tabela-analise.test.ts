@@ -6,7 +6,7 @@ import { abasComLinhas, ordenarColunas, totalizar } from "./tabela-analise";
 import { FILTROS_VAZIOS, filtrar, ordenar, valoresDaColuna, type ColunaDados, type Filtros } from "./tabela-planilha";
 
 const attr = (chave: string, tipo: CategoriaAtributo["tipo"], extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({
-  id: chave, chave, rotulo: chave, tipo, opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true, ...extra,
+  id: chave, chave, rotulo: chave, tipo, opcoes: null, sufixo: null, obrigatorio: false, cobrar: true, ordem: 1, ativo: true, ...extra,
 });
 const cat = (nome: string, atributos: CategoriaAtributo[], extra: Partial<Categoria> = {}): Categoria => ({
   id: nome, nome, grupo: null, ordem: 1, ativa: true, totalProdutos: 0, atributos, ...extra,
@@ -23,7 +23,7 @@ const CATEGORIAS: Categoria[] = [
 
 function prod(nome: string, categoria: string, atributos: MargemProduto["atributos"], r: Partial<MargemProduto> = {}): MargemProduto {
   return {
-    produtoId: nome, nome, categoria, categoriaId: categoria, atributos, medida: null, semCusto: false,
+    produtoId: nome, nome, categoria, categoriaId: categoria, atributos, atributosNa: [], medida: null, semCusto: false,
     unidades: 1, receita: 100, lucro: 20, margem: 0.2, receitaSemCusto: 0, ...r,
   };
 }

@@ -1,3 +1,4 @@
+import { formatarMedida } from "@borracharia/shared";
 import type { CaracteristicasProduto, ComprarResposta, DescontosResposta, GiroResposta, MargemResposta, Periodo, PeriodoQuery, ResumoResposta, SugestaoCompra } from "@borracharia/shared";
 import { env } from "../config/env.js";
 import { sql } from "../lib/db.js";
@@ -8,16 +9,16 @@ import { agregarMargem, calcularMargem, type LinhaVenda } from "../analises/marg
 import { arredondar } from "../analises/numeros.js";
 import { dataNoFuso, diasNoPeriodo, resolverPeriodo } from "../analises/periodo.js";
 import { ordenarSugestoes, sugerirCompra } from "../analises/sugestao.js";
-import { formatarMedida } from "../categorias/extrair-atributos.js";
+import { COLUNA_NAO_SE_APLICA } from "./produto.service.js";
 
 const MS_DIA = 86_400_000;
 
 /** Colunas do produto que toda análise devolve; a medida é derivada delas, como em `GET /produtos`. */
 type LinhaCaracteristicas = Omit<CaracteristicasProduto, "medida">;
-const COLUNAS_CARACTERISTICAS = sql`p.categoria, p.categoria_id, p.atributos`;
+const COLUNAS_CARACTERISTICAS = sql`p.categoria, p.categoria_id, p.atributos, ${COLUNA_NAO_SE_APLICA}`;
 
-const caracteristicas = ({ categoria, categoriaId, atributos }: LinhaCaracteristicas): CaracteristicasProduto => ({
-  categoria, categoriaId, atributos, medida: formatarMedida(atributos),
+const caracteristicas = ({ categoria, categoriaId, atributos, atributosNa }: LinhaCaracteristicas): CaracteristicasProduto => ({
+  categoria, categoriaId, atributos, atributosNa, medida: formatarMedida(atributos),
 });
 
 /** Filtro de período em datas locais (fuso do negócio), sobre `venda_linha.criado_em`. */

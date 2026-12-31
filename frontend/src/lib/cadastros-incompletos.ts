@@ -9,8 +9,8 @@ export interface Falta { chave: string; rotulo: string }
 export type ProdutoIncompleto = Produto & { faltas: Falta[] };
 
 /**
- * O que falta num produto: preço, custo e cada atributo ATIVO da própria categoria sem valor (0 e "não"
- * são valores). Preço e custo vêm de `pendencias`, e não de `custo === null`: a API esconde o custo de
+ * O que falta num produto: preço, custo e cada atributo ATIVO e cobrado da própria categoria sem valor (0 e
+ * "não" são valores). O opcional e o marcado como "não se aplica" não contam. Preço e custo vêm de `pendencias`, e não de `custo === null`: a API esconde o custo de
  * quem não pode vê-lo, e isso não é cadastro incompleto. Fornecedor e código não contam.
  */
 export function faltasDoProduto(p: Produto, categoria: Categoria | undefined): Falta[] {
@@ -18,7 +18,7 @@ export function faltasDoProduto(p: Produto, categoria: Categoria | undefined): F
     ...(p.pendencias.includes("PRECO") ? [{ chave: "preco", rotulo: "Preço" }] : []),
     ...(p.pendencias.includes("CUSTO") ? [{ chave: "custo", rotulo: "Custo" }] : []),
     ...(categoria?.atributos ?? [])
-      .filter((a) => a.ativo && (formatarValor(p.atributos[a.chave]) ?? "").trim() === "")
+      .filter((a) => a.ativo && a.cobrar && !p.atributosNa.includes(a.chave) && (formatarValor(p.atributos[a.chave]) ?? "").trim() === "")
       .map((a) => ({ chave: chaveAtributo(a.chave), rotulo: a.rotulo })),
   ];
 }

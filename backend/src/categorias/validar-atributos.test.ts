@@ -12,7 +12,7 @@ const validar = (a: Record<string, string | number | null>, exigir = true) =>
 
 describe("validarAtributosProduto", () => {
   it("aceita valores válidos e descarta null/vazio", () => {
-    expect(validar({ amperagem: 60, marca: " Moura ", uso: "Carro" })).toEqual({ valores: { amperagem: 60, marca: "Moura", uso: "Carro" }, erros: [] });
+    expect(validar({ amperagem: 60, marca: " Moura ", uso: "Carro" })).toEqual({ valores: { amperagem: 60, marca: "Moura", uso: "Carro" }, naoSeAplica: [], erros: [] });
     expect(validar({ amperagem: 60, marca: null, uso: "" }).valores).toEqual({ amperagem: 60 });
   });
   it("número precisa ser número", () => {
@@ -32,7 +32,25 @@ describe("validarAtributosProduto", () => {
   });
 });
 
+describe("não se aplica", () => {
+  const marcar = (a: Record<string, string | number | null>, naoSeAplica: string[]) => validarAtributosProduto(defs, a, { categoria: "Bateria", exigirObrigatorios: true, naoSeAplica });
+  it("dispensa até o obrigatório e não repete", () => {
+    expect(marcar({}, ["amperagem", "amperagem"])).toEqual({ valores: {}, naoSeAplica: ["amperagem"], erros: [] });
+  });
+  it("só chave visível da categoria e sem valor", () => {
+    expect(marcar({ amperagem: 1 }, ["cor"]).erros).toEqual(['O atributo "cor" não existe na categoria "Bateria"']);
+    expect(marcar({ amperagem: 1 }, ["antigo"]).erros).toHaveLength(1);
+    expect(marcar({ amperagem: 60 }, ["amperagem"]).erros).toEqual(['Amperagem está com valor: apague o valor antes de marcar "Não se aplica"']);
+  });
+});
+
 describe("schemas de categoria", () => {
+  it("característica nasce cobrada, e a opcional não pode ser obrigatória", () => {
+    const a = { chave: "cor", rotulo: "Cor", tipo: "texto" };
+    expect(atributoEntradaSchema.parse(a).cobrar).toBe(true);
+    expect(atributoEntradaSchema.safeParse({ ...a, cobrar: false }).success).toBe(true);
+    expect(atributoEntradaSchema.safeParse({ ...a, cobrar: false, obrigatorio: true }).success).toBe(false);
+  });
   it("lista exige opções e os outros tipos não aceitam", () => {
     expect(atributoEntradaSchema.safeParse({ chave: "uso", rotulo: "Uso", tipo: "lista" }).success).toBe(false);
     expect(atributoEntradaSchema.safeParse({ chave: "uso", rotulo: "Uso", tipo: "texto", opcoes: ["a"] }).success).toBe(false);

@@ -28,7 +28,7 @@ describe.skipIf(!temBanco)("categorias e atributos com banco real", () => {
     await sql.end();
   });
 
-  const produtoBase = { codigo: null, veiculo: null, unidade: "un" as const, fornecedorId: null, custo: 300, precoTabela: 450, estoqueMinimo: 0 };
+  const produtoBase = { codigo: null, atributosNa: [], veiculo: null, unidade: "un" as const, fornecedorId: null, custo: 300, precoTabela: 450, estoqueMinimo: 0 };
 
   it("lista as categorias padrão com atributos", async () => {
     const todas = await cat.listarCategorias();
@@ -41,8 +41,8 @@ describe.skipIf(!temBanco)("categorias e atributos com banco real", () => {
       {
         nome: "Filtro", grupo: null, motivo: "Novo tipo de produto",
         atributos: [
-          { chave: "aplicacao", rotulo: "Aplicação", tipo: "lista", opcoes: ["Óleo", "Ar"], sufixo: null, obrigatorio: true },
-          { chave: "rosca", rotulo: "Rosca", tipo: "numero", opcoes: null, sufixo: " mm", obrigatorio: false },
+          { chave: "aplicacao", rotulo: "Aplicação", tipo: "lista", opcoes: ["Óleo", "Ar"], sufixo: null, obrigatorio: true, cobrar: true },
+          { chave: "rosca", rotulo: "Rosca", tipo: "numero", opcoes: null, sufixo: " mm", obrigatorio: false, cobrar: true },
         ],
       },
       donoId,
@@ -68,7 +68,7 @@ describe.skipIf(!temBanco)("categorias e atributos com banco real", () => {
   });
 
   it("atributo de nome composto sobrevive a salvar, ler, editar e salvar de novo", async () => {
-    const texto = (chave: string, obrigatorio: boolean) => ({ chave, rotulo: chave, tipo: "texto" as const, opcoes: null, sufixo: null, obrigatorio });
+    const texto = (chave: string, obrigatorio: boolean) => ({ chave, rotulo: chave, tipo: "texto" as const, opcoes: null, sufixo: null, obrigatorio, cobrar: true });
     const c = await cat.criarCategoria({ nome: "Filtro composto", grupo: null, motivo: "teste", atributos: [texto("tipo_de_filtro", true), texto("rosca_2", false), texto("cor", false)] }, donoId);
     const gravado = async (id: string) =>
       (await sql<{ chaves: string[] }[]>`SELECT ARRAY(SELECT jsonb_object_keys(atributos) ORDER BY 1) AS chaves FROM produto WHERE id = ${id}`)[0]?.chaves;
@@ -109,15 +109,31 @@ describe.skipIf(!temBanco)("categorias e atributos com banco real", () => {
 
     const renomeada = await cat.atualizarCategoria(
       c.id,
-      { nome: "Filtros", novosAtributos: [{ chave: "cor", rotulo: "Cor", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false }], atributos: [{ chave: "rosca", ativo: false }], motivo: "Ajuste de cadastro" },
+      { nome: "Filtros", novosAtributos: [{ chave: "cor", rotulo: "Cor", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, cobrar: true }], atributos: [{ chave: "rosca", ativo: false }], motivo: "Ajuste de cadastro" },
       donoId,
     );
     expect(renomeada.atributos.map((a) => [a.chave, a.ativo])).toEqual([["aplicacao", true], ["rosca", false], ["cor", true]]);
     expect((await prod.obterProduto(p?.id ?? "")).categoria).toBe("Filtros");
-    await expect(cat.atualizarCategoria(c.id, { novosAtributos: [{ chave: "cor", rotulo: "Cor", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false }], motivo: "repetido" }, donoId)).rejects.toMatchObject({ statusHttp: 409 });
+    await expect(cat.atualizarCategoria(c.id, { novosAtributos: [{ chave: "cor", rotulo: "Cor", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, cobrar: true }], motivo: "repetido" }, donoId)).rejects.toMatchObject({ statusHttp: 409 });
 
     const [aud] = await sql<{ total: number }[]>`SELECT count(*)::int AS total FROM auditoria WHERE entidade = 'categoria'`;
     expect(aud?.total).toBeGreaterThanOrEqual(2);
+  });
+
+  it("característica opcional: grava, lê e não combina com preenchimento obrigatório", async () => {
+    const c = await cat.criarCategoria({ nome: "Opcionais", grupo: null, motivo: "teste", atributos: [
+      { chave: "cor", rotulo: "Cor", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, cobrar: false },
+      { chave: "peso", rotulo: "Peso", tipo: "numero", opcoes: null, sufixo: null, obrigatorio: true, cobrar: true },
+    ] }, donoId);
+    expect(c.atributos.map((a) => a.cobrar)).toEqual([false, true]);
+    await expect(cat.atualizarCategoria(c.id, { atributos: [{ chave: "peso", cobrar: false }], motivo: "teste" }, donoId)).rejects.toMatchObject({ statusHttp: 422 });
+    const depois = await cat.atualizarCategoria(c.id, { atributos: [{ chave: "peso", cobrar: false, obrigatorio: false }, { chave: "cor", cobrar: true }], motivo: "teste" }, donoId);
+    expect(depois.atributos.map((a) => a.cobrar)).toEqual([true, false]);
+    // Dispensar vale também para o obrigatório.
+    await cat.atualizarCategoria(c.id, { atributos: [{ chave: "peso", cobrar: true, obrigatorio: true }], motivo: "teste" }, donoId);
+    const p = await prod.criarProduto({ ...produtoBase, nome: "Sem peso", categoria: c.nome, atributos: {}, atributosNa: ["peso"] }, donoId);
+    expect(p.atributosNa).toEqual(["peso"]);
+    await expect(prod.atualizarProduto(p.id, { atributosNa: [], motivo: "teste" }, donoId)).rejects.toMatchObject({ statusHttp: 422 });
   });
 
   it("apaga categoria vazia", async () => {

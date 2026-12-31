@@ -156,7 +156,7 @@ const analiseMargem: Ferramenta = {
   async executar(input) {
     const m = await margem(periodoQuerySchema.parse(input));
     // O id da categoria não diz nada ao modelo, e a medida e os atributos já estão em buscar_produtos.
-    const porProduto = m.porProduto.map(({ categoriaId: _id, atributos: _atributos, medida: _medida, ...p }) => p);
+    const porProduto = m.porProduto.map(({ categoriaId: _id, atributos: _atributos, atributosNa: _atributosNa, medida: _medida, ...p }) => p);
     return { periodo: m.periodo, geral: m.geral, porCategoria: m.porCategoria, porProduto: limitar(porProduto) };
   },
 };

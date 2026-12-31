@@ -12,3 +12,4 @@ export * from "./assistente.js";
 export * from "./categorias.js";
 export * from "./cnpj.js";
 export * from "./nota-fiscal.js";
+export * from "./nome-produto.js";

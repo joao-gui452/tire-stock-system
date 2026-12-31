@@ -1,4 +1,4 @@
-import type { CategoriaPadrao, Veiculo } from "@borracharia/shared";
+import type { Categoria, CategoriaPadrao, Veiculo } from "@borracharia/shared";
 import type { Celula } from "./tipos.js";
 
 /** Nome para exibição: espaços colapsados e aparado. */
@@ -53,16 +53,32 @@ export function normalizarEntradaSaida(v: Celula): "ENTRADA" | "SAIDA" | null {
   return null;
 }
 
+/** Categorias que a importação reconhece, mas que a loja pode ainda não ter criado. */
+const CATEGORIAS_NOVAS = ["Filtro", "Fluidos e sprays"] as const;
+export type CategoriaInferida = CategoriaPadrao | (typeof CATEGORIAS_NOVAS)[number];
+
+const FLUIDO = /\b(oleo|fluido) (de |para |p\/ ?)?freios?\b|\bfluidos?\b|\bspray\b|\bdesengripante\b|\barrefecimento\b|\baditivo\b.*\bradiador\b/;
+/** Fluido de direção, câmbio ou transmissão é um uso do óleo (docs/CARACTERISTICAS.md). */
+const FLUIDO_QUE_E_OLEO = /\bfluido\b(?!.*\bfreios?\b).*\b(direcao|hidraulic[oa]|cambio|transmissao)\b/;
+
 /** Categoria deduzida do nome (a planilha antiga não tinha categoria). */
-export function inferirCategoria(nome: string): CategoriaPadrao {
+export function inferirCategoria(nome: string): CategoriaInferida {
   const c = chaveNome(nome);
   if (/remold/.test(c)) return "Pneu remold";
   if (/camara/.test(c)) return "Câmara de ar";
   if (/bateria/.test(c)) return "Bateria";
+  if (/\bfiltros?\b/.test(c)) return "Filtro";
+  if (FLUIDO.test(c) && !FLUIDO_QUE_E_OLEO.test(c)) return "Fluidos e sprays";
   if (/\baro\b|\broda\b/.test(c)) return "Roda";
-  if (/oleo|\d+w\d+|lubrax|shell/.test(c)) return "Óleo";
+  if (/oleo|\d+w\d+|lubrax|shell/.test(c) || FLUIDO_QUE_E_OLEO.test(c)) return "Óleo";
   if (/pneu|^\d{6,7}\b/.test(c)) return "Pneu";
   return "Outros";
+}
+
+/** Categoria em que o produto será gravado: Filtro e Fluidos e sprays viram Outros se a loja não as tiver (ou as ocultou). */
+export function categoriaParaGravar(inferida: string, categorias: readonly Categoria[]): Categoria | undefined {
+  const achar = (nome: string) => categorias.find((c) => c.ativa && chaveNome(c.nome) === chaveNome(nome));
+  return achar(inferida) ?? (CATEGORIAS_NOVAS.some((n) => n === inferida) ? achar("Outros") : undefined);
 }
 
 const EXCEL_EPOCA_UNIX = 25569; // serial do Excel de 1970-01-01

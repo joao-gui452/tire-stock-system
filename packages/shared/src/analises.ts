@@ -15,7 +15,7 @@ export const periodoSchema = z.object({ de: z.string().date(), ate: z.string().d
 export type Periodo = z.infer<typeof periodoSchema>;
 
 /** O que descreve o produto nas análises: a categoria e as características do cadastro, as mesmas de `GET /produtos`. */
-const caracteristicasSchema = produtoSchema.pick({ categoria: true, categoriaId: true, atributos: true, medida: true });
+const caracteristicasSchema = produtoSchema.pick({ categoria: true, categoriaId: true, atributos: true, atributosNa: true, medida: true });
 export type CaracteristicasProduto = z.infer<typeof caracteristicasSchema>;
 
 // ─── O que devo comprar? ───────────────────────────────────────────────

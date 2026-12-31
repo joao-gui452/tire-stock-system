@@ -67,6 +67,53 @@ describe.skipIf(!temBanco)("alteração de produtos em lote com banco real", () 
     expect((await ler(pneu.id)).atributos).toEqual({ largura: 175 });
   });
 
+  it("não se aplica: marca, desfaz e preenche, com motivo e auditoria", async () => {
+    const NA = { naoSeAplica: true };
+    const perfil = (de: unknown, para: unknown) => lote([{ id: pneu.id, atributos: { perfil: { de, para } } }], "185 R14 não tem perfil");
+    expect((await perfil(null, NA)).statusCode).toBe(200);
+    expect(await ler(pneu.id)).toMatchObject({ atributos: { largura: 175, aro: 13 }, atributosNa: ["perfil"], medida: "175 R13" });
+    const [log] = await auditorias();
+    expect([log?.motivo, log?.antes.atributosNa, log?.depois.atributosNa]).toEqual(["185 R14 não tem perfil", [], ["perfil"]]);
+
+    // Já estava marcado: nada muda. Quem ainda via vazio e quer preencher recebe o conflito.
+    expect((await perfil(null, NA)).json()).toEqual({ atualizados: 0 });
+    const conflito = await perfil(null, 70);
+    expect([conflito.statusCode, conflito.json().erro.detalhes.conflitos[0].atual]).toEqual([409, NA]);
+
+    expect((await perfil(NA, 70)).statusCode).toBe(200);
+    expect(await ler(pneu.id)).toMatchObject({ atributos: { perfil: 70 }, atributosNa: [] });
+    expect((await perfil(70, NA)).statusCode).toBe(200);
+    expect((await ler(pneu.id)).atributos).toEqual({ largura: 175, aro: 13 });
+    expect((await perfil(NA, null)).statusCode).toBe(200);
+    expect((await ler(pneu.id)).atributosNa).toEqual([]);
+
+    const outra = await lote([{ id: pneu.id, atributos: { amperagem: { de: null, para: NA } } }]);
+    expect([outra.statusCode, outra.json().erro.detalhes.invalidos[0].campo]).toEqual([422, "attr:amperagem"]);
+    expect((await lote([{ id: pneu.id, custo: { de: null, para: NA } }])).statusCode).toBe(400);
+  });
+
+  it("não se aplica na edição do produto: valor tira a marca e trocar de categoria limpa as que não existem mais", async () => {
+    const editar = (dados: object) => pedir("DONO", "PATCH", `/produtos/${pneu.id}`, { motivo: "Conferência", ...dados });
+    expect((await editar({ atributosNa: ["perfil"] })).json()).toMatchObject({ atributos: { largura: 175, aro: 13 }, atributosNa: ["perfil"] });
+    expect((await editar({ precoTabela: 10 })).json().atributosNa).toEqual(["perfil"]);
+    expect((await editar({ atributosNa: ["cor"] })).statusCode).toBe(422);
+    expect((await editar({ atributosNa: ["aro"] })).statusCode).toBe(422);
+    expect((await pedir("DONO", "PATCH", `/produtos/${pneu.id}`, { atributosNa: [] })).statusCode).toBe(400);
+    expect((await pedir("FUNCIONARIO", "PATCH", `/produtos/${pneu.id}`, { atributosNa: [], motivo: "Conferência" })).statusCode).toBe(403);
+
+    expect((await editar({ categoria: "Pneu remold", atributos: { largura: 175, aro: 13 } })).json().atributosNa).toEqual(["perfil"]);
+    expect((await editar({ atributos: { largura: 175, aro: 13, perfil: 70 } })).json()).toMatchObject({ atributos: { perfil: 70 }, atributosNa: [] });
+    await editar({ atributos: { largura: 175 }, atributosNa: ["perfil", "aro"] });
+    expect((await editar({ categoria: "Câmara de ar", atributos: {} })).json()).toMatchObject({ atributos: {}, atributosNa: ["aro"] });
+  });
+
+  it("marca que a versão antiga do sistema deixou para trás não aparece", async () => {
+    await sql`UPDATE produto SET atributos_na = '{perfil,aro,amperagem}' WHERE id = ${pneu.id}`; // aro tem valor; amperagem é de outra categoria
+    expect((await ler(pneu.id)).atributosNa).toEqual(["perfil"]);
+    await sql`UPDATE produto SET categoria = 'Bateria', categoria_id = (SELECT id FROM categoria WHERE nome = 'Bateria'), atributos = '{}' WHERE id = ${pneu.id}`;
+    expect((await ler(pneu.id)).atributosNa).toEqual(["amperagem"]);
+  });
+
   it("campo mudado por outra pessoa: devolve o conflito e não grava nada do lote", async () => {
     await pedir("DONO", "PATCH", `/produtos/${pneu.id}`, { precoTabela: 300, atributos: { largura: 185, aro: 13 }, motivo: "Outra tela" });
     const r = await lote([

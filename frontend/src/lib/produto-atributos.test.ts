@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Categoria, CategoriaAtributo, Produto, ProdutoInput } from "@borracharia/shared";
-import { atributosParaExibir, camposDaCategoria, errosDosAtributos, montarAtributos, montarPatch, mudouAtributos } from "./produto-atributos";
+import { atributosParaExibir, camposDaCategoria, errosDosAtributos, marcasDaCategoria, montarAtributos, montarPatch, mudouAtributos } from "./produto-atributos";
 
 const attr = (chave: string, tipo: CategoriaAtributo["tipo"], extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({
-  id: chave, chave, rotulo: chave, tipo, opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true, ...extra,
+  id: chave, chave, rotulo: chave, tipo, opcoes: null, sufixo: null, obrigatorio: false, cobrar: true, ordem: 1, ativo: true, ...extra,
 });
 const PNEU = [attr("aro", "numero"), attr("largura", "numero"), attr("perfil", "numero")];
 const CAMARA = [attr("aro", "numero"), attr("aplicacao", "lista", { opcoes: ["Carro", "Moto"] })];
@@ -11,11 +11,11 @@ const BATERIA = [attr("amperagem", "numero", { sufixo: " A", obrigatorio: true }
 const bateria: Categoria = { id: "b", nome: "Bateria", grupo: null, ordem: 1, ativa: true, totalProdutos: 1, atributos: BATERIA };
 
 const dados: ProdutoInput = {
-  codigo: null, nome: "Bateria Moura 60A", categoria: "Bateria", atributos: { amperagem: 60, marca: "Moura" }, veiculo: null, unidade: "un",
+  codigo: null, nome: "Bateria Moura 60A", categoria: "Bateria", atributos: { amperagem: 60, marca: "Moura" }, atributosNa: [], veiculo: null, unidade: "un",
   fornecedorId: null, custo: 300, precoTabela: 450, estoqueMinimo: 1,
 };
 const produto: Produto = {
-  ...dados, id: "p", categoriaId: "b", atributos: { amperagem: 60, marca: "Moura", antigo: "x" }, medida: null, ativo: true, saldo: 2, margem: 0.33, pendencias: [],
+  ...dados, id: "p", categoriaId: "b", atributos: { amperagem: 60, marca: "Moura", antigo: "x" }, atributosNa: [], medida: null, ativo: true, saldo: 2, margem: 0.33, pendencias: [],
 };
 
 describe("montarAtributos", () => {
@@ -54,11 +54,27 @@ describe("montarPatch", () => {
   it("trocar a categoria sempre manda os atributos, mesmo vazios", () => {
     const novo = { ...dados, categoria: "Outros", atributos: {} };
     const mudaram = mudouAtributos(produto, novo, {}, []);
-    expect(montarPatch(produto, novo, mudaram, "categoria errada")).toEqual({ categoria: "Outros", atributos: {}, motivo: "categoria errada" });
+    expect(montarPatch(produto, novo, mudaram, "categoria errada")).toEqual({ categoria: "Outros", atributos: {}, atributosNa: [], motivo: "categoria errada" });
   });
   it("apagar um valor conta como mudança; nada mudado devolve null", () => {
     expect(mudouAtributos(produto, dados, { amperagem: 60 }, BATERIA)).toBe(true);
     expect(montarPatch(produto, dados, false, "nada")).toBeNull();
+  });
+});
+
+describe("não se aplica", () => {
+  it("o dispensado não manda valor, não é cobrado e conta como mudança", () => {
+    const campos = { amperagem: "60", marca: "Moura" };
+    const atributos = montarAtributos(BATERIA, campos, ["amperagem"]);
+    expect(atributos).toEqual({ marca: "Moura" });
+    expect(errosDosAtributos(bateria, atributos, true, ["amperagem"])).toEqual({});
+    const novo = { ...dados, atributos, atributosNa: ["amperagem"] };
+    expect(mudouAtributos({ ...produto, atributos }, novo, atributos, BATERIA)).toBe(true);
+    expect(montarPatch(produto, novo, true, "não tem")).toEqual({ atributos, atributosNa: ["amperagem"], motivo: "não tem" });
+  });
+  it("trocar de categoria só guarda a marca que a nova também tem", () => {
+    expect(marcasDaCategoria(CAMARA, ["perfil", "aro"])).toEqual(["aro"]);
+    expect(marcasDaCategoria(BATERIA, ["antigo"])).toEqual([]);
   });
 });
 

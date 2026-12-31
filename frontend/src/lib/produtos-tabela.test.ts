@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
 import { colunasDasCategorias, filtrarProdutos } from "./produtos-tabela";
-import { ordenar } from "./tabela-planilha";
+import { comUnidade, ordenar } from "./tabela-planilha";
 
 const attr = (chave: string, extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({
-  id: chave, chave, rotulo: chave, tipo: "numero", opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true, ...extra,
+  id: chave, chave, rotulo: chave, tipo: "numero", opcoes: null, sufixo: null, obrigatorio: false, cobrar: true, ordem: 1, ativo: true, ...extra,
 });
 const cat = (id: string, atributos: CategoriaAtributo[]): Categoria => ({ id, nome: id, grupo: "G", ordem: 1, ativa: true, totalProdutos: 0, atributos });
 const prod = (nome: string, extra: Partial<Produto> = {}): Produto => ({
-  id: nome, nome, codigo: null, categoria: "a", categoriaId: "a", atributos: {}, medida: null, veiculo: null, unidade: "un", fornecedorId: null,
+  id: nome, nome, codigo: null, categoria: "a", categoriaId: "a", atributos: {}, atributosNa: [], medida: null, veiculo: null, unidade: "un", fornecedorId: null,
   custo: null, precoTabela: null, estoqueMinimo: 2, ativo: true, saldo: 5, margem: null, pendencias: [], ...extra,
 });
 
@@ -45,6 +45,12 @@ describe("colunasDasCategorias", () => {
     expect(peso?.sufixo).toBeUndefined();
     const valor = (categoriaId: string) => peso?.valor(prod("x", { categoriaId, atributos: { peso: 1.5 } }));
     expect([valor("a"), valor("b"), valor("c")]).toEqual(["1,5 g", "1,5 kg", null]);
+  });
+  it("dispensado aparece como \"Não se aplica\", só na categoria que tem a característica", () => {
+    const [col] = colunasDasCategorias([cat("a", [attr("perfil", { sufixo: "%" })])]);
+    expect(col?.valor(prod("x", { atributosNa: ["perfil"] }))).toBe("Não se aplica");
+    expect(col?.valor(prod("x", { atributosNa: ["perfil"], categoriaId: "b" }))).toBeNull();
+    expect([comUnidade("Não se aplica", "%"), comUnidade("70", "%"), comUnidade(3, undefined)]).toEqual(["Não se aplica", "70%", "3"]);
   });
   it("número ordena como número", () => {
     const [col] = colunasDasCategorias([cat("a", [attr("n")])]);

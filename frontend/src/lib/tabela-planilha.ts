@@ -1,3 +1,5 @@
+import type { NaoSeAplica } from "@borracharia/shared";
+
 /**
  * Núcleo puro das tabelas "estilo planilha" das Análises: filtro por coluna (AutoFiltro do Excel),
  * ordenação e contagem. Não conhece produtos: funciona com qualquer linha `T` descrita por colunas.
@@ -44,6 +46,15 @@ export const FILTROS_VAZIOS: Filtros = { valores: {}, faixas: {} };
 
 /** Rótulo do valor vazio nas listas de filtro. */
 export const ROTULO_VAZIO = "(vazio)";
+
+/** Texto da célula dispensada: a característica não serve para aquele item. */
+export const TEXTO_NAO_SE_APLICA = "Não se aplica";
+
+/** Valor com a unidade da coluna; "Não se aplica" não tem unidade. */
+export const comUnidade = (valor: string | number, sufixo: string | undefined): string => (valor === TEXTO_NAO_SE_APLICA ? valor : `${valor}${sufixo ?? ""}`);
+
+/** O que a pessoa fez numa célula editável: digitou um texto ou marcou "Não se aplica". */
+export type EntradaCelula = string | NaoSeAplica;
 
 export const ehNumerica = (tipo: TipoColuna): boolean => tipo !== "texto";
 

@@ -4,7 +4,7 @@ import { atributoChaveSchema } from "@borracharia/shared";
 import { acharAba, formDaCategoria, gerarChave, montarAbas, montarCriacao, montarEdicao, normalizarUnidade, novaColuna } from "./categorias";
 
 const attr = (chave: string, extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({
-  id: `id-${chave}`, chave, rotulo: chave, tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true, ...extra,
+  id: `id-${chave}`, chave, rotulo: chave, tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, cobrar: true, ordem: 1, ativo: true, ...extra,
 });
 const cat = (id: string, nome: string, extra: Partial<Categoria> = {}): Categoria => ({
   id, nome, grupo: null, ordem: 1, ativa: true, totalProdutos: 0, atributos: [], ...extra,
@@ -62,8 +62,8 @@ describe("montarCriacao", () => {
     expect(r).toEqual({ ok: true, dados: {
       nome: "Filtro", grupo: null, motivo: "novo tipo",
       atributos: [
-        { chave: "aplicacao", rotulo: "Aplicação", tipo: "lista", opcoes: ["Óleo", "Ar"], sufixo: null, obrigatorio: false },
-        { chave: "aplicacao_2", rotulo: "aplicacao", tipo: "numero", opcoes: null, sufixo: " mm", obrigatorio: false },
+        { chave: "aplicacao", rotulo: "Aplicação", tipo: "lista", opcoes: ["Óleo", "Ar"], sufixo: null, obrigatorio: false, cobrar: true },
+        { chave: "aplicacao_2", rotulo: "aplicacao", tipo: "numero", opcoes: null, sufixo: " mm", obrigatorio: false, cobrar: true },
       ],
     } });
   });
@@ -89,8 +89,14 @@ describe("montarEdicao", () => {
     expect(r).toEqual({ ok: true, dados: {
       nome: "Baterias", motivo: "ajuste",
       atributos: [{ chave: "marca", ativo: false }],
-      novosAtributos: [{ chave: "cor_2", rotulo: "Cor", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false }],
+      novosAtributos: [{ chave: "cor_2", rotulo: "Cor", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, cobrar: true }],
     } });
+  });
+  it("passar uma coluna para opcional manda só isso", () => {
+    const form = formDaCategoria(antes);
+    form.motivo = "ajuste";
+    form.colunas = form.colunas.map((c) => (c.chave === "marca" ? { ...c, cobrar: false } : c));
+    expect(montarEdicao(antes, form)).toEqual({ ok: true, dados: { motivo: "ajuste", atributos: [{ chave: "marca", cobrar: false }] } });
   });
   it("erro em coluna editada aponta para ela, não para a posição na lista enviada", () => {
     const form = formDaCategoria(antes);

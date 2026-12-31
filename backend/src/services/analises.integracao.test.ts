@@ -56,7 +56,7 @@ describe.skipIf(!temBanco)("análises com banco real", () => {
       await pedir("/estoque/movimentos", { motivo: "Estoque inicial", itens: [{ produtoId: id, tipo: "AJUSTE", quantidade: 10 }] });
     };
     await criar("pneu", { nome: "Pneu Kordiak", categoria: "Pneu", atributos: { largura: 175, perfil: 70, aro: 13 }, custo: 180, precoTabela: 260 });
-    await criar("remold", { nome: "Pneu 2056515", categoria: "Pneu remold", atributos: { largura: 185, aro: 14 }, custo: 90, precoTabela: 150 });
+    await criar("remold", { nome: "Pneu 2056515", categoria: "Pneu remold", atributos: { largura: 185, aro: 14 }, atributosNa: ["perfil"], custo: 90, precoTabela: 150 });
     await criar("filtro", { nome: "Peça A", categoria: CATEGORIA, atributos: { tipo_filtro: "Ar", rosca: 9.5 }, custo: 20, precoTabela: 50 });
     await criar("semCusto", { nome: "Bico", categoria: "Outros", precoTabela: 5 });
     await pedir("/vendas", { itens: [
@@ -74,13 +74,13 @@ describe.skipIf(!temBanco)("análises com banco real", () => {
 
   it("devolvem categoria e características do cadastro, inclusive da categoria criada pelo dono", async () => {
     const { margem, giro, comprar, descontos } = await tudo();
-    const filtro = { categoria: CATEGORIA, categoriaId: filtroId, atributos: { tipo_filtro: "Ar", rosca: 9.5 }, medida: null };
+    const filtro = { categoria: CATEGORIA, categoriaId: filtroId, atributos: { tipo_filtro: "Ar", rosca: 9.5 }, atributosNa: [], medida: null };
     expect(margem.porProduto.find((p) => p.produtoId === ids.filtro)).toMatchObject(filtro);
     expect(giro.itens.find((p) => p.produtoId === ids.filtro)).toMatchObject(filtro);
     expect(comprar.itens.find((p) => p.produtoId === ids.filtro)).toMatchObject(filtro);
     expect(descontos.itens).toMatchObject([{ produtoId: ids.filtro, ...filtro }]);
     // O nome diz outra medida: vale a do cadastro.
-    expect(giro.itens.find((p) => p.produtoId === ids.remold)).toMatchObject({ categoria: "Pneu remold", medida: "185 R14", atributos: { largura: 185, aro: 14 } });
+    expect(giro.itens.find((p) => p.produtoId === ids.remold)).toMatchObject({ categoria: "Pneu remold", medida: "185 R14", atributos: { largura: 185, aro: 14 }, atributosNa: ["perfil"] });
     expect(margem.porProduto.find((p) => p.produtoId === ids.pneu)?.medida).toBe("175/70 R13");
   });
 
@@ -100,6 +100,8 @@ describe.skipIf(!temBanco)("análises com banco real", () => {
 
   it("mudar nome, características ou categoria não mexe em número nenhum", async () => {
     const antes = numeros(await tudo());
+    await sql`UPDATE produto SET atributos_na = '{marca}' WHERE id = ${ids.filtro ?? ""}`; // chave que a categoria não tem: não aparece
+    expect((await tudo()).margem.porProduto.find((p) => p.produtoId === ids.filtro)?.atributosNa).toEqual([]);
     await sql`UPDATE produto SET nome = 'Sem pista ' || id, atributos = '{}' WHERE id IN ${sql([ids.pneu ?? "", ids.filtro ?? ""])}`;
     await sql`UPDATE produto SET categoria_id = ${filtroId}, atributos = '{"tipo_filtro":"Óleo"}' WHERE id = ${ids.pneu ?? ""}`;
     const depois = await tudo();
