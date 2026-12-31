@@ -1,5 +1,5 @@
 import {
-  escreverMedida, juntarAmperagem, juntarViscosidade, medidaDosAtributos, semAcento, trocarMedidas, virarGrauUnico,
+  escreverMedida, juntarAmperagem, juntarDot, juntarViscosidade, juntarVolume, medidaDosAtributos, semAcento, trocarMedidas, virarGrauUnico, zeroPorO,
   type AtributosProduto, type CandidatoProduto, type Medida, type StatusLinhaCompra,
 } from "@borracharia/shared";
 
@@ -41,9 +41,12 @@ const MAX_ALTERNATIVAS = 4;
 const palavraDaMedida = (m: Medida): string => `medida${escreverMedida(m).replace(/[^\dR]/gi, "").toLowerCase()}`;
 
 export function normalizar(s: string): string {
-  return semAcento(juntarAmperagem(virarGrauUnico(juntarViscosidade(trocarMedidas(s, (m) => ` ${palavraDaMedida(m)} `)))))
+  return semAcento(juntarDot(juntarVolume(juntarAmperagem(virarGrauUnico(juntarViscosidade(trocarMedidas(s, (m) => ` ${palavraDaMedida(m)} `)))))))
     .replace(/[^a-z0-9]+/g, " ")
-    .trim();
+    .trim()
+    .split(" ")
+    .map(zeroPorO)
+    .join(" ");
 }
 
 function singular(t: string): string {

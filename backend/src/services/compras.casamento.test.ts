@@ -158,6 +158,19 @@ describe("casar pelas características e pela escrita única", () => {
   });
 });
 
+describe("escrita única na lista: DOT, volume e código", () => {
+  const p = (nome: string, codigo: string | null = null): ProdutoParaCasar => ({ id: nome, nome, codigo, atributos: {}, saldo: 1, custo: null });
+  it("casa nos dois sentidos", () => {
+    for (const [termo, nome] of [["fluido dot4", "Fluido DOT 4"], ["fluido dot-4", "Fluido DOT4"], ["spray 300ml", "Spray 300 ml"], ["filtro w0b123", "Filtro WOB123"]] as const) {
+      expect(casar(termo, [p(nome), p("Fluido DOT 3"), p("Spray 500 ml")]), termo).toMatchObject({ status: "RESOLVIDA", melhor: { nome } });
+    }
+    expect(casar("wob123", [p("Filtro blindado", "W0B123")])).toMatchObject({ status: "RESOLVIDA" });
+  });
+  it("filtro da categoria Óleo continua fora de óleo 5w30", () => {
+    expect(casar("óleo 5w30", [p("Filtro óleo W0B123"), p("Filtro de óleo 1 L")])).toMatchObject({ melhor: null, alternativas: [] });
+  });
+});
+
 describe("medida e viscosidade não viram quantidade", () => {
   it.each([
     ["2x pneu 90/90-18", "pneu 90/90R18", 2],
