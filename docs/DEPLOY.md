@@ -343,3 +343,59 @@ O vigia automático da Sirius (`watchdog.sh`) não acompanha os nossos container
 - **Alguém saiu da loja ou perdeu o celular.** Ainda não há tela para isso. Gerar uma provisória para a pessoa derruba todos os acessos dela na hora.
 - **O que o funcionário não vê:** custo, margem, lucro, análises e notas fiscais. Isso é cortado na API, não só na tela.
 - **Ensaio no PC com Docker do snap.** Ele não aceita `no-new-privileges` nem consegue parar containers (`permission denied`). O primeiro se resolve com `SEM_NOVOS_PRIVILEGIOS=false`; o segundo, só trocando o Docker do snap pelo oficial.
+
+## 13. Aplicar o plano de características
+
+Muda categorias, características, códigos e nomes de muitos produtos de uma vez, a partir de um arquivo preparado antes ([CARACTERISTICAS.md](CARACTERISTICAS.md), seção 5). Estoque, preço, custo e vendas não mudam: o comando confere isso e desfaz tudo se mudarem.
+
+O plano tem dados da loja: nunca vai para o git. Ponha numa pasta só sua na VPS, porque o plano inverso é gravado nela:
+
+```bash
+mkdir -p -m 700 ~/plano-caracteristicas        # na VPS
+scp plano-caracteristicas.json USUARIO@VPS:plano-caracteristicas/    # no seu PC
+```
+
+### Ensaio numa cópia do banco
+
+```bash
+cd /opt/services/borracharia
+P=~/plano-caracteristicas/plano-caracteristicas.json
+scripts/ops/backup-postgres.sh                                     # mostra o arquivo criado
+scripts/ops/restaurar-postgres.sh --novo-banco ensaio_plano /backup/borracharia/ARQUIVO.dump
+
+scripts/ops/aplicar-caracteristicas.sh --banco ensaio_plano $P --leva A             # prévia
+scripts/ops/aplicar-caracteristicas.sh --banco ensaio_plano $P --leva A --gravar
+scripts/ops/aplicar-caracteristicas.sh --banco ensaio_plano $P --leva B --gravar
+```
+
+Confira na saída: a linha `Banco: ensaio_plano`, a lista de mudanças e a tabela "antes / depois" com valores iguais. Ensaie também a volta com o arquivo `plano-caracteristicas-inverso-A-DATA.json` que apareceu na pasta. Depois apague a cópia e os inversos do ensaio, que não servem para o banco de verdade:
+
+```bash
+docker compose exec borracharia-db sh -c 'dropdb -U "$POSTGRES_USER" ensaio_plano'
+rm ~/plano-caracteristicas/*-inverso-*.json
+```
+
+### Aplicar de verdade
+
+Com a loja fechada. O `--gravar` faz um backup antes, sozinho.
+
+```bash
+scripts/ops/aplicar-caracteristicas.sh $P --leva A                 # prévia: leia inteira
+scripts/ops/aplicar-caracteristicas.sh $P --leva A --gravar
+```
+
+A leva B (nomes), alguns dias depois, com os mesmos dois comandos e `--leva B`. Se houver mais de um dono, acrescente `--usuario EMAIL`.
+
+Se aparecer "O cadastro não está como o plano esperava", alguém mudou aqueles produtos depois que o plano foi feito. Nada foi gravado. Corrija o plano ou tire o item, e rode a prévia de novo.
+
+### Voltar atrás
+
+Primeiro a leva B, depois a A, cada uma com o seu plano inverso:
+
+```bash
+I=~/plano-caracteristicas/plano-caracteristicas-inverso-B-DATA.json
+scripts/ops/aplicar-caracteristicas.sh $I --leva B
+scripts/ops/aplicar-caracteristicas.sh $I --leva B --gravar
+```
+
+O inverso também para se alguém tiver mudado um daqueles campos depois. Guarde os inversos até ter certeza do resultado.

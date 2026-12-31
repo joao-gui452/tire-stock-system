@@ -1,6 +1,6 @@
 # Características dos produtos: proposta e plano
 
-Estudo para tirar do nome o que deveria ser coluna. Nada daqui está implementado. Os exemplos são genéricos; a lista real da loja não entra no repositório. O modelo atual está em [CATEGORIAS.md](CATEGORIAS.md).
+Estudo para tirar do nome o que deveria ser coluna. O que já foi feito está em [CATEGORIAS.md](CATEGORIAS.md) e na seção 5. Os exemplos são genéricos; a lista real da loja não entra no repositório.
 
 ## Resumo
 
@@ -124,6 +124,15 @@ Cuidados:
 - **Junção em cadeia:** recusar destino já juntado e, ao juntar um produto que já recebeu outros, atualizar o destino deles.
 - **Desfazer:** novos AJUSTES e reativar, também com motivo.
 
+Como ficou (PR 6, migration 011):
+
+- Página do produto, "Juntar com outro cadastro", só para o dono. Serviço em `backend/src/services/juncao.service.ts`.
+- `juntado_em` aponta sempre para o destino final. O registro para desfazer (nome antigo, códigos, preço, cadeia) fica na auditoria, ação `JUNTAR`.
+- O pedido leva o estoque que a pessoa viu: se alguém vendeu enquanto ela contava, é recusado.
+- Desfazer pede a contagem dos dois, porque o que se vendeu depois da junção não diz de qual era. Vendas novas ficam no que ficou.
+- O custo do que fica não muda na junção: as vendas importadas da planilha usam o custo atual do cadastro, e mudá-lo mudaria o lucro passado.
+- O total de unidades vendidas muda com o fator (1 caixa passa a contar 12). Faturamento, custo e lucro não.
+
 ## 5. Plano em PRs
 
 Nesta ordem. Os quatro primeiros não mudam nenhum dado da loja.
@@ -141,24 +150,55 @@ Por que esta ordem: o 1 e o 2 evitam que a busca e as Análises quebrem quando o
 
 ### Comando de aplicação (PR 5)
 
-- Fica em `backend/src/cli`, porque a imagem de produção só tem o código compilado.
+- Fica em `backend/src/cli/aplicar-caracteristicas.ts`, porque a imagem de produção só tem o código compilado. Na VPS, use `scripts/ops/aplicar-caracteristicas.sh`.
 - O plano fica **fora do git**, com valor de antes (`de`) e de depois (`para`) por campo, e o id de cada produto.
-- Sem `--gravar`, só mostra a prévia. Com `--gravar`, usa os mesmos serviços das telas, com o usuário dono e um motivo, tudo numa transação. A auditoria guarda antes e depois de cada produto e categoria.
-- Se algum valor já não for o `de`, para sem gravar nada.
-- Gera junto o plano inverso.
+- Sem `--gravar`, só mostra a prévia, que percorre o mesmo caminho da gravação e desfaz no fim. Com `--gravar`, usa os mesmos serviços das telas, com o usuário dono e um motivo, tudo numa transação. A auditoria guarda antes e depois de cada produto e categoria.
+- `--leva A` aplica categorias, características e códigos; `--leva B`, os nomes. A leva C nunca é aplicada, e um campo que está nela é recusado nas outras.
+- Se algum valor já não for o `de`, para sem gravar nada e lista todos os casos. O mesmo vale para produto que não existe mais ou está desativado, nome ou código repetido e valor que a tela não aceitaria.
+- Se tudo já está no `para`, diz que a leva já está aplicada. Se só uma parte está, para: alguém mexeu no cadastro depois do plano.
+- No fim, prova que não mudaram a quantidade de produtos, o estoque, o preço e o custo de cada um, os movimentos, as vendas, o faturamento e o custo do vendido. Se algo mudar, desfaz.
+- Grava o plano inverso na pasta do plano, antes de confirmar.
+
+Formato do plano (valores fictícios):
+
+```json
+{
+  "versao": 1,
+  "categorias": {
+    "novas": [{ "nome": "Filtro", "grupo": null, "atributos": [
+      { "chave": "tipo", "rotulo": "Tipo", "tipo": "lista", "opcoes": ["Óleo", "Ar"], "sufixo": null, "obrigatorio": false, "cobrar": true }] }],
+    "ajustes": [{ "categoria": "Pneu", "novosAtributos": [
+      { "chave": "marca", "rotulo": "Marca", "tipo": "texto", "opcoes": null, "sufixo": null, "obrigatorio": false, "cobrar": false }] }]
+  },
+  "levaA": { "motivo": "Características dos produtos", "itens": [
+    { "id": "ID-DO-PRODUTO", "produto": "Nome atual, só para as mensagens", "campos": {
+      "categoria": { "de": "Óleo", "para": "Filtro" },
+      "codigo": { "de": null, "para": "ABC123" },
+      "atributos": { "tipo": { "de": null, "para": "Óleo" }, "viscosidade": { "de": "5W-30", "para": null } },
+      "atributos_na": { "de": [], "para": ["formato"] } } }] },
+  "levaB": { "motivo": "Nomes padronizados", "itens": [
+    { "id": "ID-DO-PRODUTO", "produto": "Nome atual", "campos": { "nome": { "de": "Nome atual", "para": "Filtro de óleo Marca ABC123" } } }] },
+  "levaC": { "aplicar": false, "itens": [{ "id": "ID-DO-PRODUTO", "camposFora": ["nome", "atributos.marca"] }] }
+}
+```
+
+- `para: null` limpa. Ao trocar de categoria, o plano precisa limpar a característica que a nova não tem; senão, o comando para e diz qual é.
+- `atributos_na` é a lista inteira das marcas "não se aplica". As chaves são as de [CATEGORIAS.md](CATEGORIAS.md).
+- Categoria ou característica que já existe igual é aproveitada; diferente, para. O comando não muda definição que está em uso.
+- Os nomes valem como estão no plano: o comando não os recalcula.
+- O plano inverso usa mais dois campos: `categorias.remover` (apaga a categoria nova; se ela já ganhou outros produtos, só oculta) e `ocultarAtributos` nos ajustes. Característica não se apaga: fica oculta, e volta se o plano for aplicado de novo.
 
 ### Aplicar na produção
 
 1. Responder às perguntas em aberto e fechar o plano. Só entra o que está marcado como certo ou já foi conferido.
 2. Fazer o deploy dos PRs 1 a 5. O script de deploy já faz backup antes da migration.
-3. **Ensaio:** restaurar o backup do dia num banco separado (`scripts/ops/restaurar-postgres.sh --novo-banco`), rodar o comando ali e conferir. Comparar antes e depois: número de produtos, estoque de cada um, número de movimentos e margem total devem ser iguais. Só podem mudar categoria, características, código e nome.
-4. Com a loja fechada: backup, prévia, `--gravar`, e a mesma comparação.
-5. Fazer em duas levas: primeiro categorias, características e códigos; os nomes alguns dias depois.
-6. Repetidos: pela tela, um a um, depois de contar.
+3. Ensaiar numa cópia do banco e só depois gravar, com a loja fechada: passo a passo em [DEPLOY.md](DEPLOY.md), seção 13.
+4. Fazer em duas levas: primeiro a A; a B alguns dias depois.
+5. Repetidos: pela tela, um a um, depois de contar.
 
 ### Voltar atrás
 
-- **Dados:** rodar o plano inverso, com motivo. A auditoria mostra as duas mudanças.
+- **Dados:** rodar o plano inverso, da leva B e depois da A. A auditoria mostra as duas mudanças.
 - **Programa:** `scripts/ops/deploy.sh --voltar VERSAO`. As colunas novas têm valor padrão e a versão antiga convive com elas.
 - **Banco inteiro:** restaurar o backup só em último caso, porque perde o que foi lançado depois dele.
 - **Juntar repetidos:** não volta com a versão antiga, que ignoraria `juntado_em`. Desfazer pela própria tela.

@@ -4,6 +4,7 @@ import { registrarAuditoria } from "../lib/audit.js";
 import { sql, type Tx } from "../lib/db.js";
 import { ErroConflito, ErroNaoEncontrado, ErroRegraNegocio, ErroValidacao } from "../lib/erros.js";
 import { registrarMovimentos } from "./estoque.service.js";
+import { travarFamilia } from "./juncao.service.js";
 import { calcularTotais, exigeMotivoPreco } from "./vendas.calculo.js";
 
 interface LinhaVenda {
@@ -182,9 +183,15 @@ export async function cancelarVenda(id: string, { motivo }: CancelarVenda, usuar
                        motivo_cancelamento = ${motivo}
       WHERE id = ${id}
     `;
+    // Produto juntado a outro depois da venda: a devolução vai para o que ficou, com o fator.
+    const produtos = await travarFamilia(tx, itens.map((i) => i.produtoId));
+    const devolucao = itens.map((i) => {
+      const p = produtos.get(i.produtoId);
+      return { produtoId: p?.juntadoEm ?? i.produtoId, quantidade: i.quantidade * (p?.fatorJuncao ?? 1) };
+    });
     await registrarMovimentos(
       tx,
-      itens.map((i) => ({ produtoId: i.produtoId, tipo: "AJUSTE" as const, quantidade: i.quantidade, precoUnitario: null })),
+      devolucao.map((d) => ({ ...d, tipo: "AJUSTE" as const, precoUnitario: null })),
       { motivo: `Cancelamento da venda #${v.numero}: ${motivo}`, usuarioId, origem: "venda", permitirInativo: true },
     );
     await registrarAuditoria(tx, {

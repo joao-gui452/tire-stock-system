@@ -14,6 +14,7 @@ import authPlugin from "./auth/plugin.js";
 import { recusarSenhaDeExemplo } from "./auth/senha-exemplo.js";
 import authRoutes from "./routes/auth.routes.js";
 import produtosRoutes from "./routes/produtos.routes.js";
+import juncaoRoutes from "./routes/juncao.routes.js";
 import categoriasRoutes from "./routes/categorias.routes.js";
 import estoqueRoutes from "./routes/estoque.routes.js";
 import fornecedoresRoutes from "./routes/fornecedores.routes.js";
@@ -81,6 +82,7 @@ export async function buildServer(aoRegistrarRota?: (rota: RouteOptions) => void
     async (v1) => {
       await v1.register(authRoutes);
       await v1.register(produtosRoutes);
+      await v1.register(juncaoRoutes);
       await v1.register(categoriasRoutes);
       await v1.register(estoqueRoutes);
       await v1.register(fornecedoresRoutes);
