@@ -3,14 +3,16 @@
 import { use, useState } from "react";
 import Link from "@/components/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowLeftRight } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, Combine } from "lucide-react";
 import { toast } from "sonner";
 import type { ProdutoPatch, TipoMovimento } from "@borracharia/shared";
+import { AvisoJuntado, CadastrosRecebidos } from "@/components/juntar/avisos";
 import { MovimentoFolha } from "@/components/movimento-folha";
 import { SeloEstoque } from "@/components/produtos/colunas";
 import { ProdutoForm } from "@/components/produto-form";
 import { Botao, Carregando, Cartao } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
+import { useJuncao } from "@/hooks/use-juncao";
 import { useAtualizarProduto, useMovimentos, useProduto } from "@/hooks/use-produtos";
 import { mensagemDeErro } from "@/lib/api-client";
 import { voltaDoProduto } from "@/lib/cadastros-incompletos";
@@ -29,6 +31,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
   const { data: produto, isLoading, isError } = useProduto(id);
   const { data: categorias } = useCategorias();
   const { data: movimentos } = useMovimentos(id);
+  const { data: juncao } = useJuncao(id);
   const atualizar = useAtualizarProduto(id);
   const [movendo, setMovendo] = useState(false);
   const [editando, setEditando] = useState(volta.completando);
@@ -70,20 +73,21 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
           <h1 className="text-xl font-bold leading-snug">{produto.nome}</h1>
           <p className="text-sm text-neutral-500">{produto.categoria}{produto.codigo ? `, código ${produto.codigo}` : ""}</p>
         </div>
-        <div className="flex w-full gap-2 sm:w-auto">
+        {juncao?.destino ? null : <div className="flex w-full gap-2 sm:w-auto">
           {ehDono ? <Botao variante="secundario" className="min-h-11 flex-1 text-sm" onClick={() => setEditando((v) => !v)}>{editando ? "Cancelar" : "Editar"}</Botao> : null}
           <Botao className="min-h-11 flex-1 text-sm" onClick={() => setMovendo(true)}><ArrowLeftRight aria-hidden className="size-4" /> Movimentar</Botao>
-        </div>
+        </div>}
       </div>
+      {juncao?.destino ? <AvisoJuntado produto={produto} destino={juncao.destino} ehDono={ehDono} /> : null}
 
       <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
         <Cartao className="shadow-none">
           <div className="flex items-center gap-3 border-b border-neutral-200 pb-3">
             <p className="text-3xl font-bold leading-none tabular-nums">{produto.saldo}</p>
             <p className="text-sm text-neutral-600">em estoque<span className="block text-neutral-500">mínimo {produto.estoqueMinimo}</span></p>
-            <span className="ml-auto"><SeloEstoque p={produto} /></span>
+            {juncao?.destino ? null : <span className="ml-auto"><SeloEstoque p={produto} /></span>}
           </div>
-          {ehDono && editando ? <div className="pt-4"><ProdutoForm inicial={produto} onSalvar={salvar} /></div> : (
+          {ehDono && editando && !juncao?.destino ? <div className="pt-4"><ProdutoForm inicial={produto} onSalvar={salvar} /></div> : (
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 pt-3 text-sm sm:grid-cols-3">
               {dados.map((d) => (
                 <div key={d.rotulo} className="min-w-0">
@@ -111,6 +115,11 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
           </ul>
         </Cartao>
       </div>
+
+      {juncao ? <CadastrosRecebidos recebidos={juncao.recebidos} /> : null}
+      {ehDono && produto.ativo ? (
+        <Link href={`/produtos/${id}/juntar`} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-neutral-600 hover:text-neutral-900"><Combine aria-hidden className="size-4" /> Juntar com outro cadastro</Link>
+      ) : null}
 
       <MovimentoFolha produto={produto} aberta={movendo} onFechar={() => setMovendo(false)} />
     </div>

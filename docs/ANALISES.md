@@ -19,6 +19,7 @@ Margem, giro, comprar e descontos devolvem `categoria`, `categoriaId`, `atributo
 - Ordem: urgência, depois lucro potencial (preço de tabela − custo) × quantidade, depois nome.
 
 ## Margem, giro e resumo
+- Cadastro juntado a outro (migration 011): as vendas dele contam no que ficou, com quantidade × fator e preço, tabela e custo ÷ fator. Faturamento, custo e lucro não mudam.
 - Margem = lucro ÷ receita **só dos itens com custo**; receita sem custo aparece à parte.
 - Giro = unidades vendidas no período ÷ saldo atual; "parado" = tem saldo e não vendeu; dinheiro parado = saldo × custo.
 - Resumo: faturamento, lucro, margem, nº de vendas, ticket médio (só vendas registradas no sistema), descontos (tabela − cobrado) e os 5 motivos mais frequentes.

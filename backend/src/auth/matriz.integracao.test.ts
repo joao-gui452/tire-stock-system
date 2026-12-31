@@ -21,6 +21,9 @@ const MATRIZ: Record<string, "PUBLICA" | "USUARIO" | "DONO"> = {
   "PATCH /produtos/lote": "DONO",
   "PATCH /produtos/:id": "DONO",
   "DELETE /produtos/:id": "DONO",
+  "GET /produtos/:id/juncao": "USUARIO",
+  "POST /produtos/:id/juntar": "DONO",
+  "POST /produtos/:id/desfazer-juncao": "DONO",
 
   "GET /categorias": "USUARIO",
   "POST /categorias": "DONO",

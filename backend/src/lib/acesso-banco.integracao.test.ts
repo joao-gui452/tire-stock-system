@@ -34,6 +34,15 @@ describe.skipIf(!temBanco)("usuário limitado do banco", () => {
     await api.begin((tx) => tx`SELECT id FROM produto FOR UPDATE`);
   });
 
+  it("consegue juntar produtos e ler as vendas pela view recriada", async () => {
+    const [a, b] = await api<{ id: string }[]>`INSERT INTO produto (nome, categoria) VALUES ('Repetido A', 'Outros'), ('Repetido B', 'Outros') RETURNING id`;
+    await api`INSERT INTO movimento_estoque (produto_id, tipo, quantidade, preco_unitario, motivo) VALUES (${b?.id ?? ""}, 'VENDA', -1, 24, 'Histórico')`;
+    await api`UPDATE produto SET ativo = false, juntado_em = ${a?.id ?? ""}, fator_juncao = 12 WHERE id = ${b?.id ?? ""}`;
+    await api`UPDATE produto_fornecedor_apelido SET produto_id = ${a?.id ?? ""} WHERE produto_id = ${b?.id ?? ""}`;
+    expect(await api`SELECT produto_id, quantidade, preco_cobrado::float8 AS preco FROM venda_linha`).toEqual([{ produto_id: a?.id, quantidade: 12, preco: 2 }]);
+    await expect(api`UPDATE produto SET ativo = true WHERE id = ${b?.id ?? ""}`).rejects.toMatchObject({ code: "23514" });
+  });
+
   it("consegue trocar a senha provisória", async () => {
     const [u] = await api<{ id: string }[]>`INSERT INTO usuario (nome, email, senha_hash, papel, senha_provisoria_expira_em) VALUES ('Teste', 'troca@teste.local', 'x', 'DONO', now()) RETURNING id`;
     const id = u?.id ?? "";
