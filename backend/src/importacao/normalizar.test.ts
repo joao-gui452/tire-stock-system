@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  categoriaParaGravar,
   chaveNome,
   inferirCategoria,
   limparPreco,
@@ -72,9 +73,26 @@ describe("inferirCategoria", () => {
     ["Aro 13 liga (conjunto)", "Roda"],
     ["15w40 lubrax", "Óleo"],
     ["Caixa de óleo 20W50 (Caixa 12)", "Óleo"],
-    ["Silicone Spray", "Outros"],
+    ["Silicone Spray", "Fluidos e sprays"],
+    ["Filtro de óleo carro", "Filtro"],
+    ["Óleo de freio DOT 4", "Fluidos e sprays"],
+    ["Fluido de freio hidráulico DOT 3", "Fluidos e sprays"],
+    ["Aditivo para radiador", "Fluidos e sprays"],
+    ["Fluido de direção hidráulica", "Óleo"],
+    ["Óleo hidráulico", "Óleo"],
+    ["Pastilha de freio", "Outros"],
   ])("%s → %s", (nome, categoria) => {
     expect(inferirCategoria(nome)).toBe(categoria);
+  });
+});
+
+describe("categoriaParaGravar", () => {
+  const cat = (nome: string, ativa = true) => ({ id: nome, nome, grupo: null, ordem: 1, ativa, totalProdutos: 0, atributos: [] });
+  it("Filtro e Fluidos viram Outros se a loja não tem a categoria; as outras não são trocadas em silêncio", () => {
+    expect(categoriaParaGravar("Filtro", [cat("Outros"), cat("filtro")])?.nome).toBe("filtro");
+    expect(categoriaParaGravar("Filtro", [cat("Outros"), cat("Filtro", false)])?.nome).toBe("Outros");
+    expect(categoriaParaGravar("Fluidos e sprays", [cat("Outros")])?.nome).toBe("Outros");
+    expect(categoriaParaGravar("Pneu", [cat("Outros")])).toBeUndefined();
   });
 });
 

@@ -7,6 +7,7 @@
  * Idempotente: se já existem movimentos com origem 'planilha', aborta sem gravar.
  */
 import { z } from "zod";
+import { categoriaParaGravar } from "../src/importacao/normalizar.js";
 import { construirPlano } from "../src/importacao/plano.js";
 import { lerPlanilha } from "../src/importacao/ler-planilha.js";
 import { formatarRelatorio } from "../src/importacao/relatorio.js";
@@ -35,7 +36,8 @@ if (!gravar) {
 
 const { sql } = await import("../src/lib/db.js");
 const { registrarAuditoria } = await import("../src/lib/audit.js");
-const { extrairAtributos } = await import("../src/categorias/extrair-atributos.js");
+const { atributosDoNome } = await import("../src/categorias/extrair-atributos.js");
+const { listarCategorias } = await import("../src/services/categoria.service.js");
 
 try {
   const resultado = await sql.begin(async (tx) => {
@@ -44,6 +46,7 @@ try {
 
     const idPorChave = new Map<string, string>();
     let reaproveitados = 0;
+    const categorias = await listarCategorias(tx);
     for (const p of plano.produtos) {
       const [existente] = await tx<{ id: string }[]>`SELECT id FROM produto WHERE lower(btrim(nome)) = ${p.nome.toLowerCase()}`;
       if (existente) {
@@ -51,14 +54,16 @@ try {
         reaproveitados++;
         continue;
       }
+      const categoria = categoriaParaGravar(p.categoria, categorias);
+      if (!categoria) throw new Error(`A categoria "${p.categoria}" não existe ou está oculta. Nada foi gravado.`);
       const [novo] = await tx<{ id: string }[]>`
         INSERT INTO produto (nome, categoria, atributos, veiculo, custo, preco_tabela)
-        VALUES (${p.nome}, ${p.categoria}, ${tx.json(extrairAtributos(p.categoria, p.nome))}, ${p.veiculo}, ${p.custo}, ${p.precoTabela})
+        VALUES (${p.nome}, ${categoria.nome}, ${tx.json(atributosDoNome(categoria, p.nome))}, ${p.veiculo}, ${p.custo}, ${p.precoTabela})
         RETURNING id
       `;
       if (!novo) throw new Error(`INSERT do produto "${p.nome}" não retornou linha`);
       idPorChave.set(p.chave, novo.id);
-      await registrarAuditoria(tx, { usuarioId: null, entidade: "produto", entidadeId: novo.id, acao: "CRIAR", depois: p, motivo: MOTIVO });
+      await registrarAuditoria(tx, { usuarioId: null, entidade: "produto", entidadeId: novo.id, acao: "CRIAR", depois: { ...p, categoria: categoria.nome }, motivo: MOTIVO });
     }
 
     for (const m of plano.movimentos) {
