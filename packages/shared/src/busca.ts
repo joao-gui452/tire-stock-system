@@ -87,7 +87,7 @@ export function criarBusca(digitado: string): (p: ProdutoBuscavel) => boolean {
   if (q === "") return () => true;
   const medidas = medidasNoTexto(q);
   const resto = juntarAmperagem(virarGrauUnico(juntarViscosidade(trocarMedidas(q, () => " "))))
-    .replace(/(^|[\s\d])zr(?=\d|\s|$)/g, "$1r")
+    .replace(/(^|[\s\d]|\/\d{2}(?=z$))zr?(?=\d|\s|$)/g, (m, antes: string) => (m.endsWith("zr") || antes.includes("/") ? `${antes}r` : m))
     .replace(/\baro (?=\d)/g, "aro")
     .split(/\s+/)
     .filter(Boolean);

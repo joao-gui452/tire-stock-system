@@ -33,7 +33,10 @@ const FIM_SOLTO = String.raw`(?:(?=(?:C|LT|TL|TT)(?![\p{L}\d]))|(?![\p{L}\d]))`;
 const REGRAS: ReadonlyArray<{ re: RegExp; ler: (m: RegExpExecArray) => Medida | null }> = [
   { // 31x10.50R15
     re: new RegExp(String.raw`(?<!\d)(\d{2})\s?[x/]\s?(\d{1,2}[.,]\d{1,2})\s?-?\s?(?:Z?R|-)?\s?${ARO}`, "giu"),
-    ler: (m) => ({ diametro: numero(m[1]), largura: numero(m[2]), perfil: null, aro: numero(m[3]), polegadas: true }),
+    ler: (m) => {
+      const [diametro, largura, aro] = [numero(m[1]), numero(m[2]), numero(m[3])];
+      return entre(diametro, 25, 44) && entre(largura, 7, 16) && entre(aro, 12, 24) ? { diametro, largura, perfil: null, aro, polegadas: true } : null;
+    },
   },
   { // 175/70 R13, 90/90-18, 295/80R22.5. Sem R nem traço, letra depois do aro é outra coisa ("50/60 10A").
     re: new RegExp(String.raw`(?<!\d)(\d{2,3})\s?/\s?(\d{2,3})\s?(?:(?:-|Z?R|B)\s?${ARO}|${ARO}${FIM_SOLTO})`, "giu"),
