@@ -11,9 +11,9 @@ export function useCategorias() {
   return useQuery({ queryKey: [CHAVE], queryFn: async () => (await api.get<Categoria[]>("/categorias")).data });
 }
 
-/** Renomear a categoria muda o nome nos produtos: as duas listas são recarregadas. */
+/** Renomear a categoria muda o nome nos produtos e nas análises: tudo é recarregado. */
 function invalidar(qc: ReturnType<typeof useQueryClient>) {
-  return Promise.all([qc.invalidateQueries({ queryKey: [CHAVE] }), qc.invalidateQueries({ queryKey: ["produtos"] })]);
+  return Promise.all([qc.invalidateQueries({ queryKey: [CHAVE] }), qc.invalidateQueries({ queryKey: ["produtos"] }), qc.invalidateQueries({ queryKey: ["analises"] })]);
 }
 
 export function useCriarCategoria() {

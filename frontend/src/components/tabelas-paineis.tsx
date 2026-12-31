@@ -1,10 +1,33 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { DescontoLinha, GiroItem, MargemCategoria } from "@borracharia/shared";
-import { TabelaPlanilha, type Coluna } from "@/components/tabela-planilha";
+import type { CaracteristicasProduto, Categoria, DescontoLinha, GiroItem, MargemCategoria } from "@borracharia/shared";
+import { AbasProdutos } from "@/components/produtos/abas";
+import { TabelaPlanilha, type Coluna, type TabelaPlanilhaProps } from "@/components/tabela-planilha";
+import { acharAba, produtosDaAba } from "@/lib/categorias";
+import { colunasDaAba } from "@/lib/produtos-tabela";
+import { abasComLinhas, ordenarColunas } from "@/lib/tabela-analise";
 import { cn, formatarData, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { agruparMotivos, percentualDesconto, somar, type MotivoAgrupado } from "@/lib/tabelas-paineis";
+
+/** Tabela com as abas de Produtos em cima: cada aba traz as colunas das próprias categorias. */
+function TabelaPorCategoria<T extends CaracteristicasProduto>({ linhas, categorias, nome, numeros, ...tabela }: Omit<TabelaPlanilhaProps<T>, "colunas"> & {
+  categorias: readonly Categoria[];
+  nome: Coluna<T>;
+  numeros: ReadonlyArray<Coluna<T>>;
+}) {
+  const [tipo, setTipo] = useState<string | null>(null);
+  const abas = useMemo(() => abasComLinhas(categorias, linhas), [categorias, linhas]);
+  const aba = acharAba(abas, tipo);
+  const daAba = useMemo(() => produtosDaAba(linhas, aba), [linhas, aba]);
+  const colunas = useMemo(() => ordenarColunas(nome, colunasDaAba<T>(aba?.categorias ?? null), numeros), [aba, nome, numeros]);
+  return (
+    <div className="flex h-full flex-col">
+      <AbasProdutos abas={abas} aba={aba} produtos={linhas} onEscolher={(a) => setTipo(a?.id ?? null)} />
+      <div className="min-h-0 flex-1"><TabelaPlanilha key={aba?.id ?? "todos"} {...tabela} linhas={daAba} colunas={colunas} /></div>
+    </div>
+  );
+}
 
 // ─── Descontos ─────────────────────────────────────────────────────────
 
@@ -16,10 +39,9 @@ const COLUNAS_MOTIVOS: ReadonlyArray<Coluna<MotivoAgrupado>> = [
   { chave: "pct", rotulo: "% sobre a tabela", tipo: "percentual", valor: (m) => percentualDesconto(m.valor, m.valorTabela) },
 ];
 
+const PRODUTO_VENDIDO: Coluna<DescontoLinha> = { chave: "produto", rotulo: "Produto", tipo: "texto", longa: true, valor: (l) => l.produto, classe: () => "font-medium" };
 const COLUNAS_VENDAS: ReadonlyArray<Coluna<DescontoLinha>> = [
   { chave: "data", rotulo: "Data", tipo: "texto", valor: (l) => formatarData(l.data), ordem: (l) => Date.parse(l.data) },
-  { chave: "produto", rotulo: "Produto", tipo: "texto", longa: true, valor: (l) => l.produto, classe: () => "font-medium" },
-  { chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (l) => l.categoria },
   { chave: "motivo", rotulo: "Motivo", tipo: "texto", longa: true, valor: (l) => l.motivo },
   { chave: "quantidade", rotulo: "Qtd", tipo: "numero", valor: (l) => l.quantidade, total: (v) => somar(v.map((l) => l.quantidade)) },
   { chave: "tabela", rotulo: "Preço de tabela", tipo: "moeda", valor: (l) => l.precoTabela },
@@ -27,7 +49,7 @@ const COLUNAS_VENDAS: ReadonlyArray<Coluna<DescontoLinha>> = [
   { chave: "desconto", rotulo: "Desconto", tipo: "moeda", valor: (l) => l.desconto, classe: () => "font-semibold text-red-700", total: (v) => formatarMoeda(somar(v.map((l) => l.desconto))) },
 ];
 
-export function TabelaDescontos({ linhas }: { linhas: readonly DescontoLinha[] }) {
+export function TabelaDescontos({ linhas, categorias }: { linhas: readonly DescontoLinha[]; categorias: readonly Categoria[] }) {
   const [aba, setAba] = useState<"motivos" | "vendas">("motivos");
   const motivos = useMemo(() => agruparMotivos(linhas), [linhas]);
   const abas = [{ id: "motivos", rotulo: `Por motivo (${motivos.length})` }, { id: "vendas", rotulo: `Vendas com desconto (${linhas.length})` }] as const;
@@ -46,7 +68,7 @@ export function TabelaDescontos({ linhas }: { linhas: readonly DescontoLinha[] }
           <TabelaPlanilha key="motivos" linhas={motivos} colunas={COLUNAS_MOTIVOS} chaveLinha={(m) => m.motivo.toLocaleLowerCase("pt-BR")}
             ordemInicial={{ chave: "valor", dir: "desc" }} itens={{ singular: "motivo", plural: "motivos" }} vazio="Nenhum desconto no período." />
         ) : (
-          <TabelaPlanilha key="vendas" linhas={linhas} colunas={COLUNAS_VENDAS} chaveLinha={(l) => `${l.vendaId}:${l.produtoId}:${l.precoCobrado}:${l.motivo}`}
+          <TabelaPorCategoria key="vendas" linhas={linhas} categorias={categorias} nome={PRODUTO_VENDIDO} numeros={COLUNAS_VENDAS} chaveLinha={(l) => `${l.vendaId}:${l.produtoId}:${l.precoCobrado}:${l.motivo}`}
             ordemInicial={{ chave: "data", dir: "desc" }} itens={{ singular: "venda", plural: "vendas" }} vazio="Nenhum desconto no período." />
         )}
       </div>
@@ -77,9 +99,8 @@ export function TabelaCategorias({ categorias, produtosPorCategoria }: { categor
 
 // ─── Dinheiro parado ───────────────────────────────────────────────────
 
+const PRODUTO_EM_ESTOQUE: Coluna<GiroItem> = { chave: "nome", rotulo: "Produto", tipo: "texto", longa: true, valor: (i) => i.nome, classe: () => "font-medium" };
 const COLUNAS_GIRO: ReadonlyArray<Coluna<GiroItem>> = [
-  { chave: "nome", rotulo: "Produto", tipo: "texto", longa: true, valor: (i) => i.nome, classe: () => "font-medium" },
-  { chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (i) => i.categoria },
   { chave: "situacao", rotulo: "Situação", tipo: "texto", valor: (i) => (i.parado ? "Parado" : "Vendeu") },
   { chave: "estoque", rotulo: "Estoque (un)", tipo: "numero", valor: (i) => i.saldo, total: (v) => somar(v.map((i) => i.saldo)) },
   { chave: "vendidas", rotulo: "Vendidas no período", tipo: "numero", valor: (i) => i.unidadesVendidas, total: (v) => somar(v.map((i) => i.unidadesVendidas)) },
@@ -88,9 +109,9 @@ const COLUNAS_GIRO: ReadonlyArray<Coluna<GiroItem>> = [
   { chave: "capital", rotulo: "Capital parado", tipo: "moeda", valor: (i) => i.capitalParado, classe: () => "font-semibold text-amber-700", total: (v) => formatarMoeda(somar(v.map((i) => i.capitalParado ?? 0))) },
 ];
 
-export function TabelaParados({ itens }: { itens: readonly GiroItem[] }) {
+export function TabelaParados({ itens, categorias }: { itens: readonly GiroItem[]; categorias: readonly Categoria[] }) {
   return (
-    <TabelaPlanilha linhas={itens} colunas={COLUNAS_GIRO} chaveLinha={(i) => i.produtoId}
+    <TabelaPorCategoria linhas={itens} categorias={categorias} nome={PRODUTO_EM_ESTOQUE} numeros={COLUNAS_GIRO} chaveLinha={(i) => i.produtoId}
       ordemInicial={{ chave: "capital", dir: "desc" }} itens={{ singular: "produto", plural: "produtos" }} vazio="Nenhum produto com esses filtros."
       rodape="Capital parado = estoque × custo de quem tem estoque e não vendeu no período. Filtre a situação “Parado” para ver só eles." />
   );

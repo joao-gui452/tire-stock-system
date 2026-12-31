@@ -12,7 +12,7 @@ Contrato em `packages/shared/src/categorias.ts` (+ `produtoInputSchema`/`produto
 - `produto.categoria_id` (NOT NULL) e `produto.atributos jsonb` (`{ chave: valor }`, só chaves com valor).
 - `produto.categoria` (texto) continua existindo, **derivado** de `categoria_id` por trigger (compatibilidade: insert antigo só com o nome ainda funciona; renomear a categoria atualiza o texto).
 - Seed: Pneu, Pneu remold (aro, largura, perfil), Câmara de ar (aro, aplicacao=lista Carro/Moto), Bateria (amperagem, marca), Óleo (viscosidade), Roda (aro), Outros (nenhum).
-- Backfill: os produtos existentes ganharam `categoria_id` e `atributos` extraídos do nome (mesmas regras do antigo `tabela-analise.ts`, agora em `backend/src/categorias/extrair-atributos.ts`). O que não dá para extrair fica ausente.
+- Backfill: os produtos existentes ganharam `categoria_id` e `atributos` extraídos do nome (regras em `backend/src/categorias/extrair-atributos.ts`). O que não dá para extrair fica ausente.
 - Migration reversível (`-- Down`); o Down remove as colunas novas e as tabelas (os valores de `atributos` se perdem, `produto.categoria` texto permanece).
 
 ## Decisões
@@ -97,5 +97,5 @@ Body `{ "motivo": "…" }`. 422 se a categoria tiver produtos.
 
 ## Para a tela
 - Helper de validação no cliente: `validarAtributosProduto(definicoes, atributos, { categoria, exigirObrigatorios })` (`@borracharia/shared`), a mesma regra do servidor.
-- O frontend atual só foi ajustado para compilar (`CATEGORIAS_PADRAO` no select de categoria, `atributos: {}` no form). `tabela-analise.ts` ainda extrai atributos do nome para as análises; pode migrar para `produto.atributos` (a API de análises ainda não devolve atributos por produto).
+- Análises: cada produto vem com `categoria`, `categoriaId`, `atributos` e `medida`, como em `GET /produtos`. Abas e colunas saem de `montarAbas` e `colunasDaAba`, as mesmas de Produtos; nada é lido do nome.
 - Testes: `backend/src/categorias/*.test.ts` (extrator, validação) e `backend/src/services/categoria.integracao.test.ts` (rodam com `TEST_DATABASE_URL` apontando para banco com "teste" no nome; com ele ativo os arquivos de teste rodam em série).
