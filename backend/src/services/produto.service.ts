@@ -1,6 +1,5 @@
-import { validarAtributosProduto } from "@borracharia/shared";
-import type { Categoria, Produto, ProdutoFiltro, ProdutoInput, ProdutoLote, ProdutoLoteDetalhes, ProdutoLoteItem, ProdutoLoteResposta, ProdutoPatch } from "@borracharia/shared";
-import { formatarMedida } from "../categorias/extrair-atributos.js";
+import { ehNaoSeAplica, formatarMedida, NAO_SE_APLICA, validarAtributosProduto } from "@borracharia/shared";
+import type { Categoria, Produto, ProdutoFiltro, ProdutoInput, ProdutoLote, ProdutoLoteDetalhes, ProdutoLoteItem, ProdutoLoteResposta, ProdutoPatch, ValorOuNa } from "@borracharia/shared";
 import { sql, type Tx } from "../lib/db.js";
 import { registrarAuditoria } from "../lib/audit.js";
 import { ErroConflito, ErroNaoEncontrado, ErroRegraNegocio, mapearViolacaoUnica } from "../lib/erros.js";
@@ -13,6 +12,7 @@ interface LinhaProduto {
   categoria: string;
   categoriaId: string;
   atributos: Record<string, string | number>;
+  atributosNa: string[];
   veiculo: Produto["veiculo"];
   unidade: Produto["unidade"];
   fornecedorId: string | null;
@@ -39,8 +39,17 @@ export const MENSAGENS_UNICAS = {
   uq_produto_codigo: "Já existe um produto com esse código",
 };
 
+/**
+ * "Não se aplica" que ainda vale: a versão anterior do sistema não conhece a marca e pode ter preenchido o valor
+ * ou trocado a categoria sem limpá-la.
+ */
 const SELECT_PRODUTO = (tx: Tx | typeof sql) => tx`
-  SELECT p.id, p.codigo, p.nome, c.nome AS categoria, p.categoria_id, p.atributos, p.veiculo, p.unidade, p.fornecedor_id,
+  SELECT p.id, p.codigo, p.nome, c.nome AS categoria, p.categoria_id, p.atributos,
+         ARRAY(SELECT na.chave FROM unnest(p.atributos_na) WITH ORDINALITY AS na (chave, ordem)
+               WHERE NOT jsonb_exists(p.atributos, na.chave)
+                 AND EXISTS (SELECT 1 FROM categoria_atributo ca WHERE ca.categoria_id = p.categoria_id AND ca.chave = na.chave)
+               ORDER BY na.ordem) AS atributos_na,
+         p.veiculo, p.unidade, p.fornecedor_id,
          p.custo, p.preco_tabela, p.estoque_minimo, p.ativo, s.saldo
   FROM produto p JOIN saldo_estoque s ON s.produto_id = p.id JOIN categoria c ON c.id = p.categoria_id
 `;
@@ -67,10 +76,10 @@ export async function obterProduto(id: string, tx: Tx | typeof sql = sql): Promi
 /** Cadastra dentro de uma transação já aberta (a entrada por nota cria os produtos junto com a compra). */
 export async function inserirProduto(tx: Tx, input: ProdutoInput, usuarioId: string, motivo: string): Promise<Produto> {
   const categoria = await obterCategoriaPorNome(input.categoria, tx);
-  const atributos = validarAtributosOuErro(categoria, input.atributos, true);
+  const { valores, naoSeAplica } = validarAtributosOuErro(categoria, input.atributos, input.atributosNa);
   const [criadoRow] = await tx<{ id: string }[]>`
-    INSERT INTO produto (codigo, nome, categoria, categoria_id, atributos, veiculo, unidade, fornecedor_id, custo, preco_tabela, estoque_minimo)
-    VALUES (${input.codigo}, ${input.nome.trim()}, ${categoria.nome}, ${categoria.id}, ${tx.json(atributos)}, ${input.veiculo}, ${input.unidade},
+    INSERT INTO produto (codigo, nome, categoria, categoria_id, atributos, atributos_na, veiculo, unidade, fornecedor_id, custo, preco_tabela, estoque_minimo)
+    VALUES (${input.codigo}, ${input.nome.trim()}, ${categoria.nome}, ${categoria.id}, ${tx.json(valores)}, ${naoSeAplica}, ${input.veiculo}, ${input.unidade},
             ${input.fornecedorId}, ${input.custo}, ${input.precoTabela}, ${input.estoqueMinimo})
     RETURNING id
   `;
@@ -92,7 +101,7 @@ export async function criarProduto(input: ProdutoInput, usuarioId: string): Prom
 async function gravarAlteracao(tx: Tx, antes: Produto, novo: Produto, categoria: Categoria, usuarioId: string, motivo: string): Promise<Produto> {
   await tx`
     UPDATE produto SET codigo = ${novo.codigo}, nome = ${novo.nome.trim()}, categoria = ${categoria.nome},
-      categoria_id = ${categoria.id}, atributos = ${tx.json(novo.atributos)},
+      categoria_id = ${categoria.id}, atributos = ${tx.json(novo.atributos)}, atributos_na = ${novo.atributosNa},
       veiculo = ${novo.veiculo}, unidade = ${novo.unidade}, fornecedor_id = ${novo.fornecedorId},
       custo = ${novo.custo}, preco_tabela = ${novo.precoTabela}, estoque_minimo = ${novo.estoqueMinimo},
       atualizado_em = now()
@@ -116,14 +125,19 @@ export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioI
       const categoria = mudouCategoria ? await obterCategoriaPorNome(novo.categoria, tx) : await obterCategoria(antes.categoriaId, tx);
       // Atributos só são conferidos (inclusive os obrigatórios) quando o pedido mexe neles ou na categoria:
       // assim editar o preço de um produto antigo sem aro cadastrado não trava.
-      let atributos = antes.atributos;
-      if (campos.atributos !== undefined || mudouCategoria) {
-        const validos = validarAtributosOuErro(categoria, campos.atributos ?? antes.atributos, true);
-        // Valores de atributos ocultos continuam guardados (ocultar é reversível).
-        const ocultos = Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => categoria.atributos.some((a) => a.chave === k && !a.ativo)));
-        atributos = { ...ocultos, ...validos };
+      let { atributos, atributosNa } = antes;
+      if (campos.atributos !== undefined || campos.atributosNa !== undefined || mudouCategoria) {
+        const ativa = (k: string, valor: boolean) => categoria.atributos.some((a) => a.chave === k && a.ativo === valor);
+        // Ocultar um atributo é reversível: o que ele tinha (valor ou "não se aplica") continua guardado.
+        const ocultos = Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => ativa(k, false)));
+        const pedidos = campos.atributos ?? Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => mudouCategoria || ativa(k, true)));
+        // Sem marcas no pedido, ficam as que ainda servem: preencher o valor ou trocar de categoria tira a marca.
+        const marcas = campos.atributosNa ?? antes.atributosNa.filter((k) => ativa(k, true) && (pedidos[k] ?? "") === "");
+        const validos = validarAtributosOuErro(categoria, pedidos, marcas);
+        atributos = { ...ocultos, ...validos.valores };
+        atributosNa = [...antes.atributosNa.filter((k) => ativa(k, false)), ...validos.naoSeAplica];
       }
-      return gravarAlteracao(tx, antes, { ...novo, atributos }, categoria, usuarioId, motivo);
+      return gravarAlteracao(tx, antes, { ...novo, atributos, atributosNa }, categoria, usuarioId, motivo);
     });
   } catch (err) {
     return mapearViolacaoUnica(err, MENSAGENS_UNICAS);
@@ -143,12 +157,13 @@ export function aplicarItemDoLote(antes: Produto, item: ProdutoLoteItem, categor
   const invalidos: Invalidos = [];
   const novo: Produto = { ...antes };
   let mudou = false;
+  const igual = (a: ValorOuNa, b: ValorOuNa): boolean => a === b || (ehNaoSeAplica(a) && ehNaoSeAplica(b));
   /** O valor pedido deve ser gravado? */
-  const conferir = (campo: string, atual: string | number | null, { de, para }: { de: string | number | null; para: string | number | null }): boolean => {
-    if (atual === para) return false;
-    if (atual !== de) conflitos.push({ id: antes.id, nome: antes.nome, campo, atual });
+  const conferir = (campo: string, atual: ValorOuNa, { de, para }: { de: ValorOuNa; para: ValorOuNa }): boolean => {
+    if (igual(atual, para)) return false;
+    if (!igual(atual, de)) conflitos.push({ id: antes.id, nome: antes.nome, campo, atual });
     else mudou = true;
-    return atual === de;
+    return igual(atual, de);
   };
 
   for (const campo of CAMPOS_DO_LOTE) {
@@ -157,21 +172,29 @@ export function aplicarItemDoLote(antes: Produto, item: ProdutoLoteItem, categor
   }
 
   const atributos = new Map(Object.entries(antes.atributos));
+  const marcas = new Set(antes.atributosNa);
   for (const [chave, m] of Object.entries(item.atributos ?? {})) {
     const campo = `attr:${chave}`;
     // Só a chave enviada é conferida: completar um atributo por vez não pode travar pelos outros que ainda faltam.
     const definicao = categoria.atributos.filter((a) => a.chave === chave);
-    const { valores, erros } = validarAtributosProduto(definicao, { [chave]: m.para }, { categoria: categoria.nome, exigirObrigatorios: true });
+    const dispensar = ehNaoSeAplica(m.para);
+    const { valores, erros } = validarAtributosProduto(definicao, ehNaoSeAplica(m.para) ? {} : { [chave]: m.para }, {
+      categoria: categoria.nome, exigirObrigatorios: true, naoSeAplica: dispensar ? [chave] : [],
+    });
     if (erros[0]) {
       invalidos.push({ id: antes.id, campo, mensagem: erros[0] });
       continue;
     }
     const para = valores[chave] ?? null;
-    if (!conferir(campo, atributos.get(chave) ?? null, { de: m.de === "" ? null : m.de, para })) continue;
+    const atual = marcas.has(chave) ? NAO_SE_APLICA : atributos.get(chave) ?? null;
+    if (!conferir(campo, atual, { de: m.de === "" ? null : m.de, para: dispensar ? NAO_SE_APLICA : para })) continue;
     if (para === null) atributos.delete(chave);
     else atributos.set(chave, para);
+    if (dispensar) marcas.add(chave);
+    else marcas.delete(chave);
   }
   novo.atributos = Object.fromEntries(atributos);
+  novo.atributosNa = [...marcas];
   return { novo, mudou, conflitos, invalidos };
 }
 

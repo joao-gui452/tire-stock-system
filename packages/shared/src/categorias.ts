@@ -33,11 +33,15 @@ export const categoriaAtributoSchema = z.object({
   /** Unidade mostrada junto do valor (ex.: " A", '"', " mm"). */
   sufixo: z.string().nullable(),
   obrigatorio: z.boolean(),
+  /** false = opcional: aparece no cadastro e na tabela, mas não conta como cadastro incompleto. */
+  cobrar: z.boolean(),
   ordem: z.number().int(),
   /** Atributo oculto não aceita valor novo nem aparece como coluna; os valores já gravados são mantidos. */
   ativo: z.boolean(),
 });
 export type CategoriaAtributo = z.infer<typeof categoriaAtributoSchema>;
+
+export const MENSAGEM_OPCIONAL_OBRIGATORIO = "Uma característica opcional não pode ter preenchimento obrigatório";
 
 /** Novo atributo (criação da categoria ou adição em `PATCH /categorias/:id`). */
 export const atributoEntradaSchema = z
@@ -48,8 +52,10 @@ export const atributoEntradaSchema = z
     opcoes: opcoesSchema.nullable().default(null),
     sufixo: sufixoSchema.default(null),
     obrigatorio: z.boolean().default(false),
+    cobrar: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
+    if (v.obrigatorio && !v.cobrar) ctx.addIssue({ code: "custom", path: ["obrigatorio"], message: MENSAGEM_OPCIONAL_OBRIGATORIO });
     if (v.tipo === "lista" && v.opcoes === null) {
       ctx.addIssue({ code: "custom", path: ["opcoes"], message: "Atributo do tipo lista precisa de opções" });
     }
@@ -67,6 +73,7 @@ export const atributoEdicaoSchema = z
     opcoes: opcoesSchema.optional(),
     sufixo: sufixoSchema.optional(),
     obrigatorio: z.boolean().optional(),
+    cobrar: z.boolean().optional(),
     ordem: z.number().int().min(0).max(1000).optional(),
     ativo: z.boolean().optional(),
   })
@@ -125,28 +132,33 @@ type DefinicaoValidavel = Pick<CategoriaAtributo, "chave" | "rotulo" | "tipo" | 
 export interface ResultadoValidacaoAtributos {
   /** Valores válidos, só das chaves com valor (null/"" removem). */
   valores: Record<string, string | number>;
+  /** Chaves válidas marcadas como "não se aplica", sem repetir. */
+  naoSeAplica: string[];
   /** Mensagens em português, uma por problema. */
   erros: string[];
 }
 
 /**
  * Confere `atributos` contra as definições da categoria: chave existente e ativa, tipo número,
- * opção válida na lista, texto não vazio e, se `exigirObrigatorios`, atributos obrigatórios presentes.
+ * opção válida na lista, texto não vazio e, se `exigirObrigatorios`, atributos obrigatórios presentes ou marcados
+ * em `naoSeAplica`. A mesma chave não pode ter valor e a marca.
  * Função pura: o backend a usa e transforma `erros` em ErroAplicacao; a tela pode usá-la para avisar antes.
  */
 export function validarAtributosProduto(
   definicoes: readonly DefinicaoValidavel[],
   atributos: Readonly<Record<string, string | number | null>>,
-  opcoes: { categoria: string; exigirObrigatorios: boolean },
+  opcoes: { categoria: string; exigirObrigatorios: boolean; naoSeAplica?: readonly string[] },
 ): ResultadoValidacaoAtributos {
   const erros: string[] = [];
   const valores: Record<string, string | number> = {};
   const ativas = new Map(definicoes.filter((d) => d.ativo).map((d) => [d.chave, d]));
 
+  const naoExiste = (chave: string): string => `O atributo "${chave}" não existe na categoria "${opcoes.categoria}"`;
+
   for (const [chave, bruto] of Object.entries(atributos)) {
     const def = ativas.get(chave);
     if (!def) {
-      erros.push(`O atributo "${chave}" não existe na categoria "${opcoes.categoria}"`);
+      erros.push(naoExiste(chave));
       continue;
     }
     const valor = typeof bruto === "string" ? bruto.trim() : bruto;
@@ -167,12 +179,20 @@ export function validarAtributosProduto(
     }
   }
 
+  const naoSeAplica = [...new Set(opcoes.naoSeAplica ?? [])].filter((chave) => {
+    const def = ativas.get(chave);
+    if (!def) erros.push(naoExiste(chave));
+    else if (valores[chave] !== undefined) erros.push(`${def.rotulo} está com valor: apague o valor antes de marcar "Não se aplica"`);
+    else return true;
+    return false;
+  });
+
   if (opcoes.exigirObrigatorios) {
     for (const def of ativas.values()) {
-      if (def.obrigatorio && valores[def.chave] === undefined && !erros.some((e) => e.startsWith(def.rotulo))) {
+      if (def.obrigatorio && valores[def.chave] === undefined && !naoSeAplica.includes(def.chave) && !erros.some((e) => e.startsWith(def.rotulo))) {
         erros.push(`${def.rotulo} é obrigatório para a categoria "${opcoes.categoria}"`);
       }
     }
   }
-  return { valores, erros };
+  return { valores, naoSeAplica, erros };
 }

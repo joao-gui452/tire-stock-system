@@ -85,11 +85,12 @@ export async function listarNotas(limite = 500): Promise<NotaResumo[]> {
 }
 
 async function carregarItens(tx: Executor, notaId: string): Promise<LinhaItemNota[]> {
-  // `produto_novo` foi validado por `produtoNovoNotaSchema` antes de ser gravado.
+  // `produto_novo` foi validado por `produtoNovoNotaSchema` antes de ser gravado. Nota deixada pendente antes da
+  // migration 010 não tem `atributosNa`.
   return tx<LinhaItemNota[]>`
     SELECT i.n_item, i.codigo_fornecedor, i.ean, i.ean_tributavel, i.descricao, i.ncm, i.cfop, i.unidade, i.quantidade, i.quantidade_tributavel,
            i.valor_unitario, i.valor_produto, i.valor_desconto, i.valor_frete, i.valor_seguro, i.valor_outras, i.valor_ipi, i.valor_st,
-           i.compoe_total, i.destino, i.metodo, i.produto_id, i.produto_novo, i.motivo_ignorar,
+           i.compoe_total, i.destino, i.metodo, i.produto_id, '{"atributosNa": []}'::jsonb || i.produto_novo AS produto_novo, i.motivo_ignorar,
            i.fator_conversao, i.fator_conferido, i.custo_conferido_de, i.custo_conferido_para, i.quantidade_final, i.custo_final,
            ci.custo_anterior
     FROM nota_fiscal_item i
@@ -354,7 +355,7 @@ export async function atualizarItemNota(id: string, nItem: number, patch: ItemNo
 
 /** As mesmas regras do cadastro, conferidas já na revisão (o produto só nasce ao confirmar). */
 async function conferirProdutoNovo(tx: Tx, itens: readonly LinhaItemNota[], nItem: number, p: ProdutoNovoNota): Promise<void> {
-  validarAtributosOuErro(await obterCategoriaPorNome(p.categoria, tx), p.atributos, true);
+  validarAtributosOuErro(await obterCategoriaPorNome(p.categoria, tx), p.atributos, p.atributosNa);
   const [existente] = await tx`SELECT 1 FROM produto WHERE lower(btrim(nome)) = lower(btrim(${p.nome}))`;
   if (existente) throw new ErroConflito("Já existe um produto com esse nome: escolha-o na lista");
   if (p.codigo !== null) {

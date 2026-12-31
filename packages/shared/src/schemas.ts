@@ -30,6 +30,16 @@ export type ValorAtributo = z.infer<typeof valorAtributoSchema>;
 export const atributosProdutoSchema = registroLimitado(valorAtributoSchema, { max: 200, chaveMax: 100 });
 export type AtributosProduto = z.infer<typeof atributosProdutoSchema>;
 
+/**
+ * Característica que não serve para o produto (ex.: 185 R14 não tem perfil). Não é um valor gravado em `atributos`:
+ * no produto a chave vai em `atributosNa`; no lote, este objeto ocupa o lugar do valor em `de`/`para`.
+ */
+export const NAO_SE_APLICA = { naoSeAplica: true } as const;
+export type NaoSeAplica = typeof NAO_SE_APLICA;
+const valorOuNaSchema = z.union([valorAtributoSchema, z.object({ naoSeAplica: z.literal(true) }).strict()]);
+export type ValorOuNa = ValorAtributo | NaoSeAplica;
+export const ehNaoSeAplica = (v: ValorOuNa | undefined): v is NaoSeAplica => typeof v === "object" && v !== null;
+
 const dinheiro = z.number().finite().min(0).max(1_000_000).multipleOf(0.01);
 const nomeProduto = z.string().trim().min(2).max(120);
 
@@ -97,6 +107,8 @@ export const produtoInputSchema = z.object({
   categoria: categoriaNomeSchema,
   /** Valores dos atributos da categoria (chave → valor). Em PATCH, substitui o conjunto inteiro. */
   atributos: atributosProdutoSchema.default({}),
+  /** Chaves dos atributos marcados como "não se aplica". Em PATCH, substitui o conjunto inteiro. */
+  atributosNa: listaLimitada(z.string().min(1).max(100), { max: 200 }).default([]),
   veiculo: z.enum(VEICULOS).nullable().default(null),
   unidade: z.enum(UNIDADES).default("un"),
   fornecedorId: z.string().uuid().nullable().default(null),
@@ -121,14 +133,14 @@ export const LOTE_PRODUTOS_MAX = 200;
 /** `de` é o valor que a pessoa viu: se o produto já tem outro, alguém mudou antes e o pedido é recusado. */
 const mudanca = <T extends z.ZodTypeAny>(valor: T) => z.object({ de: valor, para: valor });
 
-/** Alterações de um produto no lote. Em `atributos` vão só as chaves alteradas (as outras ficam como estão); `para: null` limpa. */
+/** Alterações de um produto no lote. Em `atributos` vão só as chaves alteradas (as outras ficam como estão); `para: null` limpa e `para: NAO_SE_APLICA` dispensa. */
 export const produtoLoteItemSchema = z
   .object({
     id: z.string().uuid(),
     custo: mudanca(dinheiro.nullable()).optional(),
     precoTabela: mudanca(dinheiro.nullable()).optional(),
     estoqueMinimo: mudanca(produtoInputSchema.shape.estoqueMinimo.removeDefault()).optional(),
-    atributos: registroLimitado(mudanca(valorAtributoSchema), { max: 200, chaveMax: 100 }).optional(),
+    atributos: registroLimitado(mudanca(valorOuNaSchema), { max: 200, chaveMax: 100 }).optional(),
   })
   .refine((v) => v.custo ?? v.precoTabela ?? v.estoqueMinimo ?? Object.keys(v.atributos ?? {}).length > 0, { message: "Informe ao menos um campo para alterar" });
 export type ProdutoLoteItem = z.infer<typeof produtoLoteItemSchema>;
@@ -147,7 +159,7 @@ export type ProdutoLoteResposta = z.infer<typeof produtoLoteRespostaSchema>;
  * Conflito (409): `atual` é o valor gravado agora. Valor inválido (422): `mensagem` diz o problema.
  */
 export const produtoLoteDetalhesSchema = z.object({
-  conflitos: z.array(z.object({ id: z.string(), nome: z.string(), campo: z.string(), atual: valorAtributoSchema })).optional(),
+  conflitos: z.array(z.object({ id: z.string(), nome: z.string(), campo: z.string(), atual: valorOuNaSchema })).optional(),
   invalidos: z.array(z.object({ id: z.string(), campo: z.string().nullable(), mensagem: z.string() })).optional(),
 });
 export type ProdutoLoteDetalhes = z.infer<typeof produtoLoteDetalhesSchema>;

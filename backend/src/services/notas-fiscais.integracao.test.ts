@@ -44,9 +44,9 @@ describe.skipIf(!temBanco)("entrada por nota fiscal com banco real", () => {
   const pneu: ItemFicticio = { cProd: "PN-1", xProd: "PNEU 175/70R13 82T TOURING", qCom: "4.0000", vProd: "800.00" };
   const importar = (itens: ItemFicticio[] = [pneu], n: Partial<NotaFicticia> = {}): Promise<Nota> => s.importarNota(nfeFicticia({ itens, ...n }), dono);
   const criarProduto = (nome: string, extra: Partial<Parameters<typeof prod.criarProduto>[0]> = {}): Promise<Produto> =>
-    prod.criarProduto({ codigo: null, nome, categoria: "Outros", atributos: {}, veiculo: null, unidade: "un", fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, ...extra }, dono.id);
+    prod.criarProduto({ codigo: null, nome, categoria: "Outros", atributos: {}, atributosNa: [], veiculo: null, unidade: "un", fornecedorId: null, custo: null, precoTabela: null, estoqueMinimo: 0, ...extra }, dono.id);
   const fornecedorNovo = { tipo: "NOVO" as const, dados: { nome: "Pneus Exemplo", contato: null, prazoReposicaoDias: 5 } };
-  const produtoNovo = { codigo: null, nome: "Pneu 1757013", categoria: "Pneu", atributos: { largura: 175, perfil: 70, aro: 13 }, veiculo: null, unidade: "un" as const, precoTabela: null, estoqueMinimo: 0 };
+  const produtoNovo = { codigo: null, nome: "Pneu 1757013", categoria: "Pneu", atributos: { largura: 175, perfil: 70, aro: 13 }, atributosNa: [], veiculo: null, unidade: "un" as const, precoTabela: null, estoqueMinimo: 0 };
   const item = (n: Nota, nItem = 1): ItemNota => {
     const i = n.itens.find((x) => x.nItem === nItem);
     if (!i) throw new Error(`sem item ${nItem}`);
@@ -82,6 +82,13 @@ describe.skipIf(!temBanco)("entrada por nota fiscal com banco real", () => {
     expect(f).toEqual({ nome: "Pneus Exemplo", cnpj: CNPJ_FORNECEDOR, prazoReposicaoDias: 5 });
     const motivos = await sql<{ motivo: string }[]>`SELECT DISTINCT motivo FROM auditoria WHERE acao <> 'IMPORTAR'`;
     expect(motivos.map((x) => x.motivo)).toEqual(["Compra da semana"]);
+  });
+
+  it("nota deixada pendente pela versão anterior, com produto novo sem `atributosNa`, ainda pode ser confirmada", async () => {
+    const n = await pronta();
+    await sql`UPDATE nota_fiscal_item SET produto_novo = produto_novo - 'atributosNa' WHERE nota_fiscal_id = ${n.id}`;
+    expect(item(await s.obterNota(n.id)).produtoNovo?.atributosNa).toEqual([]);
+    expect((await s.confirmarNota(n.id, "Compra da semana", dono)).status).toBe("CONFIRMADA");
   });
 
   it("não confirma com pendência e diz qual é", async () => {
@@ -245,7 +252,7 @@ describe.skipIf(!temBanco)("entrada por nota fiscal com banco real", () => {
 
   it("atributo com sublinhado na chave sobrevive ao rascunho do produto novo", async () => {
     const { criarCategoria, apagarCategoria } = await import("./categoria.service.js");
-    const c = await criarCategoria({ nome: "Filtro da nota", grupo: null, motivo: "teste", atributos: [{ chave: "tipo_de_filtro", rotulo: "Tipo", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: true }] }, dono.id);
+    const c = await criarCategoria({ nome: "Filtro da nota", grupo: null, motivo: "teste", atributos: [{ chave: "tipo_de_filtro", rotulo: "Tipo", tipo: "texto", opcoes: null, sufixo: null, obrigatorio: true, cobrar: true }] }, dono.id);
     try {
       const n = await importar([{ ...pneu, xProd: "FILTRO", ncm: "84212300" }]);
       const r = await s.atualizarItemNota(n.id, 1, { acao: "CRIAR", produto: { ...produtoNovo, nome: "Filtro A", categoria: c.nome, atributos: { tipo_de_filtro: "Ar" } }, fator: 1 });
