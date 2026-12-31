@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { casar, type ProdutoParaCasar } from "./compras.casamento.js";
+import { casar as casarPreparado, prepararProdutos, type ProdutoParaCasar } from "./compras.casamento.js";
 import { canonizarMedidas, interpretarTexto, parseValor, parsearLinha, separarLinhas } from "./compras.parser.js";
 
 const nomes = [
@@ -26,7 +26,8 @@ const nomes = [
   "Filtro de óleo Blindado (Ford e VW)",
   "Filtro de óleo Blindado (Linha GM)",
 ];
-const produtos: ProdutoParaCasar[] = nomes.map((nome, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, nome, saldo: i, custo: null }));
+const produtos: ProdutoParaCasar[] = nomes.map((nome, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, nome, codigo: null, atributos: {}, saldo: i, custo: null }));
+const casar = (termo: string, lista: ProdutoParaCasar[]) => casarPreparado(termo, prepararProdutos(lista));
 const nomeDe = (r: ReturnType<typeof casar>) => r.melhor?.nome ?? null;
 
 describe("canonizarMedidas", () => {
@@ -122,4 +123,49 @@ describe("casar", () => {
   it("texto sem sentido não é encontrado", () => expect(casar("xyzzy qwerty", produtos).status).toBe("NAO_ENCONTRADA"));
   it("termo vazio não é encontrado", () => expect(casar("", produtos).status).toBe("NAO_ENCONTRADA"));
   it("óleo 15w40 lubrax", () => expect(nomeDe(casar("15w40 lubrax", produtos))).toBe("15w40 lubrax"));
+});
+
+describe("casar pelas características e pela escrita única", () => {
+  const p = (nome: string, extra: Partial<ProdutoParaCasar> = {}): ProdutoParaCasar => ({ id: nome, nome, codigo: null, atributos: {}, saldo: 1, custo: null, ...extra });
+  const oferecidos = (r: ReturnType<typeof casar>) => [r.melhor, ...r.alternativas].flatMap((c) => (c ? [c.nome] : []));
+  const filtros = [p("Filtro de óleo"), p("Filtro de óleo blindado Carro"), p("Filtro óleo 5W30 kit")];
+
+  it("óleo nunca oferece filtro de óleo, nem quando não há óleo no cadastro", () => {
+    for (const termo of ["óleo 5w30", "oleo 5W-30", "óleo", "óleo motor 5w30 sintético", "litro óleo 5w30"]) {
+      expect(oferecidos(casar(termo, filtros)), termo).toEqual([]);
+      expect(oferecidos(casar(termo, [...filtros, p("Óleo motor 5W-30 sintético Lubrax 1 L")])), termo).toEqual(["Óleo motor 5W-30 sintético Lubrax 1 L"]);
+    }
+  });
+  it("filtro de óleo não oferece óleo, mesmo com erro de digitação", () => {
+    for (const termo of ["filtro de óleo", "fitro de oleo"]) expect(oferecidos(casar(termo, [p("Óleo litro 20w50"), p("Filtro de óleo")])), termo).toEqual(["Filtro de óleo"]);
+  });
+  it("viscosidade em qualquer escrita; outra viscosidade não é oferecida como a certa", () => {
+    for (const nome of ["Óleo 5W-30", "Óleo 5w30", "ÓLEO 5W 30"]) expect(casar("óleo 5w30", [p(nome), p("Óleo 15W30"), p("Óleo 20W50")])).toMatchObject({ status: "RESOLVIDA", melhor: { nome } });
+    expect(casar("óleo 5w30", [p("Óleo 15W30"), p("Óleo 20W50")])).toMatchObject({ status: "NAO_ENCONTRADA", melhor: null });
+  });
+  it("usa medida, viscosidade e amperagem das características quando o nome não diz", () => {
+    const cadastro = [
+      p("Pneu Pirelli P400", { atributos: { largura: 175, perfil: 70, aro: 13 } }), p("Óleo Lubrax", { atributos: { viscosidade: "5W-30" } }), p("Bateria Moura", { atributos: { amperagem: 60 } }),
+    ];
+    expect(casar("pneu 175/70 r13", cadastro).melhor?.nome).toBe("Pneu Pirelli P400");
+    expect(casar("óleo 5w30", cadastro).melhor?.nome).toBe("Óleo Lubrax");
+    expect(casar("bateria 60ah", cadastro).melhor?.nome).toBe("Bateria Moura");
+  });
+  it("código digitado inteiro resolve; dois candidatos iguais pedem confirmação", () => {
+    expect(casar("ol-17", [p("Óleo A", { codigo: "OL-17" }), p("Óleo B")])).toMatchObject({ status: "RESOLVIDA", melhor: { nome: "Óleo A" } });
+    expect(casar("óleo 5w30", [p("Óleo 5W-30 Lubrax"), p("Óleo 5W-30 Mobil")]).status).toBe("AMBIGUA");
+    expect(casar("pneu 1757013", [p("Pneu 175/70 R13 Pirelli P400"), p("Pneu 175/70 R13 Goodyear Direction")]).status).toBe("AMBIGUA");
+  });
+});
+
+describe("medida e viscosidade não viram quantidade", () => {
+  it.each([
+    ["2x pneu 90/90-18", "pneu 90/90R18", 2],
+    ["31x10.50R15", "31/10.5R15", 1],
+    ["4x 31x10.50 R15", "31/10.5R15", 4],
+    ["185 R14 x4", "185R14", 4],
+    ["4x175 70 13", "1757013", 4],
+    ["óleo 5w - 30", "óleo 5w30", 1],
+    ["óleo 5W-30 - 6", "óleo 5W30", 6],
+  ])("%s", (textoOriginal, termo, quantidade) => expect(parsearLinha({ linha: 1, textoOriginal })).toMatchObject({ termo, quantidade }));
 });
