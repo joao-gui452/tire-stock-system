@@ -46,38 +46,46 @@ function lerCampo(def: CategoriaAtributo, texto: string | undefined): string | n
   return def.tipo === "numero" && /^-?\d+([.,]\d+)?$/.test(t) ? Number(t.replace(",", ".")) : t;
 }
 
+/** Marcas de "não se aplica" que valem na categoria: ao trocar de categoria, as que ela não tem somem. */
+export const marcasDaCategoria = (definicoes: readonly CategoriaAtributo[], marcadas: readonly string[]): string[] =>
+  visiveis(definicoes).map((d) => d.chave).filter((chave) => marcadas.includes(chave));
+
 /**
  * `atributos` como a API espera: todos os visíveis com valor (o PATCH substitui o conjunto inteiro),
- * número como number, vazio omitido e nunca uma chave oculta ou de outra categoria (o servidor rejeita).
+ * número como number, vazio ou dispensado (`marcadas`) omitido e nunca uma chave oculta ou de outra categoria
+ * (o servidor rejeita).
  */
-export function montarAtributos(definicoes: readonly CategoriaAtributo[], campos: Readonly<Record<string, string | undefined>>): Valores {
-  return Object.fromEntries(visiveis(definicoes).flatMap((d) => {
+export function montarAtributos(definicoes: readonly CategoriaAtributo[], campos: Readonly<Record<string, string | undefined>>, marcadas: readonly string[] = []): Valores {
+  return Object.fromEntries(visiveis(definicoes).filter((d) => !marcadas.includes(d.chave)).flatMap((d) => {
     const valor = lerCampo(d, campos[d.chave]);
     return valor === null ? [] : [[d.chave, valor]];
   }));
 }
 
 /** Mesma regra do servidor (`validarAtributosProduto`), aplicada campo a campo para saber onde mostrar o erro. */
-export function errosDosAtributos(categoria: Categoria, atributos: Valores, exigirObrigatorios: boolean): Record<string, string> {
+export function errosDosAtributos(categoria: Categoria, atributos: Valores, exigirObrigatorios: boolean, marcadas: readonly string[] = []): Record<string, string> {
   return Object.fromEntries(visiveis(categoria.atributos).flatMap((d) => {
-    const { erros } = validarAtributosProduto([d], { [d.chave]: atributos[d.chave] ?? null }, { categoria: categoria.nome, exigirObrigatorios });
+    const { erros } = validarAtributosProduto([d], { [d.chave]: atributos[d.chave] ?? null }, {
+      categoria: categoria.nome, exigirObrigatorios, naoSeAplica: marcadas.filter((chave) => chave === d.chave),
+    });
     return erros[0] ? [[d.chave, erros[0]]] : [];
   }));
 }
 
 /**
- * Os atributos precisam ir no pedido? Sim se mudou a categoria ou algum valor visível. Quando não vão, o
+ * Os atributos precisam ir no pedido? Sim se mudou a categoria, algum valor visível ou alguma marca de "não se aplica". Quando não vão, o
  * servidor também não cobra os obrigatórios: dá para mudar o preço de um produto antigo incompleto.
  */
-export function mudouAtributos(antes: Produto, dados: Pick<ProdutoInput, "categoria">, atributos: Valores, definicoes: readonly CategoriaAtributo[]): boolean {
+export function mudouAtributos(antes: Produto, dados: Pick<ProdutoInput, "categoria" | "atributosNa">, atributos: Valores, definicoes: readonly CategoriaAtributo[]): boolean {
   if (dados.categoria !== antes.categoria) return true;
-  return visiveis(definicoes).some((d) => (antes.atributos[d.chave] ?? null) !== (atributos[d.chave] ?? null));
+  return visiveis(definicoes).some((d) => (antes.atributos[d.chave] ?? null) !== (atributos[d.chave] ?? null)
+    || antes.atributosNa.includes(d.chave) !== dados.atributosNa.includes(d.chave));
 }
 
-/** Só os campos alterados; null se nada mudou. `dados.atributos` já deve vir de `montarAtributos`. */
+/** Só os campos alterados; null se nada mudou. `dados.atributos` já deve vir de `montarAtributos` e `atributosNa`, de `marcasDaCategoria`. */
 export function montarPatch(antes: Produto, dados: ProdutoInput, atributosMudaram: boolean, motivo: string): ProdutoPatch | null {
-  const { atributos, ...resto } = dados;
+  const { atributos, atributosNa, ...resto } = dados;
   const chaves = (Object.keys(resto) as Array<keyof typeof resto>).filter((k) => resto[k] !== antes[k]);
   if (chaves.length === 0 && !atributosMudaram) return null;
-  return { ...Object.fromEntries(chaves.map((k) => [k, resto[k]])), ...(atributosMudaram ? { atributos } : {}), motivo };
+  return { ...Object.fromEntries(chaves.map((k) => [k, resto[k]])), ...(atributosMudaram ? { atributos, atributosNa } : {}), motivo };
 }

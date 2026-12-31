@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Categoria, Produto, ProdutoLoteDetalhes } from "@borracharia/shared";
 import { editarCelula, marcarRecusas, resolverConflitos, tirarSalvas, type CampoEditavel, type Pendencias } from "@/lib/edicao-produtos";
+import type { EntradaCelula } from "@/lib/tabela-planilha";
 import { useAuthStore } from "@/store/auth-store";
 
 export const MOTIVO_SUGERIDO = "Completar cadastro";
@@ -10,7 +11,7 @@ interface PendenciasState {
   pendencias: Pendencias;
   motivo: string;
   /** Devolve o erro do valor digitado (null = válido). */
-  editar: (p: Produto, campo: CampoEditavel, texto: string, categoria: Categoria | undefined) => string | null;
+  editar: (p: Produto, campo: CampoEditavel, texto: EntradaCelula, categoria: Categoria | undefined) => string | null;
   definirMotivo: (motivo: string) => void;
   descartar: () => void;
   restaurar: (pendencias: Pendencias) => void;

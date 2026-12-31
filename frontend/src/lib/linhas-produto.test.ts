@@ -4,7 +4,7 @@ import { campoDaColuna, editarCelula } from "./edicao-produtos";
 import { comFaltas, comPendencias, faltasRestantes, listarFaltas } from "./linhas-produto";
 
 const prod = (id: string): Produto => ({
-  id, nome: id, codigo: null, categoria: "c", categoriaId: "c", atributos: {}, medida: null, veiculo: null, unidade: "un", fornecedorId: null,
+  id, nome: id, codigo: null, categoria: "c", categoriaId: "c", atributos: {}, atributosNa: [], medida: null, veiculo: null, unidade: "un", fornecedorId: null,
   custo: null, precoTabela: null, estoqueMinimo: 0, ativo: true, saldo: 1, margem: null, pendencias: ["CUSTO", "PRECO"],
 });
 

@@ -15,6 +15,7 @@ import { useAtualizarProduto, useMovimentos, useProduto } from "@/hooks/use-prod
 import { mensagemDeErro } from "@/lib/api-client";
 import { voltaDoProduto } from "@/lib/cadastros-incompletos";
 import { atributosParaExibir } from "@/lib/produto-atributos";
+import { TEXTO_NAO_SE_APLICA } from "@/lib/tabela-planilha";
 import { cn, formatarDataHora, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -49,14 +50,14 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
     }
   }
 
-  const dados: Array<{ rotulo: string; texto: string | null }> = [
+  const dados: Array<{ rotulo: string; texto: string | null; dispensado?: boolean }> = [
     { rotulo: "Preço", texto: produto.precoTabela === null ? null : formatarMoeda(produto.precoTabela) },
     ...(ehDono ? [
       { rotulo: "Custo", texto: produto.custo === null ? null : formatarMoeda(produto.custo) },
       { rotulo: "Margem", texto: formatarPercentual(produto.margem) },
     ] : []),
     ...(produto.medida ? [{ rotulo: "Medida", texto: produto.medida }] : []),
-    ...definicoes.filter((d) => d.ativo).map((d) => ({ rotulo: d.rotulo, texto: atributos.find((a) => a.chave === d.chave)?.texto ?? null })),
+    ...definicoes.filter((d) => d.ativo).map((d) => ({ rotulo: d.rotulo, texto: atributos.find((a) => a.chave === d.chave)?.texto ?? null, dispensado: produto.atributosNa.includes(d.chave) })),
     ...(produto.veiculo ? [{ rotulo: "Veículo", texto: produto.veiculo }] : []),
   ];
 
@@ -87,7 +88,7 @@ export default function ProdutoPage({ params }: { params: Promise<{ id: string }
               {dados.map((d) => (
                 <div key={d.rotulo} className="min-w-0">
                   <dt className="truncate text-neutral-500">{d.rotulo}</dt>
-                  <dd className={d.texto === null ? "text-neutral-500" : "break-words font-semibold tabular-nums"}>{d.texto ?? "Não informado"}</dd>
+                  <dd className={d.texto === null ? "text-neutral-500" : "break-words font-semibold tabular-nums"}>{d.texto ?? (d.dispensado ? TEXTO_NAO_SE_APLICA : "Não informado")}</dd>
                 </div>
               ))}
             </dl>

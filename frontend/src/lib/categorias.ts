@@ -76,6 +76,8 @@ export interface ColunaForm {
   rotulo: string;
   tipo: TipoAtributo;
   unidade: string;
+  /** false = opcional: não conta em Cadastros incompletos. */
+  cobrar: boolean;
   obrigatorio: boolean;
   /** Uma opção por linha (só tipo lista). */
   opcoes: string;
@@ -89,7 +91,7 @@ export interface CategoriaForm {
   motivo: string;
 }
 
-export const novaColuna = (id: string): ColunaForm => ({ id, chave: null, rotulo: "", tipo: "texto", unidade: "", obrigatorio: false, opcoes: "", ativo: true });
+export const novaColuna = (id: string): ColunaForm => ({ id, chave: null, rotulo: "", tipo: "texto", unidade: "", cobrar: true, obrigatorio: false, opcoes: "", ativo: true });
 
 export function formDaCategoria(c: Categoria | null): CategoriaForm {
   return {
@@ -98,7 +100,7 @@ export function formDaCategoria(c: Categoria | null): CategoriaForm {
     motivo: "",
     colunas: (c?.atributos ?? []).map((a) => ({
       id: a.id, chave: a.chave, rotulo: a.rotulo, tipo: a.tipo, unidade: a.sufixo?.trim() ?? "",
-      obrigatorio: a.obrigatorio, opcoes: (a.opcoes ?? []).join("\n"), ativo: a.ativo,
+      cobrar: a.cobrar, obrigatorio: a.obrigatorio, opcoes: (a.opcoes ?? []).join("\n"), ativo: a.ativo,
     })),
   };
 }
@@ -115,7 +117,7 @@ function montarNovas(colunas: readonly ColunaForm[], existentes: readonly string
     const chave = gerarChave(c.rotulo, usadas);
     usadas.add(chave);
     const lista = c.tipo === "lista";
-    return { chave, rotulo: c.rotulo.trim(), tipo: c.tipo, opcoes: lista ? lerOpcoes(c.opcoes) : null, sufixo: lista ? null : normalizarUnidade(c.unidade), obrigatorio: c.obrigatorio };
+    return { chave, rotulo: c.rotulo.trim(), tipo: c.tipo, opcoes: lista ? lerOpcoes(c.opcoes) : null, sufixo: lista ? null : normalizarUnidade(c.unidade), cobrar: c.cobrar, obrigatorio: c.obrigatorio };
   });
 }
 
@@ -149,6 +151,7 @@ function edicaoDaColuna(antes: CategoriaAtributo, c: ColunaForm): AtributoEdicao
   if (c.rotulo.trim() !== antes.rotulo) e.rotulo = c.rotulo.trim();
   if (c.unidade.trim() !== (antes.sufixo?.trim() ?? "")) e.sufixo = normalizarUnidade(c.unidade);
   if (c.obrigatorio !== antes.obrigatorio) e.obrigatorio = c.obrigatorio;
+  if (c.cobrar !== antes.cobrar) e.cobrar = c.cobrar;
   if (c.ativo !== antes.ativo) e.ativo = c.ativo;
   if (antes.tipo === "lista") {
     const opcoes = lerOpcoes(c.opcoes);

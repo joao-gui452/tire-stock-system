@@ -4,7 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefO
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ROTULO_VAZIO, type Faixa } from "@/lib/tabela-planilha";
+import { comUnidade, ROTULO_VAZIO, type Faixa } from "@/lib/tabela-planilha";
 
 const MARGEM_TELA = 8;
 const LARGURA_MENU = 288;
@@ -124,7 +124,7 @@ export function MenuFiltroColuna(props: Props) {
   );
 }
 
-const rotuloDoValor = (v: string, sufixo: string): string => (v === "" ? ROTULO_VAZIO : `${v}${sufixo}`);
+const rotuloDoValor = (v: string, sufixo: string): string => (v === "" ? ROTULO_VAZIO : comUnidade(v, sufixo));
 
 const CAMPO = "min-h-10 w-full rounded-lg border border-neutral-300 bg-white px-3 text-sm text-neutral-900 focus:border-marca focus:outline-none";
 

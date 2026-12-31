@@ -3,10 +3,12 @@
 import { useState, type FormEvent } from "react";
 import Link from "@/components/link";
 import { ChevronRight } from "lucide-react";
-import type { Categoria } from "@borracharia/shared";
+import { ehNaoSeAplica, NAO_SE_APLICA, type Categoria } from "@borracharia/shared";
+import { CaixaNaoSeAplica } from "@/components/caixa-nao-se-aplica";
 import { Botao, Campo, Folha, Input, Select } from "@/components/ui";
 import { campoDaColuna, situacaoDaCelula, type CampoEditavel } from "@/lib/edicao-produtos";
 import type { LinhaProduto } from "@/lib/linhas-produto";
+import { TEXTO_NAO_SE_APLICA, type EntradaCelula } from "@/lib/tabela-planilha";
 
 export interface Completando { produto: LinhaProduto; /** Lista na ordem da tela, para o botão Próximo. */ fila: readonly LinhaProduto[] }
 
@@ -16,7 +18,7 @@ export function FolhaCompletar({ aberta, completando, porId, href, aoEditar, onT
   completando: Completando | null;
   porId: ReadonlyMap<string, Categoria>;
   href: (p: LinhaProduto) => string;
-  aoEditar: (p: LinhaProduto, chave: string, texto: string) => string | null;
+  aoEditar: (p: LinhaProduto, chave: string, entrada: EntradaCelula) => string | null;
   onTrocar: (c: Completando) => void;
   onFechar: () => void;
 }) {
@@ -30,17 +32,19 @@ export function FolhaCompletar({ aberta, completando, porId, href, aoEditar, onT
 function Campos({ produto: p, fila, porId, href, aoEditar, onTrocar, onFechar }: Completando & Omit<Parameters<typeof FolhaCompletar>[0], "aberta" | "completando">) {
   // Fotografia da abertura: o campo não some enquanto é preenchido.
   const [campos] = useState(() => p.faltas.flatMap((f) => campoDaColuna(f.chave, porId.get(p.categoriaId)) ?? []));
-  const [textos, setTextos] = useState<Record<string, string>>(() => Object.fromEntries(campos.map((c) => [c.chave, situacaoDaCelula(p, p.pendente, c).texto])));
+  const [entradas, setEntradas] = useState<Record<string, EntradaCelula>>(() => Object.fromEntries(campos.map((c) => [c.chave, situacaoDaCelula(p, p.pendente, c).entrada])));
   const [erros, setErros] = useState<Record<string, string>>(() => Object.fromEntries(campos.flatMap((c) => { const e = situacaoDaCelula(p, p.pendente, c).erro; return e ? [[c.chave, e]] : []; })));
   const proximo = fila.slice(fila.findIndex((l) => l.id === p.id) + 1).find((l) => l.faltas.length > 0);
 
   function guardar(): boolean {
     const novos: Record<string, string> = {};
     for (const c of campos) {
-      const texto = textos[c.chave] ?? "";
+      const lida = entradas[c.chave] ?? "";
+      const entrada = ehNaoSeAplica(lida) ? NAO_SE_APLICA : lida.trim();
+      const antes = situacaoDaCelula(p, p.pendente, c).entrada;
       // Campo que continua como estava não vira alteração (um obrigatório vazio daria erro à toa).
-      if (texto.trim() === situacaoDaCelula(p, p.pendente, c).texto.trim() && !erros[c.chave]) continue;
-      const erro = texto.trim() === "" && !p.pendente?.celulas[c.chave] ? null : aoEditar(p, c.chave, texto);
+      if (entrada === (ehNaoSeAplica(antes) ? antes : antes.trim()) && !erros[c.chave]) continue;
+      const erro = entrada === "" && !p.pendente?.celulas[c.chave] ? null : aoEditar(p, c.chave, entrada);
       if (erro) novos[c.chave] = erro;
     }
     setErros(novos);
@@ -63,18 +67,26 @@ function Campos({ produto: p, fila, porId, href, aoEditar, onTrocar, onFechar }:
         <ChevronRight aria-hidden className="size-5 shrink-0 text-neutral-500" />
       </Link>
       <div className="grid grid-cols-2 gap-3">
-        {campos.map((c) => (
-          <Campo key={c.chave} rotulo={rotuloDoCampo(c)} erro={erros[c.chave]}>
-            {c.tipo === "lista" ? (
-              <Select value={textos[c.chave]} onChange={(e) => setTextos({ ...textos, [c.chave]: e.target.value })}>
-                <option value="">—</option>
-                {(c.definicao?.opcoes ?? []).map((o) => <option key={o}>{o}</option>)}
-              </Select>
-            ) : (
-              <Input autoComplete="off" maxLength={80} inputMode={c.tipo === "texto" ? "text" : "decimal"} value={textos[c.chave]} onChange={(e) => setTextos({ ...textos, [c.chave]: e.target.value })} />
-            )}
-          </Campo>
-        ))}
+        {campos.map((c) => {
+          const entrada = entradas[c.chave] ?? "";
+          const dispensada = ehNaoSeAplica(entrada);
+          const mudar = (nova: EntradaCelula) => setEntradas({ ...entradas, [c.chave]: nova });
+          return (
+            <div key={c.chave}>
+              <Campo rotulo={rotuloDoCampo(c)} erro={erros[c.chave]}>
+                {dispensada ? <Input disabled value={TEXTO_NAO_SE_APLICA} /> : c.tipo === "lista" ? (
+                  <Select value={entrada} onChange={(e) => mudar(e.target.value)}>
+                    <option value="">—</option>
+                    {(c.definicao?.opcoes ?? []).map((o) => <option key={o}>{o}</option>)}
+                  </Select>
+                ) : (
+                  <Input autoComplete="off" maxLength={80} inputMode={c.tipo === "texto" ? "text" : "decimal"} value={entrada} onChange={(e) => mudar(e.target.value)} />
+                )}
+              </Campo>
+              {c.definicao ? <CaixaNaoSeAplica rotulo={c.rotulo} marcada={dispensada} onMudar={(sim) => mudar(sim ? NAO_SE_APLICA : "")} /> : null}
+            </div>
+          );
+        })}
       </div>
       <p className="text-sm text-neutral-500">Nada é gravado ainda: depois de preencher os produtos, toque em Salvar na lista.</p>
       <div className="flex gap-2">

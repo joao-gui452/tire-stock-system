@@ -23,6 +23,7 @@ import { campoDaColuna } from "@/lib/edicao-produtos";
 import { comFaltas, comPendencias, type LinhaProduto } from "@/lib/linhas-produto";
 import { trocarParametros } from "@/lib/parametros-url";
 import { filtrarProdutos } from "@/lib/produtos-tabela";
+import type { EntradaCelula } from "@/lib/tabela-planilha";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { usePendencias } from "@/store/pendencias-store";
@@ -70,7 +71,7 @@ export function TelaProdutos({ incompletos = false }: { incompletos?: boolean })
   const hrefNovo = `/produtos/novo${aba ? `?tipo=${aba.id}` : ""}`;
   const faltasIniciais = params.getAll("falta");
 
-  function aoEditar(p: LinhaProduto, chave: string, texto: string): string | null {
+  function aoEditar(p: LinhaProduto, chave: string, entrada: EntradaCelula): string | null {
     const categoria = porId.get(p.categoriaId);
     const campo = campoDaColuna(chave, categoria);
     if (!campo) return null;
@@ -79,7 +80,7 @@ export function TelaProdutos({ incompletos = false }: { incompletos?: boolean })
       toast.error(aviso);
       return aviso;
     }
-    return editar(p, campo, texto, categoria);
+    return editar(p, campo, entrada, categoria);
   }
 
   function outraTela(): string {

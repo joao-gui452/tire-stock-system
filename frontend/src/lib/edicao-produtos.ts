@@ -1,10 +1,11 @@
 import {
-  produtoInputSchema, validarAtributosProduto,
-  type Categoria, type CategoriaAtributo, type Produto, type ProdutoLote, type ProdutoLoteDetalhes, type ProdutoLoteItem, type ValorAtributo,
+  ehNaoSeAplica, NAO_SE_APLICA, produtoInputSchema, validarAtributosProduto,
+  type Categoria, type CategoriaAtributo, type Produto, type ProdutoLote, type ProdutoLoteDetalhes, type ProdutoLoteItem, type ValorOuNa,
 } from "@borracharia/shared";
 import { formatarMoeda } from "./numeros";
 import { formatarValor } from "./produto-atributos";
 import { chaveAtributo } from "./produtos-tabela";
+import { TEXTO_NAO_SE_APLICA, type EntradaCelula } from "./tabela-planilha";
 
 /** Regras puras do preenchimento de produtos na própria tabela: ler o que foi digitado, guardar o que mudou e montar o pedido. */
 
@@ -34,7 +35,10 @@ export function campoDaColuna(chave: string, categoria: Categoria | undefined): 
   return definicao ? { chave, rotulo: definicao.rotulo, tipo: definicao.tipo, definicao } : null;
 }
 
-export function valorGravado(p: Produto, campo: CampoEditavel): ValorAtributo {
+const mesmoValor = (a: ValorOuNa, b: ValorOuNa): boolean => a === b || (ehNaoSeAplica(a) && ehNaoSeAplica(b));
+
+export function valorGravado(p: Produto, campo: CampoEditavel): ValorOuNa {
+  if (campo.definicao && p.atributosNa.includes(campo.definicao.chave)) return NAO_SE_APLICA;
   if (campo.definicao) return p.atributos[campo.definicao.chave] ?? null;
   const fixo = FIXOS[campo.chave];
   return fixo ? p[fixo.campo] : null;
@@ -46,13 +50,15 @@ const semMilhar = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, max
 export const textoDinheiro = (valor: number): string => semMilhar.format(valor);
 
 /** Valor como aparece dentro do campo de digitação. */
-export function textoDoValor(campo: CampoEditavel, valor: ValorAtributo): string {
+export function textoDoValor(campo: CampoEditavel, valor: ValorOuNa): string {
+  if (ehNaoSeAplica(valor)) return "";
   if (campo.tipo === "dinheiro" && typeof valor === "number") return textoDinheiro(valor);
   return formatarValor(valor) ?? "";
 }
 
 /** Valor como aparece na célula, com R$ ou a unidade; "" se vazio. */
-export function mostrarValor(campo: CampoEditavel, valor: ValorAtributo): string {
+export function mostrarValor(campo: CampoEditavel, valor: ValorOuNa): string {
+  if (ehNaoSeAplica(valor)) return TEXTO_NAO_SE_APLICA;
   if (campo.tipo === "dinheiro" && typeof valor === "number") return formatarMoeda(valor);
   const texto = formatarValor(valor);
   return texto === null ? "" : `${texto}${campo.definicao?.sufixo ?? ""}`;
@@ -71,7 +77,8 @@ export function lerNumero(texto: string): number | null | undefined {
 }
 
 /** Converte o texto digitado e confere com as mesmas regras do servidor. */
-export function interpretar(campo: CampoEditavel, texto: string, categoria: Categoria | undefined): { valor: ValorAtributo; erro: string | null } {
+export function interpretar(campo: CampoEditavel, texto: EntradaCelula, categoria: Categoria | undefined): { valor: ValorOuNa; erro: string | null } {
+  if (ehNaoSeAplica(texto)) return { valor: NAO_SE_APLICA, erro: campo.definicao ? null : `${campo.rotulo} não pode ser dispensado` };
   const numerico = campo.tipo !== "texto" && campo.tipo !== "lista";
   const valor = numerico ? lerNumero(texto) : texto.trim() || null;
   if (valor === undefined) return { valor: null, erro: campo.tipo === "dinheiro" ? "Digite um valor, como 1.234,56" : "Digite um número" };
@@ -89,13 +96,13 @@ export function interpretar(campo: CampoEditavel, texto: string, categoria: Cate
 export interface CelulaPendente {
   campo: CampoEditavel;
   /** Valor gravado quando a pessoa começou a editar: o servidor recusa se ele mudou desde então. */
-  de: ValorAtributo;
-  para: ValorAtributo;
+  de: ValorOuNa;
+  para: ValorOuNa;
   /** O que foi digitado (com erro, é o que a pessoa volta a ver para corrigir). */
   texto: string;
   erro: string | null;
   /** Outra pessoa gravou `atual` enquanto esta editava. */
-  conflito?: { atual: ValorAtributo };
+  conflito?: { atual: ValorOuNa };
 }
 export interface ProdutoPendente { nome: string; celulas: Readonly<Record<string, CelulaPendente>> }
 export type Pendencias = Readonly<Record<string, ProdutoPendente>>;
@@ -105,12 +112,17 @@ export function situacaoDaCelula(p: Produto, pendente: ProdutoPendente | undefin
   const c = pendente?.celulas[campo.chave];
   const gravado = valorGravado(p, campo);
   const invalida = c?.erro != null && !c.conflito;
+  // Só o que é cobrado pede preenchimento: o Tab pula o opcional.
+  const cobrado = campo.definicao?.cobrar ?? true;
+  const dispensada = ehNaoSeAplica(c && !invalida ? c.para : gravado);
+  const entrada: EntradaCelula = dispensada ? NAO_SE_APLICA : c ? c.texto : textoDoValor(campo, gravado);
   return {
     tipo: campo.tipo === "texto" || campo.tipo === "lista" ? campo.tipo : ("numero" as const),
     opcoes: campo.definicao?.opcoes ?? [],
-    texto: c ? c.texto : textoDoValor(campo, gravado),
+    entrada,
     mostrar: c ? (invalida ? c.texto : mostrarValor(campo, c.para)) : mostrarValor(campo, gravado),
-    falta: c ? invalida : mostrarValor(campo, gravado).trim() === "",
+    falta: c ? invalida : cobrado && mostrarValor(campo, gravado).trim() === "",
+    podeDispensar: campo.definicao !== undefined,
     alterada: c ? { antes: mostrarValor(campo, c.de) } : null,
     erro: c?.erro ?? null,
   };
@@ -121,15 +133,15 @@ function comCelulas(pendencias: Pendencias, id: string, nome: string, celulas: R
   return Object.keys(celulas).length > 0 ? { ...outros, [id]: { nome, celulas } } : outros;
 }
 
-/** Guarda o texto digitado numa célula. Voltar ao valor gravado tira a célula das pendências. */
-export function editarCelula(pendencias: Pendencias, p: Produto, campo: CampoEditavel, texto: string, categoria: Categoria | undefined): { pendencias: Pendencias; erro: string | null } {
+/** Guarda o que foi feito numa célula. Voltar ao valor gravado tira a célula das pendências. */
+export function editarCelula(pendencias: Pendencias, p: Produto, campo: CampoEditavel, texto: EntradaCelula, categoria: Categoria | undefined): { pendencias: Pendencias; erro: string | null } {
   const celulas = { ...pendencias[p.id]?.celulas };
   const antes = celulas[campo.chave];
   // Quem corrige a célula depois do aviso de conflito já viu o valor novo: ele passa a ser a base.
   const de = antes?.conflito ? antes.conflito.atual : antes ? antes.de : valorGravado(p, campo);
   const { valor, erro } = interpretar(campo, texto, categoria);
-  if (!erro && valor === de) delete celulas[campo.chave];
-  else celulas[campo.chave] = { campo, de, para: valor, texto, erro };
+  if (!erro && mesmoValor(valor, de)) delete celulas[campo.chave];
+  else celulas[campo.chave] = { campo, de, para: valor, texto: ehNaoSeAplica(texto) ? "" : texto, erro };
   return { pendencias: comCelulas(pendencias, p.id, p.nome, celulas), erro };
 }
 
@@ -189,7 +201,7 @@ function mapearCelulas(pendencias: Pendencias, mudar: (c: CelulaPendente, id: st
 export function resolverConflitos(pendencias: Pendencias, ficarCom: "meus" | "sistema"): Pendencias {
   return mapearCelulas(pendencias, ({ conflito, ...c }) => {
     if (!conflito) return c;
-    return ficarCom === "sistema" || conflito.atual === c.para ? null : { ...c, de: conflito.atual, erro: null };
+    return ficarCom === "sistema" || mesmoValor(conflito.atual, c.para) ? null : { ...c, de: conflito.atual, erro: null };
   });
 }
 
@@ -198,6 +210,6 @@ export function tirarSalvas(pendencias: Pendencias, enviadas: Pendencias): Pende
   return mapearCelulas(pendencias, (c, id) => {
     const enviada = enviadas[id]?.celulas[c.campo.chave];
     if (!enviada) return c;
-    return enviada === c || enviada.para === c.para ? null : { ...c, de: enviada.para };
+    return enviada === c || mesmoValor(enviada.para, c.para) ? null : { ...c, de: enviada.para };
   });
 }

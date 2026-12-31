@@ -1,18 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { produtoLoteSchema, type Categoria, type CategoriaAtributo, type Produto } from "@borracharia/shared";
+import { NAO_SE_APLICA, produtoLoteSchema, type Categoria, type CategoriaAtributo, type Produto } from "@borracharia/shared";
 import {
-  campoDaColuna, editarCelula, interpretar, lerNumero, marcarRecusas, montarLote, mostrarValor, resolverConflitos, resumirPendencias, textoDoValor, tirarSalvas,
+  campoDaColuna, editarCelula, interpretar, lerNumero, marcarRecusas, montarLote, mostrarValor, resolverConflitos, resumirPendencias, situacaoDaCelula, textoDoValor, tirarSalvas,
   type CampoEditavel, type Pendencias,
 } from "./edicao-produtos";
 
-const attr = (chave: string, extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({ id: chave, chave, rotulo: chave, tipo: "numero", opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true, ...extra });
+const attr = (chave: string, extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({ id: chave, chave, rotulo: chave, tipo: "numero", opcoes: null, sufixo: null, obrigatorio: false, cobrar: true, ordem: 1, ativo: true, ...extra });
 const cat: Categoria = {
   id: "c", nome: "Pneu", grupo: null, ordem: 1, ativa: true, totalProdutos: 1,
   atributos: [attr("aro", { rotulo: "Aro", sufixo: '"', obrigatorio: true }), attr("uso", { rotulo: "Uso", tipo: "lista", opcoes: ["Sim", "Não"] }), attr("marca", { tipo: "texto" }), attr("velho", { ativo: false })],
 };
 const ID = "3f0c1f5e-7a52-4a57-9d0e-1c2b3a4d5e6f";
 const prod = (extra: Partial<Produto> = {}): Produto => ({
-  id: ID, nome: "Pneu A", codigo: null, categoria: "Pneu", categoriaId: "c", atributos: {}, medida: null, veiculo: null, unidade: "un", fornecedorId: null,
+  id: ID, nome: "Pneu A", codigo: null, categoria: "Pneu", categoriaId: "c", atributos: {}, atributosNa: [], medida: null, veiculo: null, unidade: "un", fornecedorId: null,
   custo: null, precoTabela: 300, estoqueMinimo: 2, ativo: true, saldo: 5, margem: null, pendencias: ["CUSTO"], ...extra,
 });
 const campo = (chave: string): CampoEditavel => {
@@ -85,6 +85,38 @@ describe("pendências", () => {
     const lote = montarLote(editar(editar(editar({}, "custo", "200"), "minimo", "4"), "attr:aro", "13"), "Completar cadastro");
     expect(lote).toEqual({ motivo: "Completar cadastro", itens: [{ id: ID, custo: { de: null, para: 200 }, estoqueMinimo: { de: 2, para: 4 }, atributos: { aro: { de: null, para: 13 } } }] });
     expect(produtoLoteSchema.safeParse(lote).success).toBe(true);
+  });
+});
+
+describe("não se aplica na célula", () => {
+  const marcar = (pend: Pendencias, p = prod()) => editarCelula(pend, p, campo("attr:aro"), NAO_SE_APLICA, cat).pendencias;
+  const situacao = (pend: Pendencias, p = prod(), chave = "attr:aro") => situacaoDaCelula(p, pend[ID], campo(chave));
+  it("marca, mostra e monta o pedido da API, até no obrigatório", () => {
+    const p = marcar({});
+    expect(situacao(p)).toMatchObject({ mostrar: "Não se aplica", entrada: NAO_SE_APLICA, falta: false, erro: null, alterada: { antes: "" } });
+    const lote = montarLote(p, "Não tem");
+    expect(lote.itens).toEqual([{ id: ID, atributos: { aro: { de: null, para: { naoSeAplica: true } } } }]);
+    expect(produtoLoteSchema.safeParse(lote).success).toBe(true);
+  });
+  it("desfazer some das pendências; sobre o já gravado, preencher ou limpar parte da marca", () => {
+    expect(editar(marcar({}), "attr:aro", "13")[ID]?.celulas["attr:aro"]).toMatchObject({ de: null, para: 13 });
+    const gravado = prod({ atributosNa: ["aro", "marca"] });
+    expect(marcar(editar({}, "attr:aro", "13", gravado), gravado)).toEqual({});
+    expect(editar({}, "attr:marca", "", gravado)[ID]?.celulas["attr:marca"]).toMatchObject({ de: NAO_SE_APLICA, para: null });
+  });
+  it("preço e custo não podem ser dispensados", () => {
+    expect(interpretar(campo("custo"), NAO_SE_APLICA, cat).erro).toBe("Custo não pode ser dispensado");
+    expect(situacao({}, prod(), "custo").podeDispensar).toBe(false);
+  });
+  it("conflito vindo do servidor compara a marca pelo conteúdo", () => {
+    const c = marcarRecusas(marcar({}), { conflitos: [{ id: ID, nome: "Pneu A", campo: "attr:aro", atual: { naoSeAplica: true } }] });
+    expect(c[ID]?.celulas["attr:aro"]?.erro).toBe("Outra pessoa mudou para Não se aplica");
+    expect(resolverConflitos(c, "meus")).toEqual({});
+  });
+  it("o vazio opcional não é parada do Tab", () => {
+    const opcional = { ...cat, atributos: [attr("cor", { cobrar: false })] };
+    const c = campoDaColuna("attr:cor", opcional);
+    expect(c && situacaoDaCelula(prod(), undefined, c).falta).toBe(false);
   });
 });
 

@@ -165,10 +165,25 @@ function EditorColuna({ coluna: c, numero, erros, onMudar, onRemover }: {
           <Textarea rows={3} placeholder={"Carro\nMoto"} value={c.opcoes} onChange={(e) => onMudar({ opcoes: e.target.value })} />
         </Campo>
       ) : null}
-      <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-medium">
-        <input type="checkbox" className="h-5 w-5 accent-emerald-700" checked={c.obrigatorio} onChange={(e) => onMudar({ obrigatorio: e.target.checked })} />
-        Preenchimento obrigatório
-      </label>
+      <fieldset>
+        <legend className="sr-only">Quando faltar</legend>
+        <div className="grid grid-cols-2 gap-2">
+          {([[true, "Cobrar no cadastro"], [false, "Opcional"]] as const).map(([cobrar, rotulo]) => (
+            <label key={rotulo} className={cn("flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-2 text-center text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-marca",
+              c.cobrar === cobrar ? "border-marca bg-marca-claro text-marca-escuro" : "border-neutral-300 bg-white text-neutral-700")}>
+              <input type="radio" name={`${c.id}-cobrar`} className="sr-only" checked={c.cobrar === cobrar} onChange={() => onMudar(cobrar ? { cobrar } : { cobrar, obrigatorio: false })} />
+              {rotulo}
+            </label>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-neutral-500">{c.cobrar ? "Sem preencher, o produto fica em Cadastros incompletos." : "Aparece no cadastro e na tabela, mas não conta como falta."}</p>
+      </fieldset>
+      {c.cobrar ? (
+        <label className="flex min-h-10 cursor-pointer items-center gap-3 text-sm font-medium">
+          <input type="checkbox" className="h-5 w-5 accent-marca" checked={c.obrigatorio} onChange={(e) => onMudar({ obrigatorio: e.target.checked })} />
+          Não salvar o produto sem preencher
+        </label>
+      ) : null}
     </div>
   );
 }

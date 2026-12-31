@@ -1,6 +1,6 @@
 import type { Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
 import { formatarValor } from "./produto-atributos";
-import type { ColunaDados } from "./tabela-planilha";
+import { TEXTO_NAO_SE_APLICA, type ColunaDados } from "./tabela-planilha";
 
 /** Regras puras da tabela de produtos: busca e colunas próprias de cada tipo. */
 
@@ -63,6 +63,7 @@ export function colunasDasCategorias(categorias: readonly Categoria[]): ColunaPr
       // "texto" de propósito: o filtro vira lista de valores (60 A, 70 A…), igual à tabela das Análises.
       tipo: "texto",
       valor: (p) => {
+        if (p.atributosNa.includes(chave) && porCategoria.get(p.categoriaId)?.has(chave)) return TEXTO_NAO_SE_APLICA;
         const texto = formatarValor(bruto(p));
         return texto === null || mesmaUnidade ? texto : `${texto}${porCategoria.get(p.categoriaId)?.get(chave)?.sufixo ?? ""}`;
       },

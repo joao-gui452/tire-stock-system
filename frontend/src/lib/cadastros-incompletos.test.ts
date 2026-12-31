@@ -4,11 +4,11 @@ import { faltasDoProduto, hrefCompletar, produtosIncompletos, voltaDoProduto } f
 import { montarAbas, produtosDaAba } from "./categorias";
 
 const attr = (chave: string, extra: Partial<CategoriaAtributo> = {}): CategoriaAtributo => ({
-  id: chave, chave, rotulo: chave.toUpperCase(), tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, ordem: 1, ativo: true, ...extra,
+  id: chave, chave, rotulo: chave.toUpperCase(), tipo: "texto", opcoes: null, sufixo: null, obrigatorio: false, cobrar: true, ordem: 1, ativo: true, ...extra,
 });
 const cat = (id: string, atributos: CategoriaAtributo[], extra: Partial<Categoria> = {}): Categoria => ({ id, nome: id, grupo: null, ordem: 1, ativa: true, totalProdutos: 0, atributos, ...extra });
 const prod = (nome: string, extra: Partial<Produto> = {}): Produto => ({
-  id: nome, nome, codigo: null, categoria: "c", categoriaId: "c", atributos: {}, medida: null, veiculo: null, unidade: "un", fornecedorId: null,
+  id: nome, nome, codigo: null, categoria: "c", categoriaId: "c", atributos: {}, atributosNa: [], medida: null, veiculo: null, unidade: "un", fornecedorId: null,
   custo: 10, precoTabela: 20, estoqueMinimo: 0, ativo: true, saldo: 1, margem: 0.5, pendencias: [], ...extra,
 });
 const chaves = (p: Produto, c?: Categoria) => faltasDoProduto(p, c).map((f) => f.chave);
@@ -23,6 +23,10 @@ describe("faltasDoProduto", () => {
       { chave: "preco", rotulo: "Preço" }, { chave: "custo", rotulo: "Custo" },
       { chave: "attr:a", rotulo: "A" }, { chave: "attr:b", rotulo: "B" }, { chave: "attr:d", rotulo: "Amperagem" },
     ]);
+  });
+  it("opcional e \"não se aplica\" não contam", () => {
+    const c = cat("c", [attr("perfil"), attr("marca", { cobrar: false }), attr("aro")]);
+    expect(chaves(prod("x", { atributosNa: ["perfil"] }), c)).toEqual(["attr:aro"]);
   });
   it("0 e \"não\" são valores", () => {
     expect(chaves(prod("x", { atributos: { n: 0, l: "não" } }), cat("c", [attr("n", { tipo: "numero" }), attr("l", { tipo: "lista", opcoes: ["sim", "não"] })]))).toEqual([]);
