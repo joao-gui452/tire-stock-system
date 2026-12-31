@@ -76,6 +76,11 @@ export async function obterProduto(id: string, tx: Tx | typeof sql = sql): Promi
   return paraProduto(l);
 }
 
+/** Ativos e desativados, na transação já aberta. */
+export async function todosOsProdutos(tx: Tx): Promise<Produto[]> {
+  return (await tx<LinhaProduto[]>`${SELECT_PRODUTO(tx)}`).map(paraProduto);
+}
+
 /** Cadastra dentro de uma transação já aberta (a entrada por nota cria os produtos junto com a compra). */
 export async function inserirProduto(tx: Tx, input: ProdutoInput, usuarioId: string, motivo: string): Promise<Produto> {
   const categoria = await obterCategoriaPorNome(input.categoria, tx);
@@ -115,33 +120,35 @@ async function gravarAlteracao(tx: Tx, antes: Produto, novo: Produto, categoria:
   return depois;
 }
 
-/** Alteração com motivo obrigatório: grava antes/depois na auditoria, na mesma transação. */
-export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioId: string): Promise<Produto> {
+/** Alteração com motivo obrigatório, numa transação já aberta: grava antes/depois na auditoria. */
+export async function alterarProduto(tx: Tx, id: string, patch: ProdutoPatch, usuarioId: string): Promise<Produto> {
   const { motivo, ...campos } = patch;
+  const [bloqueado] = await tx`SELECT id FROM produto WHERE id = ${id} FOR UPDATE`;
+  if (!bloqueado) throw new ErroNaoEncontrado("Produto");
+  const antes = await obterProduto(id, tx);
+  const novo = { ...antes, ...campos };
+  const mudouCategoria = campos.categoria !== undefined && campos.categoria.trim().toLowerCase() !== antes.categoria.toLowerCase();
+  const categoria = mudouCategoria ? await obterCategoriaPorNome(novo.categoria, tx) : await obterCategoria(antes.categoriaId, tx);
+  // Atributos só são conferidos (inclusive os obrigatórios) quando o pedido mexe neles ou na categoria:
+  // assim editar o preço de um produto antigo sem aro cadastrado não trava.
+  let { atributos, atributosNa } = antes;
+  if (campos.atributos !== undefined || campos.atributosNa !== undefined || mudouCategoria) {
+    const ativa = (k: string, valor: boolean) => categoria.atributos.some((a) => a.chave === k && a.ativo === valor);
+    // Ocultar um atributo é reversível: o que ele tinha (valor ou "não se aplica") continua guardado.
+    const ocultos = Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => ativa(k, false)));
+    const pedidos = campos.atributos ?? Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => mudouCategoria || ativa(k, true)));
+    // Sem marcas no pedido, ficam as que ainda servem: preencher o valor ou trocar de categoria tira a marca.
+    const marcas = campos.atributosNa ?? antes.atributosNa.filter((k) => ativa(k, true) && (pedidos[k] ?? "") === "");
+    const validos = validarAtributosOuErro(categoria, pedidos, marcas);
+    atributos = { ...ocultos, ...validos.valores };
+    atributosNa = [...antes.atributosNa.filter((k) => ativa(k, false)), ...validos.naoSeAplica];
+  }
+  return gravarAlteracao(tx, antes, { ...novo, atributos, atributosNa }, categoria, usuarioId, motivo);
+}
+
+export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioId: string): Promise<Produto> {
   try {
-    return await sql.begin(async (tx) => {
-      const [bloqueado] = await tx`SELECT id FROM produto WHERE id = ${id} FOR UPDATE`;
-      if (!bloqueado) throw new ErroNaoEncontrado("Produto");
-      const antes = await obterProduto(id, tx);
-      const novo = { ...antes, ...campos };
-      const mudouCategoria = campos.categoria !== undefined && campos.categoria.trim().toLowerCase() !== antes.categoria.toLowerCase();
-      const categoria = mudouCategoria ? await obterCategoriaPorNome(novo.categoria, tx) : await obterCategoria(antes.categoriaId, tx);
-      // Atributos só são conferidos (inclusive os obrigatórios) quando o pedido mexe neles ou na categoria:
-      // assim editar o preço de um produto antigo sem aro cadastrado não trava.
-      let { atributos, atributosNa } = antes;
-      if (campos.atributos !== undefined || campos.atributosNa !== undefined || mudouCategoria) {
-        const ativa = (k: string, valor: boolean) => categoria.atributos.some((a) => a.chave === k && a.ativo === valor);
-        // Ocultar um atributo é reversível: o que ele tinha (valor ou "não se aplica") continua guardado.
-        const ocultos = Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => ativa(k, false)));
-        const pedidos = campos.atributos ?? Object.fromEntries(Object.entries(antes.atributos).filter(([k]) => mudouCategoria || ativa(k, true)));
-        // Sem marcas no pedido, ficam as que ainda servem: preencher o valor ou trocar de categoria tira a marca.
-        const marcas = campos.atributosNa ?? antes.atributosNa.filter((k) => ativa(k, true) && (pedidos[k] ?? "") === "");
-        const validos = validarAtributosOuErro(categoria, pedidos, marcas);
-        atributos = { ...ocultos, ...validos.valores };
-        atributosNa = [...antes.atributosNa.filter((k) => ativa(k, false)), ...validos.naoSeAplica];
-      }
-      return gravarAlteracao(tx, antes, { ...novo, atributos, atributosNa }, categoria, usuarioId, motivo);
-    });
+    return await sql.begin((tx) => alterarProduto(tx, id, patch, usuarioId));
   } catch (err) {
     return mapearViolacaoUnica(err, MENSAGENS_UNICAS);
   }
