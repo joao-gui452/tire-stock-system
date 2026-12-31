@@ -46,7 +46,7 @@ describe("conferirItens", () => {
     expect(conferirItens([item], mapa(prod(1, "P")))).toEqual({ pendentes: [item], conflitos: [] });
     expect(conferirItens([item], mapa(prod(1, "P", { codigo: "X", atributos: { aro: 13 } })))).toEqual({ pendentes: [], conflitos: [] });
     expect(conferirItens([item], mapa(prod(1, "P", { codigo: "X" }))).conflitos).toEqual(['"P", codigo: já está com o valor novo ("X"), mas o resto do plano não foi aplicado']);
-    expect(conferirItens([item], mapa(prod(1, "P", { atributos: { aro: 14 } }))).conflitos).toEqual(['"P", atributos.aro: o plano esperava vazio, mas está "14"']);
+    expect(conferirItens([item], mapa(prod(1, "P", { atributos: { aro: 14 } }))).conflitos).toEqual(['"P", atributos.aro: o plano esperava vazio, mas está 14']);
   });
   it("produto que sumiu, desativado ou com a característica dispensada", () => {
     expect(conferirItens([item], mapa()).conflitos[0]).toContain("não existe mais");

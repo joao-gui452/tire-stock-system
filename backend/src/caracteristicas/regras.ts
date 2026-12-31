@@ -11,7 +11,7 @@ const iguais = (campo: string, a: Mudanca["de"], b: Mudanca["de"]): boolean => {
   return campo === "categoria" ? mesmaCategoria(String(a), String(b)) : a === b;
 };
 
-export const mostrar = (v: Mudanca["de"]): string => (Array.isArray(v) ? v.join(", ") || "nenhuma" : v === null ? "vazio" : `"${v}"`);
+export const mostrar = (v: Mudanca["de"]): string => (Array.isArray(v) ? v.join(", ") || "nenhuma" : v === null ? "vazio" : typeof v === "number" ? String(v) : `"${v}"`);
 
 /** O que o plano pede para um produto, campo a campo. */
 export const mudancasDoItem = ({ categoria, codigo, nome, atributos, atributos_na: na }: Campos): Mudanca[] => [
