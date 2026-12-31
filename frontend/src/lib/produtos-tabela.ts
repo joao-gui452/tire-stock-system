@@ -1,4 +1,4 @@
-import type { Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
+import type { CaracteristicasProduto, Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
 import { formatarValor } from "./produto-atributos";
 import type { ColunaDados } from "./tabela-planilha";
 
@@ -23,22 +23,23 @@ export function filtrarProdutos<T extends Produto>(produtos: readonly T[], f: { 
 /** Chave da coluna de um atributo (o prefixo evita bater com as colunas fixas). */
 export const chaveAtributo = (chave: string): string => `attr:${chave}`;
 
-export type ColunaProduto = ColunaDados<Produto> & { sufixo?: string; alinhamento?: "direita" };
+export type ColunaProduto<T extends CaracteristicasProduto = Produto> = ColunaDados<T> & { sufixo?: string; alinhamento?: "direita" };
 
 /** Colunas do meio da tabela: as próprias da aba ou, em "Todos" (nulo), só a categoria. */
-export const colunasDaAba = (categorias: readonly Categoria[] | null): ColunaProduto[] =>
-  (categorias ? colunasDasCategorias(categorias) : [{ chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (p) => p.categoria }]);
+export const colunasDaAba = <T extends CaracteristicasProduto = Produto>(categorias: readonly Categoria[] | null): Array<ColunaProduto<T>> =>
+  (categorias ? colunasDasCategorias<T>(categorias) : [{ chave: "categoria", rotulo: "Categoria", tipo: "texto", valor: (p) => p.categoria }]);
 
 /**
  * Colunas próprias das categorias de uma aba: Medida (quando há largura e aro), Tipo (quando a aba junta
  * categorias) e um atributo por chave. Valor de atributo oculto na categoria do produto não aparece.
+ * Serve a qualquer linha com as características do produto (Produtos, venda e Análises).
  */
-export function colunasDasCategorias(categorias: readonly Categoria[]): ColunaProduto[] {
+export function colunasDasCategorias<T extends CaracteristicasProduto = Produto>(categorias: readonly Categoria[]): Array<ColunaProduto<T>> {
   const porCategoria = new Map(categorias.map((c) => [c.id, new Map(c.atributos.filter((a) => a.ativo).map((a) => [a.chave, a]))]));
   const porChave = new Map<string, CategoriaAtributo[]>();
   for (const defs of porCategoria.values()) for (const a of defs.values()) porChave.set(a.chave, [...(porChave.get(a.chave) ?? []), a]);
 
-  const colunas: ColunaProduto[] = [];
+  const colunas: Array<ColunaProduto<T>> = [];
   if (porChave.has("largura") && porChave.has("aro")) {
     colunas.push({
       chave: "medida", rotulo: "Medida", tipo: "texto", valor: (p) => p.medida,
@@ -56,7 +57,7 @@ export function colunasDasCategorias(categorias: readonly Categoria[]): ColunaPr
     // Unidades diferentes entre as categorias: a unidade vai em cada célula, não na coluna.
     const mesmaUnidade = defs.every((d) => d.sufixo === primeira.sufixo);
     const numerica = defs.every((d) => d.tipo === "numero");
-    const bruto = (p: Produto) => (porCategoria.get(p.categoriaId)?.has(chave) ? p.atributos[chave] : null);
+    const bruto = (p: T) => (porCategoria.get(p.categoriaId)?.has(chave) ? p.atributos[chave] : null);
     colunas.push({
       chave: chaveAtributo(chave),
       rotulo: primeira.rotulo,
@@ -66,7 +67,7 @@ export function colunasDasCategorias(categorias: readonly Categoria[]): ColunaPr
         const texto = formatarValor(bruto(p));
         return texto === null || mesmaUnidade ? texto : `${texto}${porCategoria.get(p.categoriaId)?.get(chave)?.sufixo ?? ""}`;
       },
-      ...(numerica ? { alinhamento: "direita" as const, ordem: (p: Produto) => { const v = bruto(p); return typeof v === "number" ? v : null; } } : {}),
+      ...(numerica ? { alinhamento: "direita" as const, ordem: (p: T) => { const v = bruto(p); return typeof v === "number" ? v : null; } } : {}),
       ...(mesmaUnidade && primeira.sufixo ? { sufixo: primeira.sufixo } : {}),
     });
   }

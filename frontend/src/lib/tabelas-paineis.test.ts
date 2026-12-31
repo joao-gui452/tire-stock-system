@@ -4,7 +4,7 @@ import { agruparMotivos, percentualDesconto, somar } from "./tabelas-paineis";
 
 const linha = (motivo: string, quantidade: number, precoTabela: number, desconto: number): DescontoLinha => ({
   vendaId: "00000000-0000-4000-8000-000000000001", data: "2026-12-01", produtoId: "00000000-0000-4000-8000-000000000002",
-  produto: "P", categoria: "Pneu", motivo, quantidade, precoTabela, precoCobrado: precoTabela - desconto / quantidade, desconto,
+  produto: "P", categoria: "Pneu", categoriaId: "p", atributos: {}, medida: null, motivo, quantidade, precoTabela, precoCobrado: precoTabela - desconto / quantidade, desconto,
 });
 
 describe("agruparMotivos", () => {

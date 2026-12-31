@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "@/components/link";
-import type { Categoria } from "@borracharia/shared";
+import type { CaracteristicasProduto, Categoria } from "@borracharia/shared";
 import { SeloEstoque } from "@/components/produtos/colunas";
 import { campoDaColuna, situacaoDaCelula } from "@/lib/edicao-produtos";
 import { faltasRestantes, listarFaltas, type LinhaProduto } from "@/lib/linhas-produto";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 const DA_MEDIDA = new Set(["largura", "perfil", "aro"]);
 
 /** Medida do pneu ou os atributos da categoria, em uma linha ("175/70 R13", "60 A, Moura"). */
-export function resumoDoProduto(p: Pick<LinhaProduto, "medida" | "atributos" | "categoria">, categoria: Categoria | undefined): string {
+export function resumoDoProduto(p: Omit<CaracteristicasProduto, "categoriaId">, categoria: Categoria | undefined): string {
   const atributos = atributosParaExibir(categoria?.atributos ?? [], p.atributos).filter((a) => !p.medida || !DA_MEDIDA.has(a.chave));
   return [p.medida, ...atributos.map((a) => a.texto)].filter(Boolean).join(", ") || p.categoria;
 }

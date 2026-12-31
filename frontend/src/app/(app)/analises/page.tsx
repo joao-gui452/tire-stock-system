@@ -10,6 +10,7 @@ import { IconeSemCusto, LegendaSemCusto } from "@/components/icone-sem-custo";
 import { Botao, Carregando, Selo } from "@/components/ui";
 import { TabelaCategorias, TabelaDescontos, TabelaParados } from "@/components/tabelas-paineis";
 import { useDescontos, useGiro, useMargem, useResumo } from "@/hooks/use-analises";
+import { useCategorias } from "@/hooks/use-categorias";
 import { cn, formatarData, formatarMoeda, formatarPercentual } from "@/lib/utils";
 import type { Metrica } from "@/lib/tabela-analise";
 import { dataLocalISO } from "@/lib/venda-calculos";
@@ -131,6 +132,7 @@ export default function AnalisesPage() {
   const resumo = useResumo(periodo, dono);
   const margem = useMargem(periodo, dono);
   const giro = useGiro(periodo, dono);
+  const categorias = useCategorias();
   const descontos = useDescontos(periodo, dono && detalhe?.conteudo.tipo === "descontos");
 
   if (!dono) return <p className="py-8 text-center text-neutral-500">Apenas o dono vê as análises.</p>;
@@ -149,15 +151,15 @@ export default function AnalisesPage() {
     switch (d.tipo) {
       case "metrica":
       case "produtos":
-        return margem.data
-          ? <TabelaAnalise produtos={margem.data.porProduto} metrica={d.tipo === "produtos" ? "lucro" : d.metrica} />
-          : carregando(margem.isError);
+        return margem.data && categorias.data
+          ? <TabelaAnalise produtos={margem.data.porProduto} categorias={categorias.data} metrica={d.tipo === "produtos" ? "lucro" : d.metrica} />
+          : carregando(margem.isError || categorias.isError);
       case "categorias":
         return margem.data ? <TabelaCategorias categorias={margem.data.porCategoria} produtosPorCategoria={produtosPorCategoria} /> : carregando(margem.isError);
       case "descontos":
-        return descontos.data ? <TabelaDescontos linhas={descontos.data.itens} /> : carregando(descontos.isError);
+        return descontos.data && categorias.data ? <TabelaDescontos linhas={descontos.data.itens} categorias={categorias.data} /> : carregando(descontos.isError || categorias.isError);
       case "parados":
-        return giro.data ? <TabelaParados itens={giro.data.itens} /> : carregando(giro.isError);
+        return giro.data && categorias.data ? <TabelaParados itens={giro.data.itens} categorias={categorias.data} /> : carregando(giro.isError || categorias.isError);
     }
   };
 
