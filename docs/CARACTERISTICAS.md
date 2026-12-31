@@ -124,6 +124,15 @@ Cuidados:
 - **Junção em cadeia:** recusar destino já juntado e, ao juntar um produto que já recebeu outros, atualizar o destino deles.
 - **Desfazer:** novos AJUSTES e reativar, também com motivo.
 
+Como ficou (PR 6, migration 011):
+
+- Página do produto, "Juntar com outro cadastro", só para o dono. Serviço em `backend/src/services/juncao.service.ts`.
+- `juntado_em` aponta sempre para o destino final. O registro para desfazer (nome antigo, códigos, preço, cadeia) fica na auditoria, ação `JUNTAR`.
+- O pedido leva o estoque que a pessoa viu: se alguém vendeu enquanto ela contava, é recusado.
+- Desfazer pede a contagem dos dois, porque o que se vendeu depois da junção não diz de qual era. Vendas novas ficam no que ficou.
+- O custo do que fica não muda na junção: as vendas importadas da planilha usam o custo atual do cadastro, e mudá-lo mudaria o lucro passado.
+- O total de unidades vendidas muda com o fator (1 caixa passa a contar 12). Faturamento, custo e lucro não.
+
 ## 5. Plano em PRs
 
 Nesta ordem. Os quatro primeiros não mudam nenhum dado da loja.
