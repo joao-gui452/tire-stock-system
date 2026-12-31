@@ -92,7 +92,7 @@ Outros pontos achados no código:
 | Corrigir uma característica | Nome fica velho | Oferece o nome novo | Muda sozinho, sem a pessoa pedir |
 | Implementação | - | P | G |
 
-Modelos: `Pneu 175/70 R13 Marca Linha Remold`, `Câmara de ar aro 18 moto Modelo`, `Óleo motor 5W-30 sintético Marca 1 L`, `Filtro de óleo blindado Carro`, `Fluido de freio DOT 4`.
+Modelos: `Pneu 175/70 R13 Marca Linha Remold`, `Câmara de ar aro 18 moto Modelo`, `Óleo motor 5W-30 sintético Marca 1 L`, `Óleo hidráulico Marca 1 L` (uso Direção hidráulica), `Filtro de óleo blindado Carro Marca CÓDIGO`, `Fluido de freio DOT 4`.
 
 **Busca.** O balcão digita `1757013`. Produtos, venda, entrada e nota comparam só com nome e código, letra por letra. Com o nome em "175/70 R13", essa busca passaria a não achar nada. No servidor, "oleo" sem acento também não acha "Óleo". A busca precisa de uma regra única em `packages/shared`: sem acento, medida sem barras, viscosidade sem traço, e olhando também código e características.
 

@@ -15,7 +15,8 @@ describe("sugerirNome", () => {
     ["Câmara de ar", { aro: 13, serve_ate_o_aro: 14, aplicacao: "Carro" }, "Câmara de ar aro 13/14 carro"],
     ["Bateria", { amperagem: 60, marca: "Moura", polo_positivo: "Direito" }, "Bateria Moura 60A polo direito"],
     ["Óleo", { uso: "Motor", viscosidade: "5W-30", tipo: "Sintético", marca: "Lubrax", volume: 1 }, "Óleo motor 5W-30 sintético Lubrax 1 L"],
-    ["oleo", { uso: "Direção hidráulica", volume: 0.5 }, "Óleo direção hidráulica 0,5 L"],
+    ["oleo", { uso: "Direção hidráulica", volume: 0.5 }, "Óleo hidráulico 0,5 L"],
+    ["Óleo", { uso: "Direção hidráulica", marca: "Marca", volume: 1 }, "Óleo hidráulico Marca 1 L"],
     ["Óleo", { marca: "Lubrax" }, null],
     ["Filtro", { tipo: "Óleo", formato: "Blindado", serve_em: "Carro" }, "Filtro de óleo blindado Carro"],
     ["Fluidos e sprays", { tipo: "Fluido de freio", especificacao: "DOT 4" }, "Fluido de freio DOT 4"],
@@ -25,6 +26,13 @@ describe("sugerirNome", () => {
     ["Bateria", { amperagem: null, marca: "  " }, null],
   ])("%s %j", (categoria, atributos, esperado) => expect(nome(categoria, atributos)).toBe(esperado));
 
+  it("filtro termina com marca e código; as outras categorias não levam o código", () => {
+    const filtro = { categoria: "Filtro", atributos: { tipo: "Ar", marca: "Marca" } };
+    expect(sugerirNome({ ...filtro, codigo: " ABC123 " })).toBe("Filtro de ar Marca ABC123");
+    expect(sugerirNome({ ...filtro, codigo: null })).toBe("Filtro de ar Marca");
+    expect(sugerirNome({ categoria: "Filtro", atributos: { marca: "Marca" }, codigo: "ABC123" })).toBeNull();
+    expect(sugerirNome({ categoria: "Bateria", atributos: { amperagem: 60 }, codigo: "ABC123" })).toBe("Bateria 60A");
+  });
   it("usa a unidade da característica quando ela tem uma", () => {
     expect(sugerirNome({ categoria: "Óleo", atributos: { viscosidade: "5W-30", volume: 500 }, definicoes: [def("volume", " ml")] })).toBe("Óleo 5W-30 500 ml");
   });

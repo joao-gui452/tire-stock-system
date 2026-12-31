@@ -119,6 +119,7 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
           categoria={categoriaAtual}
           campos={watch("atributos")}
           marcadas={marcadas}
+          codigo={watch("codigo")}
           nomeAtual={watch("nome")}
           produtoId={inicial?.id}
           onUsar={(nome) => setValue("nome", nome, { shouldDirty: true, shouldValidate: true })}

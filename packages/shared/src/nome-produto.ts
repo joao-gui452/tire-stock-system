@@ -53,7 +53,7 @@ class Leitor {
 }
 
 /** Partes do nome na ordem; null = falta o que identifica o produto. As vazias somem. */
-type Modelo = (v: Leitor, atributos: Valores) => string[] | null;
+type Modelo = (v: Leitor, atributos: Valores, codigo: string) => string[] | null;
 
 const LINHA = ["modelo_ou_linha", "modelo", "linha"] as const;
 
@@ -64,6 +64,9 @@ const pneu = (final: string): Modelo => (v, atributos) => {
 
 /** Os tipos de Filtro e de Fluidos e sprays viram o começo do nome; tipo criado depois entra como está. */
 const FLUIDOS: Record<string, string> = { radiador: "Fluido de radiador", limpeza: "Produto de limpeza" };
+
+/** "Hidráulico" e não "direção hidráulica": é assim que o balcão procura, e a busca não acharia um pelo outro. */
+const usoNoNome = (uso: string): string => (semAcento(uso) === "direcao hidraulica" ? "hidráulico" : uso);
 
 const MODELOS: Record<string, Modelo> = {
   pneu: pneu(""),
@@ -79,12 +82,13 @@ const MODELOS: Record<string, Modelo> = {
     return amperagem ? ["Bateria", v.texto("marca"), amperagem, polo && `polo ${polo}`] : null;
   },
   oleo: (v) => {
-    const partes = [v.opcao("uso"), v.texto("viscosidade")];
+    const partes = [usoNoNome(v.opcao("uso")), v.texto("viscosidade")];
     return partes.some(Boolean) ? ["Óleo", ...partes, v.opcao("tipo"), v.texto("marca"), v.medido("volume", " L")] : null;
   },
-  filtro: (v) => {
+  // Com o código no fim: muitos filtros só diferem por ele.
+  filtro: (v, _atributos, codigo) => {
     const tipo = v.opcao("tipo");
-    return tipo ? ["Filtro de", tipo, v.opcao("formato"), v.texto("serve_em"), v.texto("marca")] : null;
+    return tipo ? ["Filtro de", tipo, v.opcao("formato"), v.texto("serve_em"), v.texto("marca"), codigo] : null;
   },
   "fluidos e sprays": (v) => {
     const tipo = v.texto("tipo");
@@ -106,10 +110,10 @@ function generico(categoria: string, v: Leitor, definicoes: readonly DefinicaoPa
  * Monta o nome pelas características já preenchidas; null se falta o que identifica o produto (a medida do pneu, o
  * aro, a viscosidade…). É só uma sugestão: não grava nada, e quem chama confere se o nome já existe.
  */
-export function sugerirNome({ categoria, atributos, definicoes = [] }: { categoria: string; atributos: Valores; definicoes?: readonly DefinicaoParaNome[] }): string | null {
+export function sugerirNome({ categoria, atributos, codigo = null, definicoes = [] }: { categoria: string; atributos: Valores; codigo?: string | null; definicoes?: readonly DefinicaoParaNome[] }): string | null {
   const v = new Leitor(atributos, definicoes);
   const modelo = MODELOS[semAcento(categoria)];
-  const partes = modelo ? modelo(v, atributos) : generico(categoria.trim(), v, definicoes);
+  const partes = modelo ? modelo(v, atributos, codigo?.trim() ?? "") : generico(categoria.trim(), v, definicoes);
   if (!partes) return null;
   const nome = partes.filter(Boolean).join(" ").replace(/\s+/g, " ");
   // Cortar no meio daria um nome errado: melhor não sugerir.

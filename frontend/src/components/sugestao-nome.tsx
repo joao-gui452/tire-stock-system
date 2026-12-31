@@ -13,6 +13,8 @@ interface Props {
   campos: CamposAtributos;
   /** Características marcadas como "não se aplica". */
   marcadas: readonly string[];
+  /** Código do produto como está no formulário: entra no nome do filtro. */
+  codigo: string | null;
   nomeAtual: string;
   /** Produto em edição: o próprio nome não conta como repetido. */
   produtoId: string | undefined;
@@ -32,12 +34,12 @@ export function SugestaoNome(props: Props) {
   return <Previa {...props} onFechar={() => setAberta(false)} />;
 }
 
-function Previa({ categoria, campos, marcadas, nomeAtual, produtoId, onUsar, onFechar }: Props & { onFechar: () => void }) {
+function Previa({ categoria, campos, marcadas, codigo, nomeAtual, produtoId, onUsar, onFechar }: Props & { onFechar: () => void }) {
   // O nome é único também entre os desativados.
   const produtos = useProdutos({ incluirInativos: true });
   const atributos = montarAtributos(categoria.atributos, campos, marcadas);
   const invalidas = errosDosAtributos(categoria, atributos, false);
-  const nome = sugerirNome({ categoria: categoria.nome, atributos: Object.fromEntries(Object.entries(atributos).filter(([k]) => !invalidas[k])), definicoes: categoria.atributos });
+  const nome = sugerirNome({ categoria: categoria.nome, atributos: Object.fromEntries(Object.entries(atributos).filter(([k]) => !invalidas[k])), codigo, definicoes: categoria.atributos });
   const repetido = nome === null ? undefined : produtos.data?.find((p) => p.id !== produtoId && mesmoNomeDeProduto(p.nome, nome));
   const jaEh = nome !== null && nomeAtual.trim() === nome;
 
