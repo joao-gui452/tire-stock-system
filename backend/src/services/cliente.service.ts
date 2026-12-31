@@ -90,11 +90,12 @@ export async function obterClienteDetalhe(id: string): Promise<ClienteDetalhe> {
   const resumo = await obterClienteResumo(id);
   const [produtos, compras] = await Promise.all([
     sql<(Omit<ProdutoComprado, "total"> & { total: number })[]>`
-      SELECT p.id AS produto_id, p.nome AS produto_nome, SUM(i.quantidade)::int AS quantidade,
+      SELECT p.id AS produto_id, p.nome AS produto_nome, SUM(i.quantidade * COALESCE(vendido.fator_juncao, 1))::int AS quantidade,
              SUM(i.preco_cobrado * i.quantidade) AS total
       FROM venda v
       JOIN venda_item i ON i.venda_id = v.id
-      JOIN produto p ON p.id = i.produto_id
+      JOIN produto vendido ON vendido.id = i.produto_id
+      JOIN produto p ON p.id = COALESCE(vendido.juntado_em, vendido.id)
       WHERE v.cliente_id = ${id} AND v.status = 'CONCLUIDA'
       GROUP BY p.id, p.nome
       ORDER BY quantidade DESC, total DESC

@@ -103,6 +103,14 @@ async function gravarAlteracao(tx: Tx, antes: Produto, novo: Produto, categoria:
   return depois;
 }
 
+/** O cadastro que saiu numa junção é só histórico: o custo dele, por exemplo, ainda conta no lucro passado. */
+async function exigirNaoJuntados(tx: Tx, ids: readonly string[]): Promise<void> {
+  const [p] = await tx<{ nome: string; destino: string }[]>`
+    SELECT p.nome, d.nome AS destino FROM produto p JOIN produto d ON d.id = p.juntado_em WHERE p.id = ANY(${[...ids]}) LIMIT 1
+  `;
+  if (p) throw new ErroRegraNegocio(`"${p.nome}" foi juntado a "${p.destino}" e não pode ser alterado. Mude o "${p.destino}" ou desfaça a junção.`);
+}
+
 /** Alteração com motivo obrigatório: grava antes/depois na auditoria, na mesma transação. */
 export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioId: string): Promise<Produto> {
   const { motivo, ...campos } = patch;
@@ -110,6 +118,7 @@ export async function atualizarProduto(id: string, patch: ProdutoPatch, usuarioI
     return await sql.begin(async (tx) => {
       const [bloqueado] = await tx`SELECT id FROM produto WHERE id = ${id} FOR UPDATE`;
       if (!bloqueado) throw new ErroNaoEncontrado("Produto");
+      await exigirNaoJuntados(tx, [id]);
       const antes = await obterProduto(id, tx);
       const novo = { ...antes, ...campos };
       const mudouCategoria = campos.categoria !== undefined && campos.categoria.trim().toLowerCase() !== antes.categoria.toLowerCase();
@@ -180,6 +189,7 @@ export async function atualizarProdutosEmLote({ motivo, itens }: ProdutoLote, us
   return sql.begin(async (tx) => {
     // Trava em ordem de id: dois lotes ao mesmo tempo esperam um pelo outro em vez de se bloquearem.
     await tx`SELECT id FROM produto WHERE id = ANY(${itens.map((i) => i.id)}) ORDER BY id FOR UPDATE`;
+    await exigirNaoJuntados(tx, itens.map((i) => i.id));
     const linhas = await tx<LinhaProduto[]>`${SELECT_PRODUTO(tx)} WHERE p.id = ANY(${itens.map((i) => i.id)})`;
     const produtos = new Map(linhas.map((l) => [l.id, paraProduto(l)]));
     const categorias = new Map((await listarCategorias(tx)).map((c) => [c.id, c]));
