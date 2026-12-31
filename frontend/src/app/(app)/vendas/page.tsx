@@ -6,7 +6,8 @@ import { Plus } from "lucide-react";
 import { CampoData } from "@/components/campo-data";
 import { Botao, Campo, Carregando, Cartao, Selo, useSurgir } from "@/components/ui";
 import { useVendas } from "@/hooks/use-vendas";
-import { cn, formatarDataHora, formatarMoeda } from "@/lib/utils";
+import { ATALHOS_PERIODO, atalhoAtivo, periodoDoAtalho, type AtalhoPeriodo } from "@/lib/calendario";
+import { cn, formatarData, formatarDataHora, formatarMoeda } from "@/lib/utils";
 import { dataLocalISO } from "@/lib/venda-calculos";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -16,8 +17,20 @@ export default function VendasPage() {
   const [de, setDe] = useState(hoje);
   const [ate, setAte] = useState(hoje);
   const intervaloValido = de !== "" && ate !== "" && de <= ate;
+  // Enquanto a data está incompleta (""), segue o último período válido; sem filtro, a lista traria todas as vendas.
+  const [periodo, setPeriodo] = useState({ de, ate });
+  if (intervaloValido && (periodo.de !== de || periodo.ate !== ate)) setPeriodo({ de, ate });
 
-  const { data, isLoading, isError } = useVendas(intervaloValido ? { de, ate } : {});
+  const [atalhoTocado, setAtalhoTocado] = useState<AtalhoPeriodo | null>(null);
+  const ativo = atalhoAtivo({ de, ate }, hoje, atalhoTocado);
+  const aplicarAtalho = (id: AtalhoPeriodo): void => {
+    const p = periodoDoAtalho(id, hoje);
+    setAtalhoTocado(id);
+    setDe(p.de);
+    setAte(p.ate);
+  };
+
+  const { data, isLoading, isError } = useVendas(periodo);
   const surgir = useSurgir(isLoading);
 
   // Canceladas aparecem na lista, mas não entram nos totais.
@@ -37,11 +50,27 @@ export default function VendasPage() {
         <Link href="/vendas/nova"><Botao><Plus className="size-5" /> Nova venda</Botao></Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
-        <Campo rotulo="De"><CampoData valor={de} max={ate || undefined} onChange={setDe} /></Campo>
-        <Campo rotulo="Até"><CampoData valor={ate} min={de || undefined} onChange={setAte} /></Campo>
+      <div className="space-y-2 xl:flex xl:items-start xl:gap-4 xl:space-y-0">
+        <div className="grid grid-cols-2 gap-2 md:w-96">
+          <Campo rotulo="De"><CampoData titulo="Data inicial" valor={de} max={ate || undefined} onChange={setDe} /></Campo>
+          <Campo rotulo="Até"><CampoData titulo="Data final" valor={ate} min={de || undefined} onChange={setAte} /></Campo>
+        </div>
+        {/* xl:pt-7 = altura do rótulo dos campos, para os botões alinharem com as caixas de data. */}
+        <div role="group" aria-label="Atalhos de período" className="grid grid-cols-4 gap-2 md:flex xl:pt-7">
+          {ATALHOS_PERIODO.map((a) => (
+            <Botao
+              key={a.id}
+              variante="secundario"
+              aria-pressed={a.id === ativo}
+              onClick={() => aplicarAtalho(a.id)}
+              className={cn("whitespace-nowrap px-1 text-sm md:px-4", a.id === ativo && "border-marca bg-marca-claro text-marca-escuro active:bg-marca-claro")}
+            >
+              {a.rotulo}
+            </Botao>
+          ))}
+        </div>
       </div>
-      {!intervaloValido ? <p className="text-sm font-medium text-red-600">Escolha um período válido (a data inicial não pode passar da final).</p> : null}
+      {!intervaloValido ? <p className="text-sm font-medium text-red-600">Escolha um período válido (a data inicial não pode passar da final). Mostrando de {formatarData(periodo.de)} a {formatarData(periodo.ate)}.</p> : null}
 
       <div className={ehDono ? "grid grid-cols-3 gap-2" : "grid grid-cols-2 gap-2"}>
         <Cartao className="p-3"><p className="text-xs text-neutral-500">Vendas</p><p className="text-xl font-extrabold">{totais.quantidade}</p></Cartao>

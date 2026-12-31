@@ -172,9 +172,9 @@ export default function AnalisesPage() {
           </Botao>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2">
-        <CampoData aria-label="De" valor={de} max={ate || undefined} onChange={setDe} />
-        <CampoData aria-label="Até" valor={ate} min={de || undefined} onChange={setAte} />
+      <div className="grid grid-cols-2 gap-2 md:w-96">
+        <CampoData aria-label="De" titulo="Data inicial" valor={de} max={ate || undefined} onChange={setDe} />
+        <CampoData aria-label="Até" titulo="Data final" valor={ate} min={de || undefined} onChange={setAte} />
       </div>
       {!valido ? <p className="text-sm font-medium text-red-600">Escolha um período válido. Mostrando de {formatarData(periodo.de)} a {formatarData(periodo.ate)}.</p> : null}
       {resumo.isError || margem.isError || giro.isError ? <p className="text-red-600">Não foi possível carregar todas as análises.</p> : null}
