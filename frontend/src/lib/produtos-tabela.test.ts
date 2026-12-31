@@ -19,7 +19,7 @@ describe("filtrarProdutos", () => {
     expect(filtrarProdutos(lista, { q: "ol-1", abaixoMinimo: false }).map((p) => p.nome)).toEqual(["Óleo"]);
   });
   it("acha pelas palavras em qualquer ordem e pela medida, com ou sem os sinais", () => {
-    const pneus = [prod("Pneu Pirelli P400", { medida: "175/70 R13" }), prod("Pneu Moura 185/65 R15")];
+    const pneus = [prod("Pneu Pirelli P400", { medida: "175/70 R13", atributos: { largura: 175, perfil: 70, aro: 13 } }), prod("Pneu Moura 185/65 R15")];
     const nomes = (q: string) => filtrarProdutos(pneus, { q }).map((p) => p.nome);
     for (const q of ["pneu 175", "175/70 pirelli", "1757013", "175 70 13"]) expect(nomes(q), q).toEqual(["Pneu Pirelli P400"]);
     expect(nomes("pirelli 185")).toEqual([]);

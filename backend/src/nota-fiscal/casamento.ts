@@ -1,7 +1,6 @@
-import { quantidadeEmEstoque, type AtributosProduto, type CandidatoProduto, type Categoria, type MetodoCasamento } from "@borracharia/shared";
+import { escreverMedida, medidaDePneu, medidaDosAtributos, quantidadeEmEstoque, type AtributosProduto, type CandidatoProduto, type Categoria, type MetodoCasamento } from "@borracharia/shared";
 import { extrairAtributos } from "../categorias/extrair-atributos.js";
-import { normalizar, pontuar, tokens } from "../services/compras.casamento.js";
-import { canonizarMedidas } from "../services/compras.parser.js";
+import { normalizar, pontuar, tokens, tokensDoProduto } from "../services/compras.casamento.js";
 import type { ItemLido } from "./nfe.js";
 
 /** Casamento PURO entre itens da nota e o cadastro. */
@@ -30,34 +29,10 @@ const MAX_SUGESTOES = 5;
 const SCORE_MINIMO = 0.3;
 
 // ─── Medida de pneu ────────────────────────────────────────────────────
-const n = (s: string | undefined): number => Number((s ?? "").replace(",", "."));
-
-/**
- * Medida em forma única, para comparar escritas diferentes: "175/70R13", "175/70 R 13" e "1757013" são
- * iguais; moto ("90/90-18"), caminhão ("295/80R22.5", "10.00R20"), utilitário ("185R14") e 4x4
- * ("31x10.50R15") também. null = não achei medida.
- */
-export function medidaDePneu(texto: string): string | null {
-  const flutuacao = /(?<!\d)(\d{2})\s*x\s*(\d{1,2}[.,]\d{1,2})\s*-?\s*(?:Z?R|-)?\s*(\d{2})(?!\d)/i.exec(texto);
-  if (flutuacao) return `${n(flutuacao[1])}x${n(flutuacao[2])}R${n(flutuacao[3])}`;
-  const metrica = /(?<!\d)(\d{2,3})\s*\/\s*(\d{2,3})\s*(?:-|Z?R|B)?\s*(\d{2}(?:[.,]5)?)(?!\d)/i.exec(texto);
-  if (metrica && n(metrica[1]) >= 50 && n(metrica[2]) >= 20 && n(metrica[2]) <= 100 && n(metrica[3]) >= 8 && n(metrica[3]) <= 25) {
-    return `${n(metrica[1])}/${n(metrica[2])}R${n(metrica[3])}`;
-  }
-  const polegada = /(?<!\d)(\d{1,2})[.,](\d{2})\s*(?:-|R|x)\s*(\d{2}(?:[.,]5)?)(?!\d)/i.exec(texto);
-  if (polegada) return `${n(`${polegada[1]}${polegada[2]}`)}R${n(polegada[3])}`;
-  const semPerfil = /(?<!\d)(\d{3,4})\s*R\s*(\d{2}(?:[.,]5)?)(?!\d)/i.exec(texto);
-  if (semPerfil) return `${n(semPerfil[1])}R${n(semPerfil[2])}`;
-  const compacta = /(?<!\d)(\d{3})(\d{2})(\d{2})(?!\d)/.exec(canonizarMedidas(texto));
-  // Só vale se canonizarMedidas reconhece como medida (um código qualquer de 7 dígitos não vale).
-  if (compacta && canonizarMedidas(`${compacta[1]}/${compacta[2]}R${compacta[3]}`) === compacta[0]) return `${n(compacta[1])}/${n(compacta[2])}R${n(compacta[3])}`;
-  return null;
-}
-
+/** As características valem mais que o nome, que pode estar desatualizado. */
 export function medidaDoProduto(p: Pick<ProdutoCadastro, "nome" | "atributos">): string | null {
-  const { largura, perfil, aro } = p.atributos;
-  if (largura != null && aro != null) return perfil != null ? `${largura}/${perfil}R${aro}` : `${largura}R${aro}`;
-  return medidaDePneu(p.nome);
+  const m = medidaDosAtributos(p.atributos);
+  return m ? escreverMedida(m) : medidaDePneu(p.nome);
 }
 
 /** As duas medidas são conhecidas e diferentes: nunca é o mesmo pneu. */
@@ -92,9 +67,6 @@ export function sugerirFator(i: Omit<ItemParaCasar, "codigoFornecedor">): FatorS
   return { fator: embalagem ?? 1, conferido: false };
 }
 
-/** Palavras para comparar nomes, com amperagem e viscosidade escritas de um jeito só ("60AH" = "60A", "5W-30" = "5W30"). */
-const palavras = (s: string): string[] => tokens(s.replace(/(?<!\d)(\d{2,3})\s?AH?\b/gi, "$1a").replace(/(?<!\d)(\d{1,2})\s?W\s?-?\s?(\d{2})(?!\d)/gi, "$1w$2"));
-
 // ─── Produto ───────────────────────────────────────────────────────────
 /**
  * Decide sozinho só com sinal forte: apelido do fornecedor, código de barras ou código interno. Medida de
@@ -118,18 +90,18 @@ export function casarItem(i: ItemParaCasar, produtos: readonly ProdutoCadastro[]
   if (serve(porEanTrib)) return { produtoId: porEanTrib.id, metodo: "EAN", ...fator };
 
   const porCodigo = produtos.find((p) => p.codigo !== null && p.codigo === i.codigoFornecedor);
-  if (serve(porCodigo) && pontuar(palavras(i.descricao), palavras(porCodigo.nome), false) >= SCORE_MINIMO) return { produtoId: porCodigo.id, metodo: "CODIGO", ...fator };
+  if (serve(porCodigo) && pontuar(tokens(i.descricao), tokensDoProduto(porCodigo), false) >= SCORE_MINIMO) return { produtoId: porCodigo.id, metodo: "CODIGO", ...fator };
   return null;
 }
 
 /** Produtos parecidos, do melhor para o pior. Mesma medida de pneu vem primeiro; medida diferente nunca aparece. */
 export function sugerirProdutos(descricao: string, produtos: readonly ProdutoCadastro[]): CandidatoProduto[] {
   const medida = medidaDePneu(descricao);
-  const doItem = palavras(descricao);
+  const doItem = tokens(descricao);
   const normalizado = normalizar(descricao);
   return produtos
     .filter((p) => !medidaConflita(descricao, p))
-    .map((p) => ({ p, mesmaMedida: medida !== null && medidaDoProduto(p) === medida, score: pontuar(doItem, palavras(p.nome), normalizar(p.nome) === normalizado) }))
+    .map((p) => ({ p, mesmaMedida: medida !== null && medidaDoProduto(p) === medida, score: pontuar(doItem, tokensDoProduto(p), normalizar(p.nome) === normalizado) }))
     .filter((c) => c.mesmaMedida || c.score >= SCORE_MINIMO)
     .sort((a, b) => Number(b.mesmaMedida) - Number(a.mesmaMedida) || b.score - a.score || a.p.nome.localeCompare(b.p.nome, "pt-BR"))
     .slice(0, MAX_SUGESTOES)
@@ -139,8 +111,8 @@ export function sugerirProdutos(descricao: string, produtos: readonly ProdutoCad
 /** O fornecedor reaproveitou o código para outra coisa? Menos da metade das palavras em comum. */
 export function descricaoMudou(antes: string, agora: string): boolean {
   if (medidaDePneu(antes) !== medidaDePneu(agora)) return true;
-  const a = new Set(palavras(antes));
-  const b = new Set(palavras(agora));
+  const a = new Set(tokens(antes));
+  const b = new Set(tokens(agora));
   const comuns = [...a].filter((t) => b.has(t)).length;
   return comuns < Math.min(a.size, b.size) / 2;
 }

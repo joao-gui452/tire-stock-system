@@ -2,14 +2,14 @@ import type { Compra, CompraConfirmar, CompraPrevia, CompraResumo } from "@borra
 import { registrarAuditoria } from "../lib/audit.js";
 import { sql, type Tx } from "../lib/db.js";
 import { ErroNaoEncontrado, ErroProibido, ErroRegraNegocio } from "../lib/erros.js";
-import { casar } from "./compras.casamento.js";
+import { casar, prepararProdutos } from "./compras.casamento.js";
 import { interpretarTexto } from "./compras.parser.js";
 import { registrarMovimentos } from "./estoque.service.js";
 import { listarProdutos } from "./produto.service.js";
 
 /** Prévia: interpreta o texto e casa cada linha com o cadastro. NÃO grava nada. */
 export async function interpretarCompra(texto: string): Promise<CompraPrevia> {
-  const produtos = (await listarProdutos({})).map((p) => ({ id: p.id, nome: p.nome, saldo: p.saldo, custo: p.custo }));
+  const produtos = prepararProdutos(await listarProdutos({}));
   const linhas = interpretarTexto(texto).map((l) => {
     const { status, melhor, alternativas } = casar(l.termo, produtos);
     return {
