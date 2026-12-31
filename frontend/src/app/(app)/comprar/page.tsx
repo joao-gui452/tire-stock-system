@@ -2,21 +2,30 @@
 
 import { ClipboardCopy, PackageCheck } from "lucide-react";
 import { toast } from "sonner";
-import type { SugestaoCompra } from "@borracharia/shared";
+import type { Categoria, SugestaoCompra } from "@borracharia/shared";
+import { resumoDoProduto } from "@/components/produtos/cartao";
 import { Botao, Cartao, Selo } from "@/components/ui";
 import { useComprar } from "@/hooks/use-analises";
+import { useCategorias } from "@/hooks/use-categorias";
 import { montarListaCompras } from "@/lib/lista-compras";
 import { formatarMoeda } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 
 const POUCO_HISTORICO_DIAS = 30;
 
-function CartaoSugestao({ s }: { s: SugestaoCompra }) {
+/** "Pneu remold: 175/70 R13": diz o que comprar mesmo quando o nome não diz. */
+function descricao(s: SugestaoCompra, categoria: Categoria | undefined): string {
+  const resumo = resumoDoProduto(s, categoria);
+  return resumo === s.categoria ? s.categoria : `${s.categoria}: ${resumo}`;
+}
+
+function CartaoSugestao({ s, categoria }: { s: SugestaoCompra; categoria: Categoria | undefined }) {
   return (
     <Cartao className={s.urgencia === "CRITICO" ? "border-red-300" : "border-amber-300"}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-semibold leading-tight">{s.nome}</p>
+          <p className="text-sm text-neutral-600">{descricao(s, categoria)}</p>
           <p className="text-xs text-neutral-500">
             {s.fornecedorNome ? `${s.fornecedorNome} · leva ${s.prazoDias} dia(s)` : `Sem fornecedor · prazo padrão ${s.prazoDias} dia(s)`}
           </p>
@@ -35,14 +44,14 @@ function CartaoSugestao({ s }: { s: SugestaoCompra }) {
   );
 }
 
-function Secao({ titulo, tom, itens }: { titulo: string; tom: "perigo" | "alerta"; itens: SugestaoCompra[] }) {
+function Secao({ titulo, tom, itens, porId }: { titulo: string; tom: "perigo" | "alerta"; itens: SugestaoCompra[]; porId: ReadonlyMap<string, Categoria> }) {
   if (itens.length === 0) return null;
   return (
     <section className="space-y-2">
       <h2 className="flex items-center gap-2 text-lg font-bold">
         {titulo} <Selo tom={tom}>{itens.length}</Selo>
       </h2>
-      <div className="grid gap-2 md:grid-cols-2">{itens.map((s) => <CartaoSugestao key={s.produtoId} s={s} />)}</div>
+      <div className="grid gap-2 md:grid-cols-2">{itens.map((s) => <CartaoSugestao key={s.produtoId} s={s} categoria={porId.get(s.categoriaId)} />)}</div>
     </section>
   );
 }
@@ -50,6 +59,8 @@ function Secao({ titulo, tom, itens }: { titulo: string; tom: "perigo" | "alerta
 export default function ComprarPage() {
   const dono = useAuthStore((s) => s.usuario?.papel === "DONO");
   const { data, isLoading, isError } = useComprar(dono);
+  const categorias = useCategorias();
+  const porId = new Map((categorias.data ?? []).map((c) => [c.id, c]));
 
   if (!dono) return <p className="py-8 text-center text-neutral-500">Apenas o dono vê as sugestões de compra.</p>;
 
@@ -89,8 +100,8 @@ export default function ComprarPage() {
         </Cartao>
       ) : null}
 
-      <Secao titulo="Crítico" tom="perigo" itens={criticos} />
-      <Secao titulo="Atenção" tom="alerta" itens={atencao} />
+      <Secao titulo="Crítico" tom="perigo" itens={criticos} porId={porId} />
+      <Secao titulo="Atenção" tom="alerta" itens={atencao} porId={porId} />
 
       {data ? <p className="text-xs text-neutral-500">Cobre o prazo do fornecedor + {data.folgaDias} dias de folga, com base no ritmo de vendas dos últimos 30/60/90 dias.</p> : null}
     </div>
