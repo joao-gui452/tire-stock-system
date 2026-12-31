@@ -48,7 +48,7 @@ const buscarProdutos: Ferramenta = {
     description:
       "Busca produtos do cadastro com estoque e preço de tabela. Use para achar o id de um produto antes de propor qualquer ação, ou para responder sobre estoque.",
     input_schema: objeto({
-      busca: { type: "string", description: "Parte do nome ou código (ex.: '175/70', 'bateria moura')" },
+      busca: { type: "string", description: "Palavras do nome, do código ou das características, em qualquer ordem e escrita (ex.: '175/70 r13', 'bateria moura', 'oleo 5w30')" },
       categoria: { type: "string", description: "Nome da categoria, como em listar_categorias (ex.: 'Bateria')" },
       abaixoMinimo: { type: "boolean", description: "true = só produtos com estoque menor ou igual ao mínimo" },
     }),

@@ -1,23 +1,13 @@
-import type { Categoria, CategoriaAtributo, Produto } from "@borracharia/shared";
+import { criarBusca, type Categoria, type CategoriaAtributo, type Produto } from "@borracharia/shared";
 import { formatarValor } from "./produto-atributos";
 import type { ColunaDados } from "./tabela-planilha";
 
 /** Regras puras da tabela de produtos: busca e colunas próprias de cada tipo. */
 
-const semAcento = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-
-/** Onde a busca procura: nome, código e medida, esta também só com os números ("1757013" acha "175/70 R13"). */
-const textoDeBusca = (p: Produto): string => semAcento([p.nome, p.codigo, p.medida, p.medida?.replace(/\D/g, "")].filter(Boolean).join(" "));
-
-/** Busca (todas as palavras, em qualquer ordem, sem diferenciar caixa/acento) e "abaixo do mínimo" (mesma regra da API). */
+/** Busca (a mesma regra da API, em `criarBusca`) e "abaixo do mínimo" (idem). */
 export function filtrarProdutos<T extends Produto>(produtos: readonly T[], f: { q: string; abaixoMinimo?: boolean }): T[] {
-  const palavras = semAcento(f.q).split(/\s+/).filter(Boolean);
-  return produtos.filter((p) => {
-    if (f.abaixoMinimo && p.saldo > p.estoqueMinimo) return false;
-    if (palavras.length === 0) return true;
-    const texto = textoDeBusca(p);
-    return palavras.every((t) => texto.includes(t));
-  });
+  const achou = criarBusca(f.q);
+  return produtos.filter((p) => !(f.abaixoMinimo && p.saldo > p.estoqueMinimo) && achou(p));
 }
 
 /** Chave da coluna de um atributo (o prefixo evita bater com as colunas fixas). */

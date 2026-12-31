@@ -1,4 +1,4 @@
-import { validarAtributosProduto } from "@borracharia/shared";
+import { criarBusca, validarAtributosProduto } from "@borracharia/shared";
 import type { Categoria, Produto, ProdutoFiltro, ProdutoInput, ProdutoLote, ProdutoLoteDetalhes, ProdutoLoteItem, ProdutoLoteResposta, ProdutoPatch } from "@borracharia/shared";
 import { formatarMedida } from "../categorias/extrair-atributos.js";
 import { sql, type Tx } from "../lib/db.js";
@@ -46,16 +46,16 @@ const SELECT_PRODUTO = (tx: Tx | typeof sql) => tx`
 `;
 
 export async function listarProdutos(f: ProdutoFiltro): Promise<Produto[]> {
-  const busca = f.q ? `%${f.q.replace(/[%_\\]/g, "\\$&")}%` : null;
   const linhas = await sql<LinhaProduto[]>`
     ${SELECT_PRODUTO(sql)}
     WHERE (${f.incluirInativos === true} OR p.ativo)
-      AND (${busca}::text IS NULL OR p.nome ILIKE ${busca} OR p.codigo ILIKE ${busca})
       AND (${f.categoria ?? null}::text IS NULL OR lower(btrim(c.nome)) = lower(btrim(${f.categoria ?? null})))
       AND (${f.abaixoMinimo !== true} OR s.saldo <= p.estoque_minimo)
     ORDER BY c.ordem, p.nome
   `;
-  return linhas.map(paraProduto);
+  // A busca roda aqui, e não no SQL, para ser a mesma das telas. O cadastro de uma loja cabe folgado na memória.
+  const achou = criarBusca(f.q ?? "");
+  return linhas.filter(achou).map(paraProduto);
 }
 
 export async function obterProduto(id: string, tx: Tx | typeof sql = sql): Promise<Produto> {
