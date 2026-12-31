@@ -1,7 +1,7 @@
-import { quantidadeEmEstoque, type Categoria } from "@borracharia/shared";
+import { medidaDePneu, quantidadeEmEstoque, type Categoria } from "@borracharia/shared";
 import { describe, expect, it } from "vitest";
 import { completarParcela, custoDoItem, custoPorUnidade, ratear, variacao } from "./calculo.js";
-import { casarItem, descricaoMudou, eanDaUnidade, medidaDePneu, sugerirFator, sugerirNovo, sugerirProdutos, type Apelido, type ProdutoCadastro } from "./casamento.js";
+import { casarItem, descricaoMudou, eanDaUnidade, sugerirFator, sugerirNovo, sugerirProdutos, type Apelido, type ProdutoCadastro } from "./casamento.js";
 import { agrupar, codigosAmbiguos, revisarItens, type ContextoRevisao, type LinhaItemNota, type ProdutoDaNota } from "./revisao.js";
 
 describe("dinheiro", () => {
@@ -81,6 +81,12 @@ describe("casamento", () => {
     const cadastro = [produto("b", "Bateria Moura 60A"), produto("o", "Óleo 5W-30 sintético 1L"), produto("x", "Válvula")];
     expect(sugerirProdutos("BATERIA 60AH 12V SELADA LIVRE MANUT", cadastro).map((s) => s.produtoId)).toEqual(["b"]);
     expect(sugerirProdutos("OLEO MOTOR 5W30 SINTETICO 1L CX C/12", cadastro)[0]?.produtoId).toBe("o");
+  });
+  it("óleo na nota não sugere filtro, nem pelo código igual ao do fornecedor", () => {
+    const filtro = produto("f", "Filtro de óleo blindado", { codigo: "X1" });
+    expect(sugerirProdutos("OLEO 5W30 1L", [filtro])).toEqual([]);
+    expect(casarItem(item("OLEO 5W30 1L"), [filtro], semApelido)).toBeNull();
+    expect(sugerirProdutos("FILTRO OLEO BLINDADO PSL55", [filtro, produto("o", "Óleo 5W30")]).map((s) => s.produtoId)).toEqual(["f"]);
   });
   it("medida diferente derruba apelido, EAN, código e sugestão", () => {
     const i = item("PNEU 175/70R13", { ean: "7890000000017" });

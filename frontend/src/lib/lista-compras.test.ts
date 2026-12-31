@@ -3,7 +3,7 @@ import type { SugestaoCompra } from "@borracharia/shared";
 import { montarListaCompras } from "./lista-compras";
 
 const item = (nome: string, quantidadeSugerida: number, fornecedorNome: string | null): SugestaoCompra => ({
-  produtoId: "00000000-0000-4000-8000-000000000000", nome, categoria: "Pneu", saldo: 0, estoqueMinimo: 0, vendaDia: 1,
+  produtoId: "00000000-0000-4000-8000-000000000000", nome, categoria: "Pneu", categoriaId: "p", atributos: {}, atributosNa: [], medida: null, saldo: 0, estoqueMinimo: 0, vendaDia: 1,
   diasEstoque: 0, urgencia: "CRITICO", quantidadeSugerida, fornecedorId: null, fornecedorNome, prazoDias: 7,
   custo: null, precoTabela: null, lucroPotencial: null, motivo: "",
 });

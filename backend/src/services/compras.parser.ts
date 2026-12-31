@@ -9,6 +9,8 @@
  * Sem quantidade explícita assume 1 e marca `quantidadeAssumida`.
  */
 
+import { escreverMedida, juntarViscosidade, trocarMedidas } from "@borracharia/shared";
+
 export interface LinhaBruta {
   linha: number;
   textoOriginal: string;
@@ -21,22 +23,16 @@ export interface LinhaParseada extends LinhaBruta {
   custoUnitario: number | null;
 }
 
-const LARGURA = { min: 135, max: 335 };
-const PERFIL = { min: 25, max: 95 };
-const ARO = { min: 12, max: 24 };
-
-const entre = (n: number, f: { min: number; max: number }): boolean => n >= f.min && n <= f.max;
-
 /**
- * Converte qualquer escrita de medida de pneu para a forma colada "LLLPPAA":
- * "175/70 R13", "175/70R13", "175 70 13" e "1757013" viram "1757013".
- * Só converte quando largura/perfil/aro são plausíveis (evita comer outros números).
+ * Escreve a medida sem espaços, para o aro não ser lido como quantidade: "175/70 R13" e "175 70 13" viram
+ * "1757013". As outras medidas (moto, caminhão, 4x4) ficam na escrita única, com "/" no lugar do "x" do 4x4,
+ * que seria lido como "31 unidades de".
  */
-export function canonizarMedidas(texto: string): string {
-  return texto.replace(/(?<![\d/])(\d{3})\s*[/\-. ]?\s*(\d{2})\s*[/\-. ]?\s*(?:zr|r)?\s*(\d{2})(?![\d])/gi, (m, l: string, p: string, a: string) =>
-    entre(Number(l), LARGURA) && entre(Number(p), PERFIL) && entre(Number(a), ARO) ? `${l}${p}${a}` : m,
-  );
-}
+export const canonizarMedidas = (texto: string): string =>
+  trocarMedidas(texto, (m) => {
+    const colada = `${m.largura}${m.perfil ?? ""}${m.aro}`;
+    return m.perfil !== null && /^\d{7}$/.test(colada) ? colada : escreverMedida(m).replace("x", "/");
+  });
 
 /** "250" → 250; "250,50" → 250.5; "1.250,50" → 1250.5; "1.250" → 1250. */
 export function parseValor(bruto: string): number | null {
@@ -62,7 +58,7 @@ const limpar = (s: string): string =>
     .trim();
 
 export function parsearLinha({ linha, textoOriginal }: LinhaBruta): LinhaParseada {
-  let s = canonizarMedidas(textoOriginal.replace(/^[\s\-*•·]+/, "").trim());
+  let s = juntarViscosidade(canonizarMedidas(textoOriginal.replace(/^[\s\-*•·]+/, "").trim()));
 
   let custoUnitario: number | null = null;
   const custo = RE_CUSTO.exec(s);

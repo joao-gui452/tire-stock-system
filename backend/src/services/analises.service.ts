@@ -1,4 +1,5 @@
-import type { ComprarResposta, DescontosResposta, GiroResposta, MargemResposta, Periodo, PeriodoQuery, ResumoResposta, SugestaoCompra } from "@borracharia/shared";
+import { formatarMedida } from "@borracharia/shared";
+import type { CaracteristicasProduto, ComprarResposta, DescontosResposta, GiroResposta, MargemResposta, Periodo, PeriodoQuery, ResumoResposta, SugestaoCompra } from "@borracharia/shared";
 import { env } from "../config/env.js";
 import { sql } from "../lib/db.js";
 import { JANELAS_DEMANDA, JANELA_MAXIMA_DIAS } from "../analises/config.js";
@@ -8,10 +9,17 @@ import { agregarMargem, calcularMargem, type LinhaVenda } from "../analises/marg
 import { arredondar } from "../analises/numeros.js";
 import { dataNoFuso, diasNoPeriodo, resolverPeriodo } from "../analises/periodo.js";
 import { ordenarSugestoes, sugerirCompra } from "../analises/sugestao.js";
+import { COLUNA_NAO_SE_APLICA } from "./produto.service.js";
 
 const MS_DIA = 86_400_000;
 
-type Categoria = SugestaoCompra["categoria"];
+/** Colunas do produto que toda análise devolve; a medida é derivada delas, como em `GET /produtos`. */
+type LinhaCaracteristicas = Omit<CaracteristicasProduto, "medida">;
+const COLUNAS_CARACTERISTICAS = sql`p.categoria, p.categoria_id, p.atributos, ${COLUNA_NAO_SE_APLICA}`;
+
+const caracteristicas = ({ categoria, categoriaId, atributos, atributosNa }: LinhaCaracteristicas): CaracteristicasProduto => ({
+  categoria, categoriaId, atributos, atributosNa, medida: formatarMedida(atributos),
+});
 
 /** Filtro de período em datas locais (fuso do negócio), sobre `venda_linha.criado_em`. */
 const noPeriodo = (p: Periodo) => sql`
@@ -33,8 +41,8 @@ export async function sugestoesDeCompra(): Promise<ComprarResposta> {
   const diasHistorico = await diasDeHistorico(agora);
 
   const linhas = await sql<
-    Array<{
-      id: string; nome: string; categoria: Categoria; saldo: number; estoqueMinimo: number;
+    Array<LinhaCaracteristicas & {
+      id: string; nome: string; saldo: number; estoqueMinimo: number;
       custo: number | null; precoTabela: number | null; fornecedorId: string | null; fornecedorNome: string | null;
       prazoReposicaoDias: number | null; u30: number; u60: number; u90: number;
     }>
@@ -48,7 +56,7 @@ export async function sugestoesDeCompra(): Promise<ComprarResposta> {
       WHERE l.criado_em >= now() - make_interval(days => ${JANELA_MAXIMA_DIAS})
       GROUP BY l.produto_id
     )
-    SELECT p.id, p.nome, p.categoria, s.saldo, p.estoque_minimo, p.custo, p.preco_tabela,
+    SELECT p.id, p.nome, ${COLUNAS_CARACTERISTICAS}, s.saldo, p.estoque_minimo, p.custo, p.preco_tabela,
            f.id AS fornecedor_id, f.nome AS fornecedor_nome, f.prazo_reposicao_dias,
            COALESCE(v.u30, 0) AS u30, COALESCE(v.u60, 0) AS u60, COALESCE(v.u90, 0) AS u90
     FROM produto p
@@ -69,7 +77,7 @@ export async function sugestoesDeCompra(): Promise<ComprarResposta> {
     if (r.urgencia === "OK") continue;
     const margemUnit = l.custo !== null && l.precoTabela !== null ? l.precoTabela - l.custo : null;
     sugestoes.push({
-      produtoId: l.id, nome: l.nome, categoria: l.categoria, saldo: l.saldo, estoqueMinimo: l.estoqueMinimo,
+      produtoId: l.id, nome: l.nome, ...caracteristicas(l), saldo: l.saldo, estoqueMinimo: l.estoqueMinimo,
       vendaDia, diasEstoque: r.diasEstoque, urgencia: r.urgencia, quantidadeSugerida: r.quantidadeSugerida,
       fornecedorId: l.fornecedorId, fornecedorNome: l.fornecedorNome, prazoDias, custo: l.custo, precoTabela: l.precoTabela,
       lucroPotencial: margemUnit === null ? null : arredondar(margemUnit * r.quantidadeSugerida, 2),
@@ -87,22 +95,21 @@ export async function sugestoesDeCompra(): Promise<ComprarResposta> {
   };
 }
 
-interface LinhaAgregada extends LinhaVenda {
+interface LinhaAgregada extends LinhaVenda, LinhaCaracteristicas {
   produtoId: string;
   nome: string;
-  categoria: Categoria;
 }
 
 export async function margem(q: PeriodoQuery): Promise<MargemResposta> {
   const periodo = periodoDe(q);
   const linhas = await sql<LinhaAgregada[]>`
-    SELECT l.produto_id, p.nome, p.categoria, l.quantidade, l.preco_cobrado, l.custo
+    SELECT l.produto_id, p.nome, ${COLUNAS_CARACTERISTICAS}, l.quantidade, l.preco_cobrado, l.custo
     FROM venda_linha l JOIN produto p ON p.id = l.produto_id
     WHERE ${noPeriodo(periodo)}
   `;
 
   const porProduto = new Map<string, LinhaAgregada[]>();
-  const porCategoria = new Map<Categoria, LinhaAgregada[]>();
+  const porCategoria = new Map<string, LinhaAgregada[]>();
   for (const l of linhas) {
     porProduto.set(l.produtoId, [...(porProduto.get(l.produtoId) ?? []), l]);
     porCategoria.set(l.categoria, [...(porCategoria.get(l.categoria) ?? []), l]);
@@ -119,7 +126,7 @@ export async function margem(q: PeriodoQuery): Promise<MargemResposta> {
         const [primeira] = ls;
         if (!primeira) throw new Error("grupo de produto vazio");
         return {
-          produtoId: primeira.produtoId, nome: primeira.nome, categoria: primeira.categoria,
+          produtoId: primeira.produtoId, nome: primeira.nome, ...caracteristicas(primeira),
           semCusto: ls.some((l) => l.custo === null && l.precoCobrado !== null), ...agregarMargem(ls),
         };
       })
@@ -130,19 +137,19 @@ export async function margem(q: PeriodoQuery): Promise<MargemResposta> {
 export async function giro(q: PeriodoQuery): Promise<GiroResposta> {
   const periodo = periodoDe(q);
   const dias = diasNoPeriodo(periodo);
-  const linhas = await sql<Array<{ id: string; nome: string; categoria: Categoria; saldo: number; custo: number | null; unidades: number }>>`
-    SELECT p.id, p.nome, p.categoria, s.saldo, p.custo,
+  const linhas = await sql<Array<LinhaCaracteristicas & { id: string; nome: string; saldo: number; custo: number | null; unidades: number }>>`
+    SELECT p.id, p.nome, ${COLUNAS_CARACTERISTICAS}, s.saldo, p.custo,
            COALESCE(SUM(l.quantidade) FILTER (WHERE ${noPeriodo(periodo)}), 0)::int AS unidades
     FROM produto p
     JOIN saldo_estoque s ON s.produto_id = p.id
     LEFT JOIN venda_linha l ON l.produto_id = p.id
     WHERE p.ativo
-    GROUP BY p.id, p.nome, p.categoria, s.saldo, p.custo
+    GROUP BY p.id, s.saldo
     HAVING s.saldo > 0 OR COALESCE(SUM(l.quantidade) FILTER (WHERE ${noPeriodo(periodo)}), 0) > 0
   `;
   const itens = linhas
     .map((l) => ({
-      produtoId: l.id, nome: l.nome, categoria: l.categoria, saldo: l.saldo, unidadesVendidas: l.unidades,
+      produtoId: l.id, nome: l.nome, ...caracteristicas(l), saldo: l.saldo, unidadesVendidas: l.unidades,
       ...calcularGiro({ unidadesVendidas: l.unidades, saldo: l.saldo, diasPeriodo: dias, custo: l.custo }),
     }))
     // Parados com mais dinheiro encalhado primeiro; depois os que mais giram.
@@ -196,14 +203,14 @@ export async function resumo(q: PeriodoQuery): Promise<ResumoResposta> {
 /** Todas as linhas de venda com desconto (e o motivo) do período; o resumo só traz o top 5 de motivos. */
 export async function descontos(q: PeriodoQuery): Promise<DescontosResposta> {
   const periodo = periodoDe(q);
-  const linhas = await sql<Array<{ vendaId: string; data: string; produtoId: string; produto: string; categoria: Categoria; motivo: string; quantidade: number; precoTabela: number; precoCobrado: number; desconto: number }>>`
+  const linhas = await sql<Array<LinhaCaracteristicas & { vendaId: string; data: string; produtoId: string; produto: string; motivo: string; quantidade: number; precoTabela: number; precoCobrado: number; desconto: number }>>`
     SELECT l.venda_id, to_char((l.criado_em AT TIME ZONE ${env.APP_FUSO_HORARIO})::date, 'YYYY-MM-DD') AS data,
-           l.produto_id, p.nome AS produto, p.categoria, btrim(l.motivo_preco) AS motivo, l.quantidade,
+           l.produto_id, p.nome AS produto, ${COLUNAS_CARACTERISTICAS}, btrim(l.motivo_preco) AS motivo, l.quantidade,
            l.preco_tabela, l.preco_cobrado, (l.preco_tabela - l.preco_cobrado) * l.quantidade AS desconto
     FROM venda_linha l JOIN produto p ON p.id = l.produto_id
     WHERE ${noPeriodo(periodo)} AND l.venda_id IS NOT NULL AND l.preco_tabela > l.preco_cobrado AND l.motivo_preco IS NOT NULL
     ORDER BY l.criado_em DESC
   `;
-  const itens = linhas.map((l) => ({ ...l, desconto: arredondar(l.desconto, 2) }));
+  const itens = linhas.map((l) => ({ ...l, ...caracteristicas(l), desconto: arredondar(l.desconto, 2) }));
   return { periodo, totalDesconto: arredondar(itens.reduce((s, i) => s + i.desconto, 0), 2), itens };
 }

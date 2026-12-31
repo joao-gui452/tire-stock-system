@@ -1,3 +1,4 @@
+import { semAcento } from "./busca.js";
 import type { AtributosProduto } from "./schemas.js";
 
 /** Nome de produto sugerido pelas características (docs/CARACTERISTICAS.md, seção 3). Funções puras. */
@@ -22,8 +23,6 @@ export function formatarMedida(atributos: Readonly<Record<string, string | numbe
 
 /** Mesma conta do índice único do banco: caixa e espaços das pontas não diferenciam dois nomes. */
 export const mesmoNomeDeProduto = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-const semAcento = (s: string): string => s.normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
 
 /** Lê as características de um produto já como texto; "" quando não há valor. */
 class Leitor {
@@ -112,7 +111,7 @@ function generico(categoria: string, v: Leitor, definicoes: readonly DefinicaoPa
  */
 export function sugerirNome({ categoria, atributos, codigo = null, definicoes = [] }: { categoria: string; atributos: Valores; codigo?: string | null; definicoes?: readonly DefinicaoParaNome[] }): string | null {
   const v = new Leitor(atributos, definicoes);
-  const modelo = MODELOS[semAcento(categoria)];
+  const modelo = MODELOS[semAcento(categoria.trim())];
   const partes = modelo ? modelo(v, atributos, codigo?.trim() ?? "") : generico(categoria.trim(), v, definicoes);
   if (!partes) return null;
   const nome = partes.filter(Boolean).join(" ").replace(/\s+/g, " ");

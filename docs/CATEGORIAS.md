@@ -12,7 +12,7 @@ Contrato em `packages/shared/src/categorias.ts` (+ `produtoInputSchema`/`produto
 - `produto.categoria_id` (NOT NULL) e `produto.atributos jsonb` (`{ chave: valor }`, só chaves com valor).
 - `produto.categoria` (texto) continua existindo, **derivado** de `categoria_id` por trigger (compatibilidade: insert antigo só com o nome ainda funciona; renomear a categoria atualiza o texto).
 - Seed: Pneu, Pneu remold (aro, largura, perfil), Câmara de ar (aro, aplicacao=lista Carro/Moto), Bateria (amperagem, marca), Óleo (viscosidade), Roda (aro), Outros (nenhum).
-- Backfill: os produtos existentes ganharam `categoria_id` e `atributos` extraídos do nome (mesmas regras do antigo `tabela-analise.ts`, agora em `backend/src/categorias/extrair-atributos.ts`). O que não dá para extrair fica ausente.
+- Backfill: os produtos existentes ganharam `categoria_id` e `atributos` extraídos do nome (regras em `backend/src/categorias/extrair-atributos.ts`). O que não dá para extrair fica ausente.
 - Migration reversível (`-- Down`); o Down remove as colunas novas e as tabelas (os valores de `atributos` se perdem, `produto.categoria` texto permanece).
 
 ### Opcional e "não se aplica" (migration `010_caracteristicas_opcionais.sql`)
@@ -34,7 +34,7 @@ Contrato em `packages/shared/src/categorias.ts` (+ `produtoInputSchema`/`produto
 - `medida` (string "175/70 R13", ou "185 R14" sem perfil) é derivada de `largura`/`perfil`/`aro` e só vem preenchida quando existem; use para ordenar/mostrar pneus.
 - Toda alteração de categoria exige `motivo` (≥3) e grava auditoria (`entidade = "categoria"`) na mesma transação.
 - Categorias novas não têm regra de extração do nome: os atributos são preenchidos pelo usuário. A importação da planilha usa as categorias padrão pelo nome (se o dono renomear "Pneu", a importação falha com "categoria não existe"). Filtro e Fluidos e sprays também são reconhecidos; se não existirem, o produto vai para Outros.
-- A extração do nome nunca adivinha: sem indicação, ou com duas medidas, dois usos ou duas marcas, o atributo fica vazio. `atributosDoNome` só devolve o que a categoria tem, visível e do mesmo tipo.
+- A extração do nome nunca adivinha: sem indicação, ou com duas medidas, dois usos ou duas marcas, o atributo fica vazio. A medida de pneu é lida por `medidasNoTexto` (`packages/shared/src/medidas.ts`), a mesma regra da busca; medida em polegadas fica vazia. `atributosDoNome` só devolve o que a categoria tem, visível e do mesmo tipo.
 - Nome sugerido: `sugerirNome` em `packages/shared/src/nome-produto.ts`. Lê estas chaves: `aro`, `largura`, `perfil`, `marca`, `modelo_ou_linha` (ou `modelo`, `linha`), `aplicacao`, `serve_ate_o_aro`, `modelo_ou_medida`, `bico`, `amperagem`, `polo_positivo`, `uso`, `viscosidade`, `tipo`, `volume`, `formato`, `serve_em`, `especificacao`, `material`, `furacao`. São as que a tela gera a partir dos rótulos de [CARACTERISTICAS.md](CARACTERISTICAS.md). No filtro, o nome termina com o código do produto. Óleo de uso "Direção hidráulica" vira "Óleo hidráulico", como o balcão procura. Categoria sem modelo: nome dela e as características na ordem.
 
 ## API (`/api/v1`)
@@ -106,5 +106,5 @@ Body `{ "motivo": "…" }`. 422 se a categoria tiver produtos.
 
 ## Para a tela
 - Helper de validação no cliente: `validarAtributosProduto(definicoes, atributos, { categoria, exigirObrigatorios })` (`@borracharia/shared`), a mesma regra do servidor.
-- O frontend atual só foi ajustado para compilar (`CATEGORIAS_PADRAO` no select de categoria, `atributos: {}` no form). `tabela-analise.ts` ainda extrai atributos do nome para as análises; pode migrar para `produto.atributos` (a API de análises ainda não devolve atributos por produto).
+- Análises: cada produto vem com `categoria`, `categoriaId`, `atributos` e `medida`, como em `GET /produtos`. Abas e colunas saem de `montarAbas` e `colunasDaAba`, as mesmas de Produtos; nada é lido do nome.
 - Testes: `backend/src/categorias/*.test.ts` (extrator, validação) e `backend/src/services/categoria.integracao.test.ts` (rodam com `TEST_DATABASE_URL` apontando para banco com "teste" no nome; com ele ativo os arquivos de teste rodam em série).

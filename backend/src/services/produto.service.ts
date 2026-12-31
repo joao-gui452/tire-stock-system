@@ -1,4 +1,4 @@
-import { ehNaoSeAplica, formatarMedida, NAO_SE_APLICA, validarAtributosProduto } from "@borracharia/shared";
+import { criarBusca, ehNaoSeAplica, formatarMedida, NAO_SE_APLICA, validarAtributosProduto } from "@borracharia/shared";
 import type { Categoria, Produto, ProdutoFiltro, ProdutoInput, ProdutoLote, ProdutoLoteDetalhes, ProdutoLoteItem, ProdutoLoteResposta, ProdutoPatch, ValorOuNa } from "@borracharia/shared";
 import { sql, type Tx } from "../lib/db.js";
 import { registrarAuditoria } from "../lib/audit.js";
@@ -40,31 +40,34 @@ export const MENSAGENS_UNICAS = {
 };
 
 /**
- * "Não se aplica" que ainda vale: a versão anterior do sistema não conhece a marca e pode ter preenchido o valor
- * ou trocado a categoria sem limpá-la.
+ * `atributos_na` do produto `p`, só com o que ainda vale: a versão anterior do sistema não conhece a marca e pode
+ * ter preenchido o valor ou trocado a categoria sem limpá-la.
  */
+export const COLUNA_NAO_SE_APLICA = sql`
+  ARRAY(SELECT na.chave FROM unnest(p.atributos_na) WITH ORDINALITY AS na (chave, ordem)
+        WHERE NOT jsonb_exists(p.atributos, na.chave)
+          AND EXISTS (SELECT 1 FROM categoria_atributo ca WHERE ca.categoria_id = p.categoria_id AND ca.chave = na.chave)
+        ORDER BY na.ordem) AS atributos_na
+`;
+
 const SELECT_PRODUTO = (tx: Tx | typeof sql) => tx`
-  SELECT p.id, p.codigo, p.nome, c.nome AS categoria, p.categoria_id, p.atributos,
-         ARRAY(SELECT na.chave FROM unnest(p.atributos_na) WITH ORDINALITY AS na (chave, ordem)
-               WHERE NOT jsonb_exists(p.atributos, na.chave)
-                 AND EXISTS (SELECT 1 FROM categoria_atributo ca WHERE ca.categoria_id = p.categoria_id AND ca.chave = na.chave)
-               ORDER BY na.ordem) AS atributos_na,
+  SELECT p.id, p.codigo, p.nome, c.nome AS categoria, p.categoria_id, p.atributos, ${COLUNA_NAO_SE_APLICA},
          p.veiculo, p.unidade, p.fornecedor_id,
          p.custo, p.preco_tabela, p.estoque_minimo, p.ativo, s.saldo
   FROM produto p JOIN saldo_estoque s ON s.produto_id = p.id JOIN categoria c ON c.id = p.categoria_id
 `;
 
 export async function listarProdutos(f: ProdutoFiltro): Promise<Produto[]> {
-  const busca = f.q ? `%${f.q.replace(/[%_\\]/g, "\\$&")}%` : null;
   const linhas = await sql<LinhaProduto[]>`
     ${SELECT_PRODUTO(sql)}
     WHERE (${f.incluirInativos === true} OR p.ativo)
-      AND (${busca}::text IS NULL OR p.nome ILIKE ${busca} OR p.codigo ILIKE ${busca})
       AND (${f.categoria ?? null}::text IS NULL OR lower(btrim(c.nome)) = lower(btrim(${f.categoria ?? null})))
       AND (${f.abaixoMinimo !== true} OR s.saldo <= p.estoque_minimo)
     ORDER BY c.ordem, p.nome
   `;
-  return linhas.map(paraProduto);
+  // A busca roda aqui, e não no SQL, para ser a mesma das telas. O cadastro de uma loja cabe folgado na memória.
+  const achou = criarBusca(f.q ?? "");
+  return linhas.filter(achou).map(paraProduto);
 }
 
 export async function obterProduto(id: string, tx: Tx | typeof sql = sql): Promise<Produto> {

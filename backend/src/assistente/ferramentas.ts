@@ -48,7 +48,7 @@ const buscarProdutos: Ferramenta = {
     description:
       "Busca produtos do cadastro com estoque e preço de tabela. Use para achar o id de um produto antes de propor qualquer ação, ou para responder sobre estoque.",
     input_schema: objeto({
-      busca: { type: "string", description: "Parte do nome ou código (ex.: '175/70', 'bateria moura')" },
+      busca: { type: "string", description: "Palavras do nome, do código, das características ou da categoria, em qualquer ordem e escrita (ex.: '175/70 r13', 'bateria moura', 'oleo 5w30')" },
       categoria: { type: "string", description: "Nome da categoria, como em listar_categorias (ex.: 'Bateria')" },
       abaixoMinimo: { type: "boolean", description: "true = só produtos com estoque menor ou igual ao mínimo" },
     }),
@@ -155,7 +155,9 @@ const analiseMargem: Ferramenta = {
   },
   async executar(input) {
     const m = await margem(periodoQuerySchema.parse(input));
-    return { periodo: m.periodo, geral: m.geral, porCategoria: m.porCategoria, porProduto: limitar(m.porProduto) };
+    // O id da categoria não diz nada ao modelo, e a medida e os atributos já estão em buscar_produtos.
+    const porProduto = m.porProduto.map(({ categoriaId: _id, atributos: _atributos, atributosNa: _atributosNa, medida: _medida, ...p }) => p);
+    return { periodo: m.periodo, geral: m.geral, porCategoria: m.porCategoria, porProduto: limitar(porProduto) };
   },
 };
 

@@ -1,4 +1,4 @@
-import type { Categoria } from "@borracharia/shared";
+import { escreverMedida, medidasNoTexto, type Categoria } from "@borracharia/shared";
 import { chaveNome } from "../importacao/normalizar.js";
 
 /**
@@ -20,47 +20,26 @@ const comValor = (atributos: Record<string, string | number | null>): Atributos 
 
 // ─── Pneu ──────────────────────────────────────────────────────────────
 
-/** Medida de pneu: 175/70 R13 = largura 175 mm, perfil 70 %, aro 13". */
-export interface Medida {
-  largura: number;
-  perfil: number | null;
-  aro: number;
-}
-
-const MEDIDAS: readonly RegExp[] = [
-  /(?<!\d)(\d{3})\s*\/\s*(\d{2})\s*R\s*(\d{2})(?!\d)/gi, // 175/70 R13
-  /(?<!\d)(\d{3})(\d{2})\s*R\s*(\d{2})(?!\d)/gi, // 20570r15
-  /\b(\d{3})(\d{2})(\d{2})\b/g, // 1757013
-  /(?<!\d)(\d{3})()\s*R\s*(\d{2})(?!\d)/gi, // 185 R14, sem perfil
-];
-/** Sem a barra, 7 dígitos podem ser só um código: a medida precisa existir (largura terminada em 5, perfil de 5 em 5). */
-const pareceMedida = (m: Medida): boolean =>
-  m.largura >= 105 && m.largura <= 395 && m.largura % 10 === 5 && (m.perfil === null || (m.perfil >= 25 && m.perfil % 5 === 0)) && m.aro >= 10 && m.aro <= 24;
 /** "205/45 e 205/40 R17", "R13/14": há uma segunda medida pela metade. */
 const PARES = /(?<!\d)(\d{3})\s*\/\s*(\d{2})(?!\d)/g;
 const DOIS_AROS = /R\s*\d{2}\s*(?:\/|ou\b|e\b)\s*R?\s*\d{2}(?!\d)/i;
 
 /**
- * Lê a medida do nome. Aceita "1757013" (formato da planilha), "20570r15", "175/70 R13" e "185R14".
- * Devolve null se o nome não parece um pneu com medida (ex.: "Aro 15 liga") ou se traz mais de uma.
+ * A medida do nome, em qualquer escrita que a busca entende (`medidasNoTexto`). Devolve null se não há medida, se há
+ * mais de uma, ou se ela é em polegadas ("5.60-15", "31x10.50R15"), que não cabe em largura (mm) e perfil (%).
  */
-export function extrairMedida(nome: string): Medida | null {
-  const achadas = new Map<string, Medida>();
-  for (const re of MEDIDAS) {
-    for (const m of nome.matchAll(re)) {
-      const medida = { largura: Number(m[1]), perfil: m[2] ? Number(m[2]) : null, aro: Number(m[3]) };
-      if (m[0].includes("/") || pareceMedida(medida)) achadas.set(JSON.stringify(medida), medida);
-    }
-  }
+export function extrairMedida(nome: string): { largura: number; perfil: number | null; aro: number } | null {
+  const achadas = new Map(medidasNoTexto(nome).map((m) => [escreverMedida(m), m]));
   const [medida] = achadas.values();
-  if (!medida || achadas.size > 1 || DOIS_AROS.test(nome)) return null;
-  const outroPar = [...nome.matchAll(PARES)].some((m) => Number(m[1]) !== medida.largura || Number(m[2]) !== medida.perfil);
-  return outroPar ? null : medida;
+  if (!medida || achadas.size > 1 || medida.polegadas || DOIS_AROS.test(nome)) return null;
+  const { largura, perfil, aro } = medida;
+  const outroPar = [...nome.matchAll(PARES)].some((m) => Number(m[1]) !== largura || Number(m[2]) !== perfil);
+  return outroPar ? null : { largura, perfil, aro };
 }
 
 function paraPneu(nome: string): Atributos {
   const m = extrairMedida(nome);
-  return m ? comValor({ largura: m.largura, perfil: m.perfil, aro: m.aro }) : {};
+  return m ? comValor(m) : {};
 }
 
 // ─── Marcas ────────────────────────────────────────────────────────────

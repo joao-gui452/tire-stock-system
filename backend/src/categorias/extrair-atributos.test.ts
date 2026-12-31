@@ -9,7 +9,13 @@ describe("extrairMedida", () => {
     ["Pneu 185R14", { largura: 185, perfil: null, aro: 14 }],
     ["Pneu 20570r15", { largura: 205, perfil: 70, aro: 15 }],
     ["Pneu 205/70 R15 (2057015)", { largura: 205, perfil: 70, aro: 15 }],
+    ["Pneu 90/90-18", { largura: 90, perfil: 90, aro: 18 }],
+    ["Pneu 295/80 R22.5", { largura: 295, perfil: 80, aro: 22.5 }],
     ["Aro 15 liga", null],
+    // Medida em polegadas não cabe em largura (mm) e perfil (%).
+    ["Pneu 5.60-15", null],
+    ["Pneu 10.00R20", null],
+    ["Pneu 31x10.50R15", null],
     // Duas medidas, inteiras ou pela metade: não escolhe nenhuma.
     ["Pneu 175/70 R13 e 175/70 R14", null],
     ["Pneu 1757013 / 1857014", null],
