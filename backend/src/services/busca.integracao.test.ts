@@ -45,9 +45,16 @@ describe.skipIf(!temBanco)("busca única com banco real", () => {
     for (const q of ["oleo 5w30", "sintetico OLEO", "ol-1"]) expect(await achar(q), q).toEqual(["Óleo 5W-30 sintético"]);
     expect(await achar("oleo", "&categoria=Outros")).toEqual(["Filtro de óleo"]);
   });
+  it("categoria completa a busca; O e zero, DOT e volume também valem na API", async () => {
+    expect(await achar("pneu teste 175/70")).toEqual(["Pneu 175/70 R13 Teste"]);
+    expect((await pedir("POST", "/produtos", { nome: "1956015 (titanio)", categoria: "Pneu", codigo: "WOB123" })).statusCode).toBe(201);
+    expect((await pedir("POST", "/produtos", { nome: "Fluido DOT 4 300 ml", categoria: "Outros" })).statusCode).toBe(201);
+    for (const q of ["pneu titanio", "w0b123", "pneu 195/60 r15"]) expect(await achar(q), q).toEqual(["1956015 (titanio)"]);
+    for (const q of ["dot-4", "dot4 300ml"]) expect(await achar(q), q).toEqual(["Fluido DOT 4 300 ml"]);
+  });
   it("texto com cara de SQL ou curinga é só texto", async () => {
     for (const q of ["%", "_", "' OR 1=1 --", "\\"]) expect(await achar(q), q).toEqual([]);
-    expect(await achar("")).toHaveLength(5);
+    expect(await achar("")).toHaveLength(7);
   });
   it("lista de compras: óleo resolve no óleo e nunca oferece filtro; medida das características conta", async () => {
     const r = await pedir("POST", "/compras/interpretar", { texto: "6x óleo 5w30\n4 pneu 185/65 r14\n2 pneu 175 70 13" });

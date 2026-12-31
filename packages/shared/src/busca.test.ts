@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { criarBusca, type ProdutoBuscavel } from "./busca.js";
-import { juntarAmperagem, juntarViscosidade, medidaDePneu } from "./medidas.js";
+import { juntarAmperagem, juntarViscosidade, juntarVolume, medidaDePneu, zeroPorO } from "./medidas.js";
 
-const p = (nome: string, extra: Partial<ProdutoBuscavel> = {}): ProdutoBuscavel => ({ nome, codigo: null, atributos: {}, ...extra });
+const p = (nome: string, extra: Partial<ProdutoBuscavel> = {}): ProdutoBuscavel => ({ nome, codigo: null, categoria: "Outros", atributos: {}, ...extra });
 const acha = (q: string, lista: readonly ProdutoBuscavel[]): string[] => lista.filter(criarBusca(q)).map((x) => x.nome);
 
 const ESCRITAS = ["1757013", "175/70 R13", "175 70 13", "175/70r13", "17570R13", "175-70-13", "175/70-13", "175/70ZR13", "175 / 70 R 13"];
@@ -82,5 +82,60 @@ describe("palavras", () => {
     const antes = performance.now();
     for (const t of ["1".repeat(5000), "175 ".repeat(2000), " ".repeat(5000) + "175", "5w ".repeat(2000), "175/70".repeat(1000)]) criarBusca(t)(p(t.slice(0, 5000)));
     expect(performance.now() - antes).toBeLessThan(1000);
+  });
+});
+
+describe("letra e número, volume e código", () => {
+  it("DOT-4, DOT4 e DOT 4 se acham nos três sentidos", () => {
+    const escritas = ["DOT-4", "DOT4", "DOT 4"];
+    for (const nome of escritas) for (const q of [...escritas, "dot"]) expect(acha(q, [p(`Fluido de freio ${nome}`), p("Fluido DOX")]), `${q} em ${nome}`).toHaveLength(1);
+    for (const q of ["dot4", "dot-4"]) expect(acha(q, [p("Fluido DOT 3 400 ml"), p("Fluido DOT-5.1")]), q).toEqual([]);
+    for (const q of ["mg17", "mg-17", "mg 17"]) expect(acha(q, [p("Câmara 17 (MG-17)"), p("Câmara RG-17")]), q).toHaveLength(1);
+    // O número solto não gruda no meio de outra palavra.
+    expect(acha("a60", [p("Bateria Moura 60")])).toEqual([]);
+  });
+  it("volume com e sem espaço", () => {
+    for (const nome of ["300ml", "300 ml", "300 ML"]) for (const q of ["300ml", "300 ml", "300m", "300 m"]) expect(acha(q, [p(`Spray ${nome}`), p("Spray 1300ml")]).length, `${q} em ${nome}`).toBeGreaterThan(0);
+    expect(acha("300ml", [p("Spray 1300ml")])).toEqual([]);
+    const litros = ["Óleo 1L", "Óleo 1 L", "Óleo 1lt", "Óleo 1 litro"].map((n) => p(n));
+    for (const q of ["1l", "1 L", "1lt", "1 lt", "1 litro", "1 litr"]) expect(acha(q, [...litros, p("Óleo 5 L"), p("Óleo 1,5L")]), q).toHaveLength(4);
+    expect(acha("1 l", [p("Óleo", { atributos: { volume: 1 } }), p("Spray", { atributos: { volume: 300 } })])).toEqual(["Óleo"]);
+    expect(["aro 13 l", "175/70 R13", "1,5 L", "12x1L"].map(juntarVolume)).toEqual(["aro 13 l", "175/70 R13", "1,5l", "12x1L"]);
+  });
+  it("letra O e zero no código, nos dois sentidos, no nome ou no código", () => {
+    for (const [cadastro, q] of [["WOB123", "W0B123"], ["W0B123", "WOB123"], ["WOB-123", "w0b123"], ["WOB 123", "w0b-123"]] as const) {
+      for (const produto of [p(`Filtro ${cadastro}`), p("Filtro", { codigo: cadastro })]) {
+        for (let i = 1; i <= q.length; i++) if (q[i - 1] !== "-") expect(acha(q.slice(0, i), [produto]), `"${q.slice(0, i)}" em ${cadastro}`).toHaveLength(1);
+      }
+    }
+    expect(acha("w0b123", [p("Filtro WAB123")])).toEqual([]);
+  });
+  it("O e zero não mexem em medida, viscosidade, amperagem, volume nem palavra comum", () => {
+    for (const t of ["0w20", "0w-20", "100a", "100ah", "500ml", "10.00r20", "175/70r13", "oleo", "100"]) expect(zeroPorO(t)).toBe(t);
+    const lista = [p("Óleo 0W-20"), p("Óleo 10W-40"), p("Óleo 20W-50"), p("Bateria 100A"), p("Bateria 60A")];
+    expect(acha("0w20", lista)).toEqual(["Óleo 0W-20"]);
+    expect(acha("0w", lista)).toEqual(["Óleo 0W-20"]);
+    expect(acha("100a", lista)).toEqual(["Bateria 100A"]);
+    expect(acha("100", [p("Filtro KOO1OOB")])).toEqual([]);
+  });
+});
+
+describe("categoria", () => {
+  const lista = [
+    p("1757013 (titanio)", { categoria: "Pneu" }), p("Pneu 1756514", { categoria: "Pneu", codigo: "PN-1" }), p("5w30 marca", { categoria: "Óleo" }), p("Tortuga 13", { categoria: "Câmara de ar" }),
+    p("Refil KX17", { categoria: "Filtro", codigo: "OLE-9" }),
+  ];
+  it("completa o que o nome não diz", () => {
+    for (const q of ["pneu titanio", "pneus titanio", "pne tita", "pneu 175/70 r13"]) expect(acha(q, lista), q).toEqual(["1757013 (titanio)"]);
+    expect(acha("oleo 5w30", lista)).toEqual(["5w30 marca"]);
+    expect(acha("camara de ar 13", lista)).toEqual(["Tortuga 13"]);
+    expect(acha("pneu", lista)).toHaveLength(2);
+  });
+  it("código não traz a categoria inteira", () => {
+    expect(acha("pn-1", lista)).toEqual(["Pneu 1756514"]);
+    expect(acha("pn", lista)).toEqual(["Pneu 1756514"]);
+    expect(acha("ole-9", lista)).toEqual(["Refil KX17"]);
+    expect(acha("kx17", lista)).toEqual(["Refil KX17"]);
+    expect(acha("oleo kx17", lista)).toEqual([]);
   });
 });

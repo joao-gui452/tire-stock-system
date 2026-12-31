@@ -114,7 +114,7 @@ export function medidaDosAtributos({ largura, perfil, aro }: AtributosProduto): 
   return { largura, perfil: typeof perfil === "number" ? perfil : null, aro, diametro: null, polegadas: largura >= 400 };
 }
 
-// ─── Viscosidade e amperagem ───────────────────────────────────────────
+// ─── Viscosidade, amperagem, volume e código ───────────────────────────────────────────
 const MULTIGRAU = /(?<![\p{L}\d.,])(\d{1,2})\s?(w)\s?-?\s?(\d{2,3})(?![\p{L}\d])/giu;
 const FRIO_MOTOR = new Set([0, 5, 10, 15, 20, 25]);
 const QUENTE_MOTOR = new Set([8, 12, 16, 20, 30, 40, 50, 60]);
@@ -134,3 +134,23 @@ export const virarGrauUnico = (texto: string): string => texto.replace(/(?<![\p{
 
 /** "60AH" e "60 Ah" viram "60A". O "A" separado só conta no fim ou antes de palavra ("2 a 300" é preço). */
 export const juntarAmperagem = (texto: string): string => texto.replace(/(?<![\p{L}\d.,])(\d{2,3})(?:\s?(a)h|(a)|\s(a)(?!\s?\d))(?![\p{L}\d])/giu, (_, n: string) => `${n}a`);
+
+/** "300 ml", "1 L", "1lt" e "1 litro" viram "300ml" e "1l". O "L" separado só vale em volume de embalagem ("aro 13 l" não é). */
+export const juntarVolume = (texto: string): string =>
+  texto.replace(/(?<![\p{L}\d.,/])(\d{1,4}(?:[.,]\d{1,2})?)(\s?)(ml|l(?:ts?|itr?o?s?)?)(?![\p{L}\d])/giu, (original, n: string, espaco: string, unidade: string) => {
+    if (unidade.toLowerCase() === "ml") return `${n}ml`;
+    const litros = numero(n);
+    return espaco === "" || unidade.length > 1 || litros <= 5 || [10, 20, 200].includes(litros) ? `${n}l` : original;
+  });
+
+/** "DOT 4" e "DOT-4" viram "DOT4" (fluido de freio). */
+export const juntarDot = (texto: string): string => texto.replace(/(?<![\p{L}\d])(dot)[\s-]{1,3}(\d)/giu, "$1$2");
+
+const E_GRANDEZA = /^(?:\d+(?:\.\d+)?(?:w[\d-]*|ah?|ml|lt?)|[\d./x-]+z?r[\d.]*)$/;
+
+/**
+ * Letra O e número zero se confundem em código de fabricante: "WOB123" e "W0B123" viram a mesma palavra. Só em
+ * palavra que mistura letra e número e não é medida, viscosidade, amperagem nem volume. Espera minúsculas.
+ */
+export const zeroPorO = (palavra: string): string =>
+  /\d/.test(palavra) && /[a-z]/.test(palavra) && !E_GRANDEZA.test(palavra) ? palavra.replace(/o/g, "0") : palavra;
