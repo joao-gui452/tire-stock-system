@@ -1,12 +1,12 @@
 # Produção da borracharia. Passo a passo em docs/DEPLOY.md; no dia a dia use scripts/ops/deploy.sh.
 #
-# Divide a VPS (e o Traefik) com a Sirius, então TUDO aqui tem nome próprio:
+# Divide a VPS (e o Traefik) com outros sistemas, então TUDO aqui tem nome próprio:
 #   - projeto `borracharia-prod` (containers, volume e rede interna herdam esse prefixo);
 #   - serviços `borracharia-*`: na rede do Traefik o nome do serviço vira endereço de rede. Dois projetos
 #     com um serviço `api` dividiriam o endereço `api`, e um receberia as chamadas do outro;
 #   - routers/services do Traefik `borracharia-*`.
 #
-# HTTPS: igual à Sirius, o certificado fica na Cloudflare. O caminho é
+# HTTPS: o certificado fica na Cloudflare. O caminho é
 #   navegador --https--> Cloudflare --túnel--> Traefik (entrada `web`) --> container
 # Por isso nenhuma porta é publicada no servidor.
 name: borracharia-prod

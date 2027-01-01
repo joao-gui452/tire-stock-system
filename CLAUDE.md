@@ -1,6 +1,6 @@
 # Borracharia — Instruções para Assistentes de IA
 
-Sistema de estoque, vendas e análises de uma borracharia (loja única). Mesmos padrões da Sirius.
+Sistema de estoque, vendas e análises de uma borracharia (loja única).
 
 ## Regras
 - **Zero gambiarras:** ache a causa raiz. Sem `@ts-ignore`, `as any` ou `!` sem justificativa.

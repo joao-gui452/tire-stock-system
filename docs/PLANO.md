@@ -2,13 +2,13 @@
 
 **Planilha hoje:** ~128 produtos (pneus, remold, baterias, óleos, câmaras) com preço de fábrica e revenda. Movimentos de entrada/saída com data e quantidade. O estoque é a soma das entradas menos as saídas.
 
-**Stack (mesma da Sirius):** monorepo npm com `backend/` (Fastify 5, TypeScript strict, postgres.js, Zod), `frontend/` (Next.js 15, TanStack Query, Tailwind) e `packages/shared/` (schemas Zod).
+**Stack:** monorepo npm com `backend/` (Fastify 5, TypeScript strict, postgres.js, Zod), `frontend/` (Next.js 15, TanStack Query, Tailwind) e `packages/shared/` (schemas Zod).
 - Banco: PostgreSQL 16, com migrations em node-pg-migrate.
 - Redis só se precisar. Começo sem ele, porque é uma loja só e não há tempo real pesado.
-- Deploy: Docker + Traefik + Cloudflare Tunnel no seu servidor, como na Sirius.
+- Deploy: Docker + Traefik + Cloudflare Tunnel em servidor próprio.
 - Auth: JWT com refresh rotacionado, papéis dono e funcionário.
 
-**Padrões copiados da Sirius:** CLAUDE.md com "zero gambiarras", sem valores hardcoded, `.env` na raiz e `ErroAplicacao`. Também um `Vault` de documentação com playbooks e `vault:check`.
+**Padrões:** CLAUDE.md com "zero gambiarras", sem valores hardcoded, `.env` na raiz e `ErroAplicacao`. Também um `Vault` de documentação com playbooks e `vault:check`.
 
 ## Modelo de dados
 - `produtos`: categoria, aro/medida, custo, preço de tabela, estoque mínimo.
