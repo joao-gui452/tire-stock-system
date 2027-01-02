@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AlertTriangle, Check, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { fornecedorInputSchema, formatarCnpj, type Nota, type NotaPatch } from "@borracharia/shared";
-import { Botao, Campo, Folha, Input, Select, Selo } from "@/components/ui";
+import { Botao, Campo, Folha, Input, Selecao, Selo } from "@/components/ui";
 import { useFornecedores } from "@/hooks/use-compras";
 import { useAtualizarNota } from "@/hooks/use-notas-fiscais";
 import { mensagemDeErro } from "@/lib/api-client";
@@ -63,10 +63,7 @@ function EscolherFornecedor({ nota, onPronto }: { nota: Nota; onPronto: () => vo
         <h3 className="font-semibold">Já está cadastrado</h3>
         {sugerido ? <p className="text-sm text-neutral-600">Parece ser <strong>{sugerido.nome}</strong>.</p> : null}
         <Campo rotulo="Fornecedor" dica="Ao confirmar a nota, o CNPJ fica guardado e o fornecedor passa a ser reconhecido sozinho.">
-          <Select value={escolhido} onChange={(e) => setEscolhido(e.target.value)}>
-            <option value="" disabled>Escolha…</option>
-            {(fornecedores ?? []).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-          </Select>
+          <Selecao titulo="Fornecedor" opcoes={(fornecedores ?? []).map((f) => ({ valor: f.id, rotulo: f.nome }))} valor={escolhido} onMudar={setEscolhido} />
         </Campo>
         <Botao className="w-full" disabled={!escolhido || atualizar.isPending} onClick={() => void salvar({ tipo: "EXISTENTE", fornecedorId: escolhido })}>Usar este fornecedor</Botao>
       </section>

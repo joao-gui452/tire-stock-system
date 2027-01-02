@@ -5,9 +5,10 @@ import Link from "@/components/link";
 import { ChevronRight } from "lucide-react";
 import { ehNaoSeAplica, NAO_SE_APLICA, type Categoria } from "@borracharia/shared";
 import { CaixaNaoSeAplica } from "@/components/caixa-nao-se-aplica";
-import { Botao, Campo, Folha, Input, Select } from "@/components/ui";
+import { Botao, Campo, Folha, Input, Selecao } from "@/components/ui";
 import { campoDaColuna, situacaoDaCelula, type CampoEditavel } from "@/lib/edicao-produtos";
 import type { LinhaProduto } from "@/lib/linhas-produto";
+import { opcoesDeTexto } from "@/lib/selecao";
 import { TEXTO_NAO_SE_APLICA, type EntradaCelula } from "@/lib/tabela-planilha";
 
 export interface Completando { produto: LinhaProduto; /** Lista na ordem da tela, para o botão Próximo. */ fila: readonly LinhaProduto[] }
@@ -75,10 +76,7 @@ function Campos({ produto: p, fila, porId, href, aoEditar, onTrocar, onFechar }:
             <div key={c.chave}>
               <Campo rotulo={rotuloDoCampo(c)} erro={erros[c.chave]}>
                 {dispensada ? <Input disabled value={TEXTO_NAO_SE_APLICA} /> : c.tipo === "lista" ? (
-                  <Select value={entrada} onChange={(e) => mudar(e.target.value)}>
-                    <option value="">—</option>
-                    {(c.definicao?.opcoes ?? []).map((o) => <option key={o}>{o}</option>)}
-                  </Select>
+                  <Selecao titulo={c.rotulo} opcoes={[{ valor: "", rotulo: "Não informado" }, ...opcoesDeTexto(c.definicao?.opcoes ?? [])]} valor={entrada} onMudar={mudar} />
                 ) : (
                   <Input autoComplete="off" maxLength={80} inputMode={c.tipo === "texto" ? "text" : "decimal"} value={entrada} onChange={(e) => mudar(e.target.value)} />
                 )}

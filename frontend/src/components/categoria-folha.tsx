@@ -4,7 +4,7 @@ import { useId, useRef, useState, type FormEvent } from "react";
 import { Eye, EyeOff, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { TIPOS_ATRIBUTO, type Categoria, type TipoAtributo } from "@borracharia/shared";
-import { Botao, Campo, Folha, Input, Select, Textarea } from "@/components/ui";
+import { Botao, Campo, Folha, Input, Selecao, Textarea } from "@/components/ui";
 import { useAtualizarCategoria, useCriarCategoria } from "@/hooks/use-categorias";
 import { mensagemDeErro } from "@/lib/api-client";
 import { formDaCategoria, montarCriacao, montarEdicao, novaColuna, type ColunaForm, type ErrosForm } from "@/lib/categorias";
@@ -29,9 +29,7 @@ export function CategoriaFolha({ aberta, categorias, grupos, onFechar, onSalva }
       {categorias && categorias.length > 1 ? (
         <div className="mb-4">
           <Campo rotulo="Qual categoria?">
-            <Select value={escolhida?.id} onChange={(e) => setEscolhidaId(e.target.value)}>
-              {categorias.map((c) => <option key={c.id} value={c.id}>{c.nome}</option>)}
-            </Select>
+            <Selecao titulo="Qual categoria?" opcoes={categorias.map((c) => ({ valor: c.id, rotulo: c.nome }))} valor={escolhida?.id ?? ""} onMudar={setEscolhidaId} />
           </Campo>
         </div>
       ) : null}
@@ -149,9 +147,7 @@ function EditorColuna({ coluna: c, numero, erros, onMudar, onRemover }: {
       <div className="grid grid-cols-2 gap-3">
         {existente ? null : (
           <Campo rotulo="Tipo">
-            <Select value={c.tipo} onChange={(e) => onMudar({ tipo: TIPOS_ATRIBUTO.find((t) => t === e.target.value) ?? "texto" })}>
-              {TIPOS_ATRIBUTO.map((t) => <option key={t} value={t}>{ROTULO_TIPO[t]}</option>)}
-            </Select>
+            <Selecao titulo="Tipo" opcoes={TIPOS_ATRIBUTO.map((t) => ({ valor: t, rotulo: ROTULO_TIPO[t] }))} valor={c.tipo} onMudar={(tipo) => onMudar({ tipo })} />
           </Campo>
         )}
         {c.tipo === "lista" ? null : (
