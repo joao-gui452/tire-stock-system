@@ -27,6 +27,10 @@ input, select, textarea { font-size: 16px; }
 @keyframes sumir {
   to { opacity: 0; }
 }
+/* Roda da opção escolhida: dá um quarto de volta ao abrir a lista. */
+@keyframes girar-roda {
+  from { transform: rotate(-90deg); }
+}
 @keyframes zoom-menu-fecha {
   to { opacity: 0; transform: scale(0.6); }
 }
@@ -35,6 +39,7 @@ input, select, textarea { font-size: 16px; }
   .toque { transition: background-color var(--dur-toque) ease-out, border-color var(--dur-toque) ease-out, color var(--dur-toque) ease-out; -webkit-tap-highlight-color: transparent; }
   .toque:active { transition-duration: 0ms; }
   .surgir { animation: surgir var(--dur-rapida) ease-out; }
+  .girar-roda { animation: girar-roda var(--dur-menu) var(--curva-suave); }
   .surgir-depois { animation: surgir var(--dur-rapida) ease-out 150ms both; }
   .zoom-menu-fecha { transform-origin: bottom right; animation: zoom-menu-fecha var(--dur-rapida) var(--curva-padrao) both; }
   .zoom-menu { transform-origin: bottom right; animation: zoom-menu var(--dur-menu) var(--curva-suave); }
@@ -79,6 +84,7 @@ html[data-transicao="trocar"] { --entra: 0; --sai: 0; }
 /* Movimento reduzido: nada anda nem cresce, só um fade curto. */
 @media (prefers-reduced-motion: reduce) {
   html[data-transicao] { --entra: 0; --sai: 0; }
+  .girar-roda { animation: none; }
   .zoom-menu { animation: surgir var(--dur-toque) ease-out; }
   .zoom-menu-fecha { animation: sumir var(--dur-toque) ease-out both; }
   ::view-transition-old(tela-saindo) { animation: sumir var(--dur-toque) ease-out both; }

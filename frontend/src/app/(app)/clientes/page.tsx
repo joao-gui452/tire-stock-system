@@ -5,7 +5,7 @@ import Link from "@/components/link";
 import { Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 import { DIAS_SUMIDO_PADRAO } from "@borracharia/shared";
-import { Botao, Campo, Carregando, Cartao, Folha, Input, Select, Selo, useSurgir } from "@/components/ui";
+import { Botao, Campo, Carregando, Cartao, Folha, Input, Selecao, Selo, useSurgir } from "@/components/ui";
 import { ClienteForm } from "@/components/cliente-form";
 import { useClientes, useClientesInativos, useCriarCliente } from "@/hooks/use-clientes";
 import { mensagemDeErro } from "@/lib/api-client";
@@ -56,9 +56,7 @@ function Sumidos() {
   return (
     <div className="space-y-3">
       <Campo rotulo="Sem comprar há mais de">
-        <Select value={dias} onChange={(e) => setDias(Number(e.target.value))}>
-          {OPCOES_DIAS.map((d) => <option key={d} value={d}>{d} dias</option>)}
-        </Select>
+        <Selecao titulo="Sem comprar há mais de" opcoes={OPCOES_DIAS.map((d) => ({ valor: String(d), rotulo: `${d} dias` }))} valor={String(dias)} onMudar={(d) => setDias(Number(d))} />
       </Campo>
       <p className="text-sm text-neutral-500">Do que mais gastou ao que menos gastou: comece por quem vale mais.</p>
       {isLoading ? <Carregando linhas={5} /> : null}

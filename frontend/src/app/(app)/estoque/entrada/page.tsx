@@ -5,7 +5,7 @@ import Link from "@/components/link";
 import { AlertTriangle, Check, ClipboardPaste, FileText, Search, Trash2, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 import { compraConfirmarSchema, type CandidatoProduto, type Compra, type Produto } from "@borracharia/shared";
-import { Botao, Campo, Cartao, Folha, Input, Select, Selo, Textarea } from "@/components/ui";
+import { Botao, Campo, Cartao, Folha, Input, Selecao, Selo, Textarea } from "@/components/ui";
 import { useConfirmarCompra, useCompras, useFornecedores, useInterpretarCompra } from "@/hooks/use-compras";
 import { useProdutos } from "@/hooks/use-produtos";
 import { mensagemDeErro } from "@/lib/api-client";
@@ -135,10 +135,13 @@ export default function EntradaRapidaPage() {
 
           <Cartao className="space-y-3">
             <Campo rotulo="Fornecedor (opcional)">
-              <Select value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)}>
-                <option value="">— Sem fornecedor —</option>
-                {(fornecedores ?? []).map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
-              </Select>
+              <Selecao
+                titulo="Fornecedor"
+                vazio="Sem fornecedor"
+                opcoes={[{ valor: "", rotulo: "Sem fornecedor" }, ...(fornecedores ?? []).map((f) => ({ valor: f.id, rotulo: f.nome }))]}
+                valor={fornecedorId}
+                onMudar={setFornecedorId}
+              />
             </Campo>
             <Campo rotulo="Motivo da entrada" dica="Obrigatório. Ex.: Compra do fornecedor X, reposição semanal">
               <Input value={motivo} onChange={(e) => setMotivo(e.target.value)} maxLength={300} />

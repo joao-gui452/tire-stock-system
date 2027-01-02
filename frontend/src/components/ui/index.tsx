@@ -1,4 +1,4 @@
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 type Variante = "primario" | "secundario" | "perigo" | "fantasma";
@@ -28,11 +28,6 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
 ));
 Input.displayName = "Input";
 
-export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(({ className, ...p }, ref) => (
-  <select ref={ref} className={cn(CAMPO, className)} {...p} />
-));
-Select.displayName = "Select";
-
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(({ className, ...p }, ref) => (
   <textarea ref={ref} className={cn(CAMPO, "min-h-24 py-2", className)} {...p} />
 ));
@@ -61,3 +56,4 @@ export function Selo({ tom = "neutro", children }: { tom?: keyof typeof TONS; ch
 export { Folha } from "../folha";
 export { Carregando, useSurgir } from "./carregando";
 export { IndicadorAba } from "./indicador-aba";
+export { ListaOpcoes, Selecao } from "./selecao";

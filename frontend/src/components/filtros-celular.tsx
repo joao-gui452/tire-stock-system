@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { ArrowUpDown, ChevronDown, ListFilter } from "lucide-react";
 import { CorpoFaixa, CorpoValores } from "@/components/filtro-coluna";
 import type { Coluna } from "@/components/tabela-planilha";
-import { Botao, Folha } from "@/components/ui";
+import { Botao, Folha, ListaOpcoes } from "@/components/ui";
 import { colunaFiltrada, descreverFiltro, ehNumerica, unidadeDaFaixa, valoresDaColuna, type Direcao, type Faixa, type Filtros } from "@/lib/tabela-planilha";
 import { cn } from "@/lib/utils";
 
@@ -29,34 +29,36 @@ const sentidos = (numerica: boolean): Array<[Direcao, string]> => (numerica ? [[
 /** Ordenar e filtrar quando a tabela vira cartões: as mesmas colunas e regras do cabeçalho, agora numa folha. */
 export function FiltrosCelular<T>({ linhas, colunas, filtros, ordem, contagem, visiveis, onOrdenar, onValores, onFaixa, onLimpar }: Props<T>) {
   const [folha, setFolha] = useState(false);
+  const [ordenando, setOrdenando] = useState(false);
   const [aberta, setAberta] = useState<string | null>(null);
   const ativos = colunas.filter((c) => colunaFiltrada(filtros, c)).length;
   const colunaOrdem = colunas.find((c) => c.chave === ordem?.chave);
+  const opcoesOrdem = [
+    { valor: "", rotulo: "Ordem padrão" },
+    ...colunas.flatMap((c) => sentidos(ehNumerica(c.tipo) || c.alinhamento === "direita").map(([dir, texto]) => ({ valor: `${dir}:${c.chave}`, rotulo: `${c.rotulo}: ${texto}` }))),
+  ];
+
+  function ordenarPor(valor: string) {
+    const [dir, ...chave] = valor.split(":");
+    onOrdenar(dir === "asc" || dir === "desc" ? { dir, chave: chave.join(":") } : null);
+    setOrdenando(false);
+  }
 
   return (
     <div className="flex items-center justify-between gap-1 border-b border-neutral-200 pl-4 pr-2">
       <p className="min-w-0 truncate text-sm text-neutral-500">{contagem}</p>
       <div className="flex shrink-0">
-        {/* O select nativo fica por cima, transparente: abre a lista do próprio celular. */}
-        <label className={cn(BOTAO, "focus-within:ring-2 focus-within:ring-marca", ordem && "text-marca-escuro")}>
+        <button type="button" aria-haspopup="dialog" aria-label={`Ordenar por: ${colunaOrdem?.rotulo ?? "ordem padrão"}`} onClick={() => setOrdenando(true)} className={cn(BOTAO, ordem && "text-marca-escuro")}>
           <ArrowUpDown aria-hidden className="size-4" /> {colunaOrdem?.rotulo ?? "Ordenar"}
-          <select
-            aria-label="Ordenar por"
-            className="absolute inset-0 w-full cursor-pointer opacity-0"
-            value={ordem ? `${ordem.dir}:${ordem.chave}` : ""}
-            onChange={(e) => {
-              const [dir, ...chave] = e.target.value.split(":");
-              onOrdenar(dir === "asc" || dir === "desc" ? { dir, chave: chave.join(":") } : null);
-            }}
-          >
-            <option value="">Ordem padrão</option>
-            {colunas.flatMap((c) => sentidos(ehNumerica(c.tipo) || c.alinhamento === "direita").map(([dir, texto]) => <option key={`${dir}:${c.chave}`} value={`${dir}:${c.chave}`}>{c.rotulo}: {texto}</option>))}
-          </select>
-        </label>
+        </button>
         <button type="button" onClick={() => setFolha(true)} className={cn(BOTAO, ativos > 0 && "text-marca-escuro")}>
           <ListFilter aria-hidden className="size-4" /> Filtrar{ativos > 0 ? ` (${ativos})` : ""}
         </button>
       </div>
+
+      <Folha aberta={ordenando} titulo="Ordenar por" onFechar={() => setOrdenando(false)}>
+        <div className="-mx-2"><ListaOpcoes toque titulo="Ordenar por" opcoes={opcoesOrdem} valor={ordem ? `${ordem.dir}:${ordem.chave}` : ""} onEscolher={ordenarPor} /></div>
+      </Folha>
 
       <Folha aberta={folha} titulo="Filtrar" onFechar={() => setFolha(false)}>
         <ul className="divide-y divide-neutral-200">

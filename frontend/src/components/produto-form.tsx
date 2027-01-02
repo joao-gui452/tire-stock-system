@@ -1,21 +1,24 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { UNIDADES, VEICULOS, motivoSchema, produtoInputSchema, type Categoria, type CategoriaAtributo, type Produto, type ProdutoInput, type ProdutoPatch } from "@borracharia/shared";
 import { toast } from "sonner";
 import { z } from "zod";
 import { CaixaNaoSeAplica } from "@/components/caixa-nao-se-aplica";
 import { SugestaoNome } from "@/components/sugestao-nome";
-import { Botao, Campo, Carregando, Input, Select, Textarea } from "@/components/ui";
+import { Botao, Campo, Carregando, Input, Selecao, Textarea } from "@/components/ui";
 import { useCategorias } from "@/hooks/use-categorias";
 import { camposDaCategoria, errosDosAtributos, marcasDaCategoria, montarAtributos, montarPatch, mudouAtributos, type CamposAtributos } from "@/lib/produto-atributos";
+import { opcoesDeTexto } from "@/lib/selecao";
 import { TEXTO_NAO_SE_APLICA } from "@/lib/tabela-planilha";
 
 const numeroOuNulo = (v: unknown): number | null => (v === "" || v === null || v === undefined || Number.isNaN(v) ? null : Number(v));
 /** O react-hook-form também chama isto com o valor inicial, que pode ser null. */
 const textoOuNulo = (v: string | null): string | null => (v === null || v.trim() === "" ? null : v);
+
+const NAO_INFORMADO = { valor: "", rotulo: "Não informado" } as const;
 
 const formSchema = produtoInputSchema.and(z.object({ motivo: z.string().optional() }));
 /** No formulário os atributos são texto; `montarAtributos` converte no envio. */
@@ -60,7 +63,7 @@ function valoresIniciais(props: Props, categorias: readonly Categoria[]): Valore
 
 function Formulario(props: Props & { categorias: readonly Categoria[] }) {
   const { inicial, categorias } = props;
-  const { register, handleSubmit, setError, clearErrors, setValue, getValues, watch, formState: { errors, isSubmitting } } = useForm<Valores>({
+  const { register, control, handleSubmit, setError, clearErrors, setValue, getValues, watch, formState: { errors, isSubmitting } } = useForm<Valores>({
     resolver: zodResolver(formSchema) as never,
     defaultValues: valoresIniciais(props, categorias),
   });
@@ -128,20 +131,21 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="col-span-2 sm:col-span-1">
           <Campo rotulo="Categoria" erro={errors.categoria ? "Escolha a categoria" : undefined}>
-            <Select {...register("categoria", {
-              onChange: (e: { target: { value: string } }) => trocarCategoria(e.target.value),
-            })}>
-              {inicial ? null : <option value="" disabled>Escolha…</option>}
-              {opcoes.map((c) => <option key={c.id} value={c.nome}>{c.nome}</option>)}
-            </Select>
+            <Controller control={control} name="categoria" render={({ field }) => (
+              <Selecao titulo="Categoria" opcoes={opcoesDeTexto(opcoes.map((c) => c.nome))} valor={field.value} onMudar={(nome) => { field.onChange(nome); trocarCategoria(nome); }} refCampo={field.ref} />
+            )} />
           </Campo>
         </div>
         <Campo rotulo="Código" erro={errors.codigo?.message}><Input {...register("codigo", { setValueAs: textoOuNulo })} /></Campo>
         <Campo rotulo="Unidade" erro={errors.unidade?.message}>
-          <Select {...register("unidade")}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</Select>
+          <Controller control={control} name="unidade" render={({ field }) => (
+            <Selecao titulo="Unidade" opcoes={opcoesDeTexto(UNIDADES)} valor={field.value} onMudar={field.onChange} refCampo={field.ref} />
+          )} />
         </Campo>
         <Campo rotulo="Veículo" erro={errors.veiculo?.message}>
-          <Select {...register("veiculo", { setValueAs: textoOuNulo })}><option value="">—</option>{VEICULOS.map((v) => <option key={v}>{v}</option>)}</Select>
+          <Controller control={control} name="veiculo" render={({ field }) => (
+            <Selecao titulo="Veículo" opcoes={[NAO_INFORMADO, ...opcoesDeTexto(VEICULOS)]} valor={field.value ?? ""} onMudar={(v) => field.onChange(textoOuNulo(v))} refCampo={field.ref} />
+          )} />
         </Campo>
       </div>
       {definicoes.length > 0 ? (
@@ -151,7 +155,7 @@ function Formulario(props: Props & { categorias: readonly Categoria[] }) {
             return (
               <div key={d.chave}>
                 <Campo rotulo={`${d.rotulo}${d.obrigatorio ? " *" : d.cobrar ? "" : " (opcional)"}`} erro={errors.atributos?.[d.chave]?.message}>
-                  {dispensada ? <Input disabled value={TEXTO_NAO_SE_APLICA} /> : <CampoAtributo definicao={d} registro={register(`atributos.${d.chave}`)} />}
+                  {dispensada ? <Input disabled value={TEXTO_NAO_SE_APLICA} /> : <CampoAtributo definicao={d} control={control} registro={register(`atributos.${d.chave}`)} />}
                 </Campo>
                 <CaixaNaoSeAplica rotulo={d.rotulo} marcada={dispensada} onMudar={(sim) => dispensar(d.chave, sim)} />
               </div>
@@ -184,9 +188,13 @@ function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   );
 }
 
-function CampoAtributo({ definicao: d, registro }: { definicao: CategoriaAtributo; registro: ReturnType<ReturnType<typeof useForm<Valores>>["register"]> }) {
+function CampoAtributo({ definicao: d, control, registro }: { definicao: CategoriaAtributo; control: Control<Valores>; registro: ReturnType<ReturnType<typeof useForm<Valores>>["register"]> }) {
   if (d.tipo === "lista") {
-    return <Select {...registro}><option value="">—</option>{(d.opcoes ?? []).map((o) => <option key={o}>{o}</option>)}</Select>;
+    return (
+      <Controller control={control} name={`atributos.${d.chave}`} render={({ field }) => (
+        <Selecao titulo={d.rotulo} opcoes={[NAO_INFORMADO, ...opcoesDeTexto(d.opcoes ?? [])]} valor={field.value ?? ""} onMudar={field.onChange} refCampo={field.ref} />
+      )} />
+    );
   }
   const unidade = d.sufixo?.trim();
   return (
