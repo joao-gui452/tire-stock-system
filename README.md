@@ -12,7 +12,7 @@ Sistema web para uma borracharia de loja única, feito para substituir a planilh
 
 *Protótipo da tela de revisão de nota fiscal, com dados fictícios. A tela final pode ser diferente.*
 
-[Por que existe](#por-que-existe) · [Funcionalidades](#funcionalidades) · [Decisões de projeto](#decisões-de-projeto) · [Arquitetura](#arquitetura) · [Como rodar](#como-rodar) · [Testes](#testes) · [Documentação](#documentação)
+[Por que existe](#por-que-existe) · [Funcionalidades](#funcionalidades) · [Decisões de projeto](#decisões-de-projeto) · [Arquitetura](#arquitetura) · [Documentação](#documentação)
 
 ## Por que existe
 
@@ -79,61 +79,6 @@ packages/shared/   schemas Zod, tipos e regras usados pelos dois lados
 scripts/ops/       deploy, backup, restauração e troca de senha
 docs/              guias e decisões de cada módulo
 ```
-
-## Como rodar
-
-Você precisa do Node.js 22 ou mais recente, do npm 10 ou mais recente e do Docker com Compose.
-
-```bash
-git clone https://github.com/joao-gui452/tire-stock-system.git
-cd tire-stock-system
-cp .env.example .env
-npm install
-npm run dev
-```
-
-O `npm run dev` sobe o PostgreSQL, aplica as migrations e inicia a API e o site. Com ele rodando, crie o usuário dono em outro terminal:
-
-```bash
-npm run db:seed
-```
-
-Abra <http://localhost:3000> e entre com o e-mail e a senha de `SEED_DONO_EMAIL` e `SEED_DONO_SENHA`, definidos no `.env`. A API responde em <http://localhost:3001/api/v1>.
-
-Os segredos do `.env.example` servem só para desenvolvimento. Para produção, use o `.env.production.example` e siga o [guia de deploy](docs/DEPLOY.md).
-
-### Configuração opcional
-
-Todas as variáveis estão comentadas no [`.env.example`](.env.example). Estas mudam o comportamento do sistema:
-
-| Variável | Para que serve |
-|---|---|
-| `ANTHROPIC_API_KEY` | Liga o assistente de IA. Sem ela, o resto do sistema funciona normalmente. |
-| `ASSISTENTE_LIMITE_DIARIO_USD` | Teto de gasto diário estimado do assistente, em dólares. |
-| `LOJA_CNPJ` | Recusa notas fiscais emitidas para outro CNPJ. |
-| `ANALISE_FOLGA_DIAS` | Dias de folga somados ao prazo do fornecedor na sugestão de compra. |
-
-### Comandos
-
-| Comando | O que faz |
-|---|---|
-| `npm run dev` | Sobe o banco, aplica as migrations e inicia tudo |
-| `npm run build` | Compila os três pacotes |
-| `npm run typecheck` | Confere os tipos |
-| `npm test` | Roda os testes |
-| `npm run db:migrate` | Aplica as migrations |
-| `npm run db:seed` | Cria o usuário dono |
-| `npm run import:planilha -- arquivo.xlsx` | Mostra o relatório de limpeza da planilha antiga; só grava com `--gravar` |
-| `npm run docker:down` | Para o banco |
-
-## Testes
-
-```bash
-npm run build:shared
-npm test
-```
-
-Os testes de integração são pulados quando não há um banco de teste. Para incluí-los, crie um banco descartável, aplique as migrations nele e informe o endereço em `TEST_DATABASE_URL`. **Esses testes apagam os dados do banco informado.**
 
 ## Situação do projeto
 
